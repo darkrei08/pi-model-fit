@@ -31,6 +31,7 @@ import { KEEPER_ENV } from "./telemetry-sources.mjs";
 
 export const KEEPER_QUOTA_INDEXES_ENV = "CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES";
 export const KEEPER_EMBED_SESSION_ENV = "CPA_USAGE_KEEPER_EMBED_SESSION";
+export const KEEPER_PASSWORD_ENV = "CPA_USAGE_KEEPER_PASSWORD";
 export const OPENCODE_GO_KEY_ENV = "OPENCODE_API_KEY";
 export const OPENCODE_GO_USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 
@@ -135,25 +136,63 @@ async function boundedFetch(fetchImpl, url, options, timeoutMs) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Keeper intent middleware: every non-GET /api/v1 request requires this
+// header (login and quota refresh alike); GETs ignore it. Kept in the
+// shared headers object so all legs carry it.
+const KEEPER_INTENT_HEADER = { "x-cpa-usage-keeper-request": "fetch" };
+
+// Session cookie from a login response, attributes stripped. Never logged
+// or returned: the value only travels back to Keeper as a request header.
+function keeperSessionCookie(response) {
+  try {
+    const setCookie = typeof response?.headers?.getSetCookie === "function" ? response.headers.getSetCookie() : null;
+    const single = !Array.isArray(setCookie) || !setCookie.length ? response?.headers?.get?.("set-cookie") : null;
+    const raw = Array.isArray(setCookie) && setCookie.length ? setCookie : single ? [single] : [];
+    const pairs = raw.map((s) => String(s).split(";")[0].trim()).filter((p) => p.includes("="));
+    return pairs.length ? pairs.join("; ") : null;
+  } catch {
+    return null;
+  }
+}
+
 // Keeper quota observation: POST one refresh for every configured
 // auth_index, then poll each task to completion (bounded). Absent env
-// (URL, token, or auth indexes) -> "absent", zero fetches, no evidence.
+// (URL, a credential form, or auth indexes) -> "absent", zero fetches.
+// Credential precedence: embed session > password login > Bearer token.
 export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs = 5000, pollMs = 250, maxPolls = 20 } = {}) {
   const baseUrl = str(env?.[KEEPER_ENV.url]);
   const token = str(env?.[KEEPER_ENV.token]);
   // Embed transport (#19 final item): current Keeper accepts header auth
   // only as embed mode, never Bearer for standard sessions. A non-empty
   // embed session replaces the Bearer header (never both) and satisfies
-  // the credential gate in place of the token; absent/empty = Bearer leg.
+  // the credential gate in place of the token; absent/empty falls through
+  // to the password leg, then Bearer.
   const embedSession = str(env?.[KEEPER_EMBED_SESSION_ENV]);
+  const password = str(env?.[KEEPER_PASSWORD_ENV]);
   const indexes = authIndexes ?? String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!baseUrl || (!token && !embedSession) || !indexes.length) {
-    return { availability: "absent", evidence: {}, reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token} + ${KEEPER_QUOTA_INDEXES_ENV}` };
+  if (!baseUrl || (!token && !embedSession && !password) || !indexes.length) {
+    return { availability: "absent", evidence: {}, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_EMBED_SESSION_ENV} | ${KEEPER_PASSWORD_ENV}) + ${KEEPER_QUOTA_INDEXES_ENV}` };
   }
-  const headers = embedSession
-    ? { accept: "application/json", "x-cpa-usage-keeper-embed": "cpamc", "x-cpa-usage-keeper-embed-session": embedSession }
-    : { accept: "application/json", authorization: `Bearer ${token}` };
+  const usePasswordLogin = !embedSession && Boolean(password);
+  let headers = embedSession
+    ? { accept: "application/json", ...KEEPER_INTENT_HEADER, "x-cpa-usage-keeper-embed": "cpamc", "x-cpa-usage-keeper-embed-session": embedSession }
+    : usePasswordLogin
+      ? { accept: "application/json", ...KEEPER_INTENT_HEADER }
+      : { accept: "application/json", ...KEEPER_INTENT_HEADER, authorization: `Bearer ${token}` };
   try {
+    if (usePasswordLogin) {
+      // Cookie-login leg: POST credentials first, then carry the session
+      // cookie on the refresh POST and every poll. A failed or cookieless
+      // login never reaches refresh (existing unreachable failure shape).
+      const login = await boundedFetch(fetchImpl, new URL("/api/v1/auth/login", baseUrl).toString(), {
+        method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ password }),
+      }, timeoutMs);
+      const loginOk = typeof login?.status === "number" ? login.status >= 200 && login.status < 300 : login?.ok === true;
+      if (!loginOk) return { availability: "unreachable", evidence: {}, reason: `keeper quota login returned HTTP ${login?.status ?? "unknown"}` };
+      const cookie = keeperSessionCookie(login);
+      if (!cookie) return { availability: "unreachable", evidence: {}, reason: "keeper quota login returned no session cookie" };
+      headers = { ...headers, cookie };
+    }
     const post = await boundedFetch(fetchImpl, new URL("/api/v1/quota/refresh", baseUrl).toString(), {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ auth_indexes: indexes }),
     }, timeoutMs);

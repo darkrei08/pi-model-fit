@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   KEEPER_EMBED_SESSION_ENV,
+  KEEPER_PASSWORD_ENV,
   fetchKeeperQuotaEvidence,
   fetchOpenCodeGoQuotaEvidence,
   normalizeKeeperQuotaTask,
@@ -169,6 +170,110 @@ test("keeper fetch: embed session replaces Bearer; absent/empty embed keeps Bear
   r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_EMBED_SESSION: "" }, fetchImpl: f.fetchImpl });
   assert.equal(r.availability, "absent");
   assert.equal(f.seen.length, 0);
+});
+
+test("keeper fetch: password login leg carries cookie+intent, embed wins over password, bearer keeps intent (#19 cookie login)", async () => {
+  assert.equal(KEEPER_PASSWORD_ENV, "CPA_USAGE_KEEPER_PASSWORD");
+  const baseEnv = { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "idx-codex-1" };
+  const fake = ({ loginStatus = 204, setCookie = ["keeper_session=abc123; Path=/; HttpOnly", "other=xyz; Path=/"] } = {}) => {
+    const seen = [];
+    return {
+      seen,
+      fetchImpl: async (url, options = {}) => {
+        seen.push({ url: String(url), method: options.method ?? "GET", headers: options.headers ?? {}, body: options.body ?? null });
+        if (String(url).endsWith("/auth/login")) {
+          return { ok: loginStatus >= 200 && loginStatus < 300, status: loginStatus, headers: { getSetCookie: () => setCookie, get: () => null }, json: async () => ({}) };
+        }
+        if (String(url).endsWith("/quota/refresh") && options.method === "POST") {
+          return { ok: true, status: 200, json: async () => ({ tasks: [{ authIndex: "idx-codex-1" }] }) };
+        }
+        return { ok: true, status: 200, json: async () => keeperTask() };
+      },
+    };
+  };
+  // (a) password-only happy path: login first (path/body/intent), then the
+  // refresh POST and polls carry the stripped cookie, never authorization.
+  let f = fake();
+  let r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_PASSWORD: "test-password" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(r.evidence["openai-codex"].remaining, 60);
+  assert.equal(f.seen.length, 3);
+  assert.equal(f.seen[0].method, "POST");
+  assert.match(f.seen[0].url, /http:\/\/keeper\.invalid\/api\/v1\/auth\/login$/);
+  assert.deepEqual(JSON.parse(f.seen[0].body), { password: "test-password" });
+  assert.equal(f.seen[0].headers["x-cpa-usage-keeper-request"], "fetch");
+  assert.equal(f.seen[0].headers["content-type"], "application/json");
+  assert.equal(f.seen[0].headers.authorization, undefined);
+  assert.equal(f.seen[0].headers.cookie, undefined);
+  assert.equal(f.seen[1].method, "POST");
+  assert.match(f.seen[1].url, /\/api\/v1\/quota\/refresh$/);
+  assert.equal(f.seen[1].headers.cookie, "keeper_session=abc123; other=xyz");
+  assert.equal(f.seen[1].headers["x-cpa-usage-keeper-request"], "fetch");
+  assert.equal(f.seen[1].headers.authorization, undefined);
+  assert.equal(f.seen[2].method, "GET");
+  assert.equal(f.seen[2].headers.cookie, "keeper_session=abc123; other=xyz");
+  assert.ok(!JSON.stringify(r).includes("abc123") && !JSON.stringify(r).includes("test-password"), "cookie/password never leak into evidence");
+  // (d) embed set AND password set: embed wins, zero login calls.
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_TOKEN: "test-token", CPA_USAGE_KEEPER_EMBED_SESSION: "embed-session-1", CPA_USAGE_KEEPER_PASSWORD: "test-password" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(f.seen.filter((s) => s.url.includes("/auth/login")).length, 0);
+  assert.equal(f.seen[0].headers["x-cpa-usage-keeper-embed-session"], "embed-session-1");
+  assert.equal(f.seen[0].headers["x-cpa-usage-keeper-request"], "fetch");
+  assert.equal(f.seen[0].headers.cookie, undefined);
+  // (e) bearer-only legacy: intent header present, no login call.
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_TOKEN: "test-token" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(f.seen.filter((s) => s.url.includes("/auth/login")).length, 0);
+  for (const req of f.seen) assert.equal(req.headers["x-cpa-usage-keeper-request"], "fetch");
+  assert.equal(f.seen[0].headers.authorization, "Bearer test-token");
+  // (f) empty-string password treated absent: alone -> absent with zero
+  // fetches; alongside a token -> Bearer leg, no login call.
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_PASSWORD: "" }, fetchImpl: f.fetchImpl });
+  assert.equal(r.availability, "absent");
+  assert.equal(f.seen.length, 0);
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_PASSWORD: "", CPA_USAGE_KEEPER_TOKEN: "test-token" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(f.seen.filter((s) => s.url.includes("/auth/login")).length, 0);
+  assert.equal(f.seen[0].headers.authorization, "Bearer test-token");
+});
+
+test("keeper fetch: password login 401/cookieless/network failure never reaches refresh and never throws", async () => {
+  const baseEnv = { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "idx-codex-1", CPA_USAGE_KEEPER_PASSWORD: "test-password" };
+  // (b) login 401: no refresh call, unreachable evidence.
+  let seen = [];
+  let r = await fetchKeeperQuotaEvidence({
+    env: baseEnv, pollMs: 0,
+    fetchImpl: async (url, options = {}) => { seen.push({ url: String(url), method: options.method ?? "GET" }); return { ok: false, status: 401, headers: { getSetCookie: () => [], get: () => null }, json: async () => ({}) }; },
+  });
+  assert.equal(r.availability, "unreachable");
+  assert.match(r.reason, /login returned HTTP 401/);
+  assert.deepEqual(r.evidence, {});
+  assert.equal(seen.length, 1);
+  assert.match(seen[0].url, /\/auth\/login$/);
+  // 2xx without a session cookie is equally unreachable, no refresh.
+  seen = [];
+  r = await fetchKeeperQuotaEvidence({
+    env: baseEnv, pollMs: 0,
+    fetchImpl: async (url, options = {}) => { seen.push({ url: String(url), method: options.method ?? "GET" }); return { ok: true, status: 204, headers: { getSetCookie: () => [], get: () => null }, json: async () => ({}) }; },
+  });
+  assert.equal(r.availability, "unreachable");
+  assert.match(r.reason, /no session cookie/);
+  assert.equal(seen.length, 1);
+  // (c) login network throw: unreachable, no refresh, no throw.
+  seen = [];
+  r = await fetchKeeperQuotaEvidence({
+    env: baseEnv, pollMs: 0,
+    fetchImpl: async (url, options = {}) => { seen.push({ url: String(url), method: options.method ?? "GET" }); throw new TypeError("fetch failed"); },
+  });
+  assert.equal(r.availability, "unreachable");
+  assert.deepEqual(r.evidence, {});
+  assert.equal(seen.length, 1);
+  assert.match(seen[0].url, /\/auth\/login$/);
+  assert.ok(!String(r.reason).includes("test-password"));
 });
 
 test("opencode-go: normalize usage payload, absent key performs zero fetches", async () => {

@@ -332,7 +332,7 @@ if (isEntrypoint(import.meta.url)) {
     // but loading it lazily keeps plain preflight runs adapter-free.
     if (options.refresh && !options.quotaEvidenceByDomain) {
       const env = process.env;
-      const keeperLeg = Boolean(env.CPA_USAGE_KEEPER_URL && (env.CPA_USAGE_KEEPER_TOKEN || env.CPA_USAGE_KEEPER_EMBED_SESSION) && env.CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES);
+      const keeperLeg = Boolean(env.CPA_USAGE_KEEPER_URL && (env.CPA_USAGE_KEEPER_TOKEN || env.CPA_USAGE_KEEPER_EMBED_SESSION || env.CPA_USAGE_KEEPER_PASSWORD) && env.CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES);
       const goLeg = Boolean(env.OPENCODE_API_KEY);
       if (keeperLeg || goLeg) {
         const { resolveQuotaRemainingEvidence } = await import("./lib/quota-remaining.mjs");
