@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  KEEPER_EMBED_SESSION_ENV,
   fetchKeeperQuotaEvidence,
   fetchOpenCodeGoQuotaEvidence,
   normalizeKeeperQuotaTask,
@@ -111,6 +112,63 @@ test("keeper fetch: HTTP failure is unreachable with status only, no throw", asy
   assert.equal(r.availability, "unreachable");
   assert.match(r.reason, /HTTP 401/);
   assert.deepEqual(r.evidence, {});
+});
+
+test("keeper fetch: embed session replaces Bearer; absent/empty embed keeps Bearer (#19 embed transport)", async () => {
+  assert.equal(KEEPER_EMBED_SESSION_ENV, "CPA_USAGE_KEEPER_EMBED_SESSION");
+  const fake = () => {
+    const seen = [];
+    return {
+      seen,
+      fetchImpl: async (url, options = {}) => {
+        seen.push({ url: String(url), method: options.method ?? "GET", headers: options.headers ?? {}, body: options.body ?? null });
+        if (String(url).endsWith("/quota/refresh")) {
+          return { ok: true, status: 200, json: async () => ({ tasks: [{ authIndex: "idx-codex-1" }] }) };
+        }
+        return { ok: true, status: 200, json: async () => keeperTask() };
+      },
+    };
+  };
+  const baseEnv = { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "idx-codex-1" };
+  // (a) embed set (token also present): exactly the two embed headers, no
+  // authorization; URL/body/poll flow unchanged.
+  let f = fake();
+  let r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_TOKEN: "test-token", CPA_USAGE_KEEPER_EMBED_SESSION: "embed-session-1" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(r.evidence["openai-codex"].remaining, 60);
+  assert.equal(f.seen.length, 2);
+  for (const req of f.seen) {
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers["x-cpa-usage-keeper-embed"], "cpamc");
+    assert.equal(req.headers["x-cpa-usage-keeper-embed-session"], "embed-session-1");
+  }
+  assert.equal(f.seen[0].method, "POST");
+  assert.match(f.seen[0].url, /http:\/\/keeper\.invalid\/api\/v1\/quota\/refresh$/);
+  assert.deepEqual(JSON.parse(f.seen[0].body), { auth_indexes: ["idx-codex-1"] });
+  assert.match(f.seen[1].url, /\/quota\/refresh\/idx-codex-1$/);
+  // Embed session alone (no token) also satisfies the credential gate.
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_EMBED_SESSION: "embed-session-1" }, fetchImpl: f.fetchImpl, pollMs: 0 });
+  assert.equal(r.availability, "present");
+  assert.equal(f.seen[0].headers.authorization, undefined);
+  assert.equal(f.seen[0].headers["x-cpa-usage-keeper-embed-session"], "embed-session-1");
+  // (b) embed absent and (c) embed empty string: Bearer exactly as before,
+  // no embed headers.
+  for (const extra of [{ CPA_USAGE_KEEPER_TOKEN: "test-token" }, { CPA_USAGE_KEEPER_TOKEN: "test-token", CPA_USAGE_KEEPER_EMBED_SESSION: "" }]) {
+    f = fake();
+    r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, ...extra }, fetchImpl: f.fetchImpl, pollMs: 0 });
+    assert.equal(r.availability, "present");
+    for (const req of f.seen) {
+      assert.equal(req.headers.authorization, "Bearer test-token");
+      assert.equal(req.headers["x-cpa-usage-keeper-embed"], undefined);
+      assert.equal(req.headers["x-cpa-usage-keeper-embed-session"], undefined);
+    }
+  }
+  // Empty embed without a token is absent: zero fetches, honest unknown.
+  f = fake();
+  r = await fetchKeeperQuotaEvidence({ env: { ...baseEnv, CPA_USAGE_KEEPER_EMBED_SESSION: "" }, fetchImpl: f.fetchImpl });
+  assert.equal(r.availability, "absent");
+  assert.equal(f.seen.length, 0);
 });
 
 test("opencode-go: normalize usage payload, absent key performs zero fetches", async () => {

@@ -455,3 +455,32 @@ NOT RUN this wave: `scripts/health-probe.mjs` live (explicitly forbidden;
 burns inference), any authenticated Keeper/Go call (no env provisioned;
 Keeper refresh is a POST and was not sent), any live HA apply
 (`/model-fit-apply` session), and the weekly-refresh end-to-end run.
+
+## Appendix: Keeper embed transport (#19 final code item, follow-up to `4608be5`)
+
+Transport caveat resolved in code: the Keeper leg in
+`scripts/lib/quota-remaining.mjs` now, when `CPA_USAGE_KEEPER_EMBED_SESSION`
+is present and non-empty, sends `x-cpa-usage-keeper-embed: cpamc` plus
+`x-cpa-usage-keeper-embed-session: <value>` INSTEAD OF the
+`Authorization: Bearer` header (never both; the embed pair is the only
+header transport current Keeper accepts for standard quota routes), and
+the embed session satisfies the credential gate in place of the token.
+When the env is absent or empty, behavior is byte-identical to before
+(Bearer leg, same gating, same URL/body/poll flow). The preflight
+`--refresh` keeper-leg gate (`scripts/preflight.mjs`) accepts the embed
+session in place of the token likewise. Hermetic tests only
+(`scripts/quota-remaining.test.mjs`): embed set carries exactly the two
+embed headers with no authorization header and unchanged URL/body/poll;
+absent and empty-string embed keep Bearer exactly as before; empty embed
+without a token stays absent with zero fetches.
+
+Operator activation (env var NAMES only, values never pasted into this
+repo, tickets, or logs): set `CPA_USAGE_KEEPER_URL` +
+`CPA_USAGE_KEEPER_EMBED_SESSION` + `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES`
+(or `OPENCODE_API_KEY` for the OpenCode Go leg), then drill.
+
+Verdict unchanged: **no live source without credentials**. This follow-up
+changes the transport only; it provisions no credential and exercised no
+live Keeper or gateway source, so the PART C verdict above (live readable
+source found = N) stands until the operator provisions the env and a
+live drill passes.
