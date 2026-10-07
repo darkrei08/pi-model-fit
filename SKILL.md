@@ -1,25 +1,30 @@
 ---
 name: pi-model-fit
-description: "Trigger: new or updated AI models released, model/alias review, which model or effort for a Pi workflow role, GPT/Claude/Gemini pricing or plan change. Picks the best model and effort per role and alias for the user's plan, from live catalog and web evidence."
+description: "Trigger: new or updated AI models, price or plan changes, model/alias/effort review, which model fits a Pi workflow role. Inventories installed and logged-in providers, researches official sources, and recommends model:effort per alias and role."
 license: MIT
 ---
 
 ## Activation Contract
 
-Use when a provider releases or updates a model, when prices or plans change, or when asked which model/effort fits a role or alias. Read-only analysis: propose edits, never apply them unasked.
+Use when a provider ships or changes a model or price, when a plan changes, or when asked which model or effort fits a pi-extensible-workflows alias or role. Read-only: propose edits, never apply them unasked.
 
 ## Steps
 
-1. Plan: run `node scripts/plan.mjs`. For any `unknown`, ask the user (OpenAI Free/Plus/Pro, Anthropic Pro/Max, Gemini tier). Never print tokens or personal data.
-2. Catalog: run `node scripts/catalog.mjs`. `NEW` rows are models not seen before; after the user accepts the review run it with `--update`.
-3. Local state: read `~/.pi/agent/pi-extensible-workflows/settings.json` (`modelAliases`), the role files in `pi-extensible-workflows/roles/`, `models.json`, `enabledModels` in `settings.json`.
-4. Web: for each candidate (all `NEW` models plus current aliases) search vendor announcements and independent benchmarks (coding/agentic, long context, speed, plan limits). Cite URL and date for every number; mark anything unverified as UNVERIFIED. Prefer primary sources.
-5. Score with `references/rubric.md`: required capability per role, then cheapest model that meets it, effort as low as quality allows.
-6. Report a table: role/alias, current model:effort, proposed model:effort, price delta, evidence, risk. Do not touch `pi-extensible-workflows` roles' structure: only change alias targets and model/effort values.
+1. Inventory: `node scripts/inventory.mjs`. It reports which harnesses are installed, which Pi providers are logged in, which models are usable, and what each alias and role resolves to (`available: false` means the target cannot run here).
+2. Plan: `node scripts/plan.mjs`. For any `unknown`, ask the user (OpenAI Free/Plus/Pro, Anthropic Pro/Max, Gemini tier). Never print tokens or personal data.
+3. Catalog: `node scripts/catalog.mjs`. `NEW` rows are models not seen before; run with `--update` once the user accepts the review.
+4. Official research, only for providers that are logged in or requested. For each candidate (all `NEW` models plus every model currently used by an alias or role):
+   - Price, context, limits, recommended reasoning effort: the vendor's model and pricing pages and API/model-list endpoints. Cross-check against the catalog and flag disagreements.
+   - Plan access and quota: the vendor's plan or help page for the user's plan.
+   - Quality: the vendor announcement plus independent benchmarks for agentic coding and long context.
+   Cite URL and read date for every number. Unverified means UNVERIFIED and never drives a change.
+5. Score with `references/rubric.md`: required capability per role, then the cheapest usable model that meets it, effort as low as evidence allows.
+6. Report one table row per alias and per role: current model:effort, proposed model:effort, price delta, evidence, availability, risk. List aliases whose target is unavailable separately.
 
 ## Hard Rules
 
-- Subscription plans bill by quota, not dollars: use API price as a proxy for quota burn and check each plan's model access and limits on the vendor page. Never invent limits.
-- Keep every `native-*` alias mirrored by its `cliproxy-*` alias.
-- One recommendation per role; name the runner-up only when the evidence is close.
-- Stale or missing evidence means "keep current", not a guess.
+- Subscription plans bill by quota: use API price as a proxy for quota burn and verify plan limits on the vendor page. Never invent limits.
+- Only recommend models that `inventory.mjs` shows as available, or say what login is missing.
+- Keep alias families that mirror each other (for example gateway mirrors of native aliases) consistent.
+- Change only alias targets and role `model:` values; never restructure roles or workflows.
+- Missing or stale evidence means keep the current choice.
