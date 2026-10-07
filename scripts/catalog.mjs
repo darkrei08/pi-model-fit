@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-const PROVIDERS = ["openai-codex", "anthropic", "google"];
+const PROVIDERS = ["openai-codex", "anthropic", "google", "opencode-go"];
 const seenPath = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "pi-model-fit", "seen.json");
 const seen = (() => { try { return JSON.parse(readFileSync(seenPath, "utf8")); } catch { return null; } })();
 
@@ -18,6 +18,8 @@ for (const provider of PROVIDERS) {
     rows.push({
       provider, id: m.id, reasoning: m.reasoning, ctx: m.contextWindow, maxOut: m.maxTokens,
       in: m.cost.input, out: m.cost.output, cacheRead: m.cost.cacheRead,
+      // levels Pi maps for this model; a null/absent level is not selectable
+      levels: Object.entries(m.thinkingLevelMap ?? {}).filter(([, v]) => v !== null).map(([k]) => k),
       isNew: seen ? !seen.includes(`${provider}/${m.id}`) : false,
     });
   }

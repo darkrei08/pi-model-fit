@@ -12,7 +12,7 @@ Use when a provider ships or changes a model or price, when a plan changes, or w
 
 1. Inventory: `node scripts/inventory.mjs`. It reports which harnesses are installed, which Pi providers are logged in, which models are usable, and what each alias and role resolves to (`available: false` means the target cannot run here).
 2. Plan: `node scripts/plan.mjs`. For any `unknown`, ask the user (OpenAI Free/Plus/Pro, Anthropic Pro/Max, Gemini tier). Never print tokens or personal data.
-3. Catalog: `node scripts/catalog.mjs`. `NEW` rows are models not seen before; run with `--update` once the user accepts the review.
+3. Catalog: `node scripts/catalog.mjs` (openai-codex, anthropic, google, opencode-go; `--json` adds the thinking levels Pi accepts per model). Drift: `node scripts/drift.mjs <models.json>` compares a local Pi `models.json` with pi.dev and exits 1 on any price, context or level mismatch. For Claude Code read `references/claude-code.md`. `NEW` rows are models not seen before; run with `--update` once the user accepts the review.
 4. Official research, only for providers that are logged in or requested. For each candidate (all `NEW` models plus every model currently used by an alias or role):
    - Price, context, limits, recommended reasoning effort: the vendor's model and pricing pages and API/model-list endpoints. Cross-check against the catalog and flag disagreements.
    - Plan access and quota: the vendor's plan or help page for the user's plan.
