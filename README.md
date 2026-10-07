@@ -6,4 +6,23 @@ Agent skill that, when new models ship or prices change, recommends the best mod
 - `scripts/catalog.mjs` lists models and prices from pi.dev and flags new ones (`--update` records a baseline).
 - `references/rubric.md` maps roles to requirements.
 
-Install: clone, then link into `~/.agents/skills/pi-model-fit`. Needs Node 22+.
+## Install
+
+Install with the Vercel Skills CLI (Node 22+; the repository is private, so `git` must be authenticated for GitHub):
+
+```bash
+# Pi (global), same mechanism as Engineering Excellence
+npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit --global --agent pi --copy --yes
+
+# Every supported agent
+npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
+  --agent codex claude-code antigravity antigravity-cli pi --global
+```
+
+From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no dependencies:
+
+```bash
+node scripts/inventory.mjs   # installed and logged-in providers, usable models, alias/role resolution
+node scripts/plan.mjs        # OpenAI and Anthropic plan
+node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
+```
