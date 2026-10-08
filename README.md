@@ -1,12 +1,15 @@
 # pi-model-fit
 
-Agent skill that, when new models ship or prices change, recommends the best model and effort per Pi workflow role and alias for your subscription plan, using the live pi.dev catalog and web evidence.
+Agent skill that evaluates AI models across native providers and CLIProxyAPI, analyzes context budgets and compaction thresholds under vekexasia engineering practices, and recommends optimal models and reasoning efforts for Pi workflow roles, aliases, and Guardian Angel (GGA) code reviews.
 
-- `scripts/plan.mjs` detects your OpenAI and Anthropic plans from Pi's local login (prints plan names only).
+- `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths.
+- `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata (prints plan names only).
 - `scripts/catalog.mjs` lists models, prices and accepted thinking levels from pi.dev (openai-codex, anthropic, google, opencode-go) and flags new ones (`--update` records a baseline).
 - `scripts/drift.mjs <models.json>` compares a local Pi `models.json` with pi.dev and exits 1 on price, context or level drift.
-- `references/claude-code.md` summarizes how Claude Code selects the model and effort.
-- `references/rubric.md` maps roles to requirements.
+- `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
+- `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
+- `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
+- `references/claude-code.md` summarizes how Claude Code selects model and effort.
 
 ## Install
 
@@ -21,11 +24,12 @@ npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
   --agent codex claude-code antigravity antigravity-cli pi --global
 ```
 
-From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no dependencies:
+From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no external npm dependencies:
 
 ```bash
 node scripts/inventory.mjs   # installed and logged-in providers, usable models, alias/role resolution
 node scripts/plan.mjs        # OpenAI and Anthropic plan
 node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
+node scripts/report.mjs      # generate date-stamped report under reports/YYYY-MM-DD.md
 ```
