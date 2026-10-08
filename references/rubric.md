@@ -1,23 +1,32 @@
 # Role rubric
 
-Pick the cheapest model that clears the bar for the role. Raise effort only after a lower one fails the role's task in evidence, not by default.
+Pick the cheapest and fastest model that clears the bar for the role, while satisfying minimum context window and output token constraints. Raise effort only after a lower one fails the role's task in evidence, not by default.
 
-| Role / alias | Needs | Bias |
-| --- | --- | --- |
-| scout, cheap-model, developer-model | Fast, reliable tool use; surgical edits; large context for repo reads | Cost and speed, medium effort |
-| tests-expert | Careful edge-case reasoning, precise code | Quality per dollar, high effort |
-| reviewer, oracle | Finds real defects, low false positives, independent of the writer | Highest quality, high effort, different model family from the writer when possible |
-| researcher | Long context, citation discipline, web tools | Quality, xhigh only when sources conflict |
-| architect, security, sre, release | Judgment over breadth | Reviewer tier |
-| summarizer | No tools, compress text | Cheapest viable |
+| Role / alias | Capability Needs | Context ($C$) & Output Budget | Speed & Latency Tier | Bias & Recommended Effort |
+| --- | --- | --- | --- | --- |
+| **scout**, **cheap-model** | Fast tool use, directory mapping, file searches | $C \ge 200\text{K}$, Out $\ge 16\text{K}$ | Flash / High throughput | Cost and speed, medium or low effort |
+| **developer**, **developer-model** | Reliable tool use, surgical edits, code generation, error recovery | $C \ge 200\text{K}$, Out $\ge 32\text{K}$ (prefer $64\text{K}$+) | Balanced / Standard | Quality per dollar, medium effort |
+| **tests-expert** | Edge-case analysis, test generation, test runners | $C \ge 200\text{K}$, Out $\ge 32\text{K}$ | Deep reasoning | Precision and edge cases, high effort |
+| **reviewer**, **oracle**, **GGA** | Real defect finding, low false positives, independent from writer | $C \ge 200\text{K}$, Out $\ge 32\text{K}$ | Deep reasoning | Highest quality, high effort, independent model family |
+| **researcher** | Long-context ingestion, citation discipline, web scraping | $C \ge 272\text{K}$ (prefer 1M), Out $\ge 32\text{K}$ | Balanced / High context | Quality, high or xhigh only when sources conflict |
+| **architect**, **security**, **sre**, **release** | High-level judgment, threat modeling, operational resilience | $C \ge 200\text{K}$, Out $\ge 32\text{K}$ | Deep reasoning | Reviewer tier (high quality, high effort) |
+| **summarizer** | Text compression, deduplication, no tools needed | $C \ge 128\text{K}$, Out $\ge 8\text{K}$ | Flash / Maximum speed | Cheapest viable, low/medium effort |
 
-## Evidence checklist
+## Context Budget Constraints (vekexasia Best Practices)
 
-- Provider announcement (date, claimed gains, price, context).
+- Never assign a model with $\text{maxTokens} < 32\text{K}$ to `developer`, `tests-expert`, or `reviewer`.
+- Never assign a model with $\text{contextWindow} < 200\text{K}$ to `researcher` or repository-wide `scout`.
+- Compaction trigger reserve must satisfy $\text{reserveTokens} \ge \max(\text{maxTokens}, 16384)$.
+- For long tool-heavy sessions, reserve tokens should target an 80–85% trigger threshold: $\text{reserveTokens} = C - \lfloor p \times C \rfloor$.
+
+## Evidence Checklist
+
+- Provider announcement (date, claimed gains, price, context, maxTokens).
 - Independent benchmarks for agentic coding and long-context tasks (Artificial Analysis, LMArena, SWE-bench style leaderboards), same date range.
 - Plan access and limits on the vendor's pricing/help page.
-- Cross-check price against `node scripts/catalog.mjs` (pi.dev) and flag disagreements.
+- Cross-check price and context against `node scripts/catalog.mjs` and `pi --list-models`.
+- Verify CLIProxyAPI model exposure via `pi --list-models cliproxyapi`.
 
-## Output rules
+## Output Rules
 
 Every row cites a source URL and read date. Unverified claims are labelled UNVERIFIED and never drive a change.
