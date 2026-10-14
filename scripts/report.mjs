@@ -6,8 +6,9 @@
 // Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json]
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -72,31 +73,12 @@ function computeContextBudget(contextStr, maxOutStr) {
   };
 }
 
-async function fetchPiDevCatalog() {
-  const providers = ["openai-codex", "anthropic", "google", "opencode-go"];
-  const catalog = {};
-  for (const provider of providers) {
-    try {
-      const res = await fetch(`https://pi.dev/api/models/providers/${provider}`, { signal: AbortSignal.timeout(10_000) });
-      if (res.ok) {
-        const data = await res.json();
-        for (const [id, m] of Object.entries(data)) {
-          catalog[`${provider}/${id}`] = m;
-        }
-      }
-    } catch {
-      // offline / timeout fallback
-    }
-  }
-  return catalog;
-}
-
 // 1. Run inventory to get live environment
 const inventoryRaw = execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" });
 const inventory = JSON.parse(inventoryRaw);
 
-// 2. Fetch catalog pricing
-const catalog = await fetchPiDevCatalog();
+// 2. Fetch the bounded public catalogs used for cross-checking.
+const catalogs = await loadCatalogs();
 
 const dateStr = new Date().toISOString().slice(0, 10);
 const timestamp = new Date().toISOString();
@@ -108,7 +90,11 @@ const nativeModels = [];
 for (const [key, meta] of Object.entries(inventory.modelsMetadata)) {
   const budget = computeContextBudget(meta.context, meta.maxOut);
   const speed = classifySpeedTier(meta.model);
-  const cat = catalog[key];
+  const matches = matchCatalogs(catalogs, key);
+  const hasPiCost = Number.isFinite(matches.piDev?.inputPerMillion) && Number.isFinite(matches.piDev?.outputPerMillion);
+  const piCost = hasPiCost
+    ? `$${matches.piDev.inputPerMillion}/$${matches.piDev.outputPerMillion}`
+    : "Subscription/Gateway";
 
   const entry = {
     key,
@@ -120,7 +106,8 @@ for (const [key, meta] of Object.entries(inventory.modelsMetadata)) {
     images: meta.images,
     speed,
     budget,
-    cost: cat?.cost ? `$${cat.cost.input}/$${cat.cost.output}` : "Subscription/Gateway",
+    cost: piCost,
+    catalogs: matches,
   };
 
   if (meta.provider === "cliproxyapi") {
@@ -239,6 +226,34 @@ const ggaReviewer = {
   rationale: "Guardian Angel must match the workflow reviewer role (Claude Opus 5.5 high via CLIProxyAPI mirror) to prevent Anthropic OAuth refresh failures.",
 };
 
+const sourceRows = [catalogs.modelsDev, catalogs.litellm, catalogs.piDev]
+  .map((source) => `| ${source.name} | ${source.status} | ${source.records.toLocaleString()} | ${source.url} | ${source.error ?? "-"} |`)
+  .join("\n");
+const providerRows = ["openai-codex", "anthropic", "google-antigravity", "opencode-go", "cliproxyapi"]
+  .map((provider) => {
+    const models = Object.values(inventory.modelsMetadata).filter((model) => model.provider === provider).length;
+    const loggedIn = inventory.loggedInProviders.includes(provider);
+    return `| \`${provider}\` | ${loggedIn ? "configured" : "not listed as configured"} | ${models} | ${models ? "available in Pi" : "UNVERIFIED / unavailable"} |`;
+  })
+  .join("\n");
+
+const catalogLabel = (match) => match
+  ? `${match.sourceKey} (${match.contextWindow ?? "context unknown"}/${match.maxTokens ?? "output unknown"})`
+  : "UNVERIFIED";
+const catalogSummary = (modelKey) => {
+  const matches = matchCatalogs(catalogs, modelKey);
+  return `Pi.dev: ${catalogLabel(matches.piDev)}; models.dev: ${catalogLabel(matches.modelsDev)}; LiteLLM: ${catalogLabel(matches.litellm)}`;
+};
+const aliasRows = Object.entries(inventory.aliases)
+  .map(([alias, resolved]) => {
+    const modelKey = resolved.model;
+    return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${resolved.available ? "available" : "UNVERIFIED / unavailable"} | ${catalogSummary(modelKey)} |`;
+  })
+  .join("\n");
+const roleSourceRows = inventory.roles
+  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.available ? "available" : "UNVERIFIED / unavailable"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
+  .join("\n");
+
 // Build Markdown Report
 const md = `# Model Evaluation & Role Fit Report (${dateStr})
 
@@ -247,6 +262,20 @@ Runtime: Node ${process.version} | Pi Directory: \`${inventory.piDir}\`
 Configuration Sources:
 - Roles: \`${inventory.sources.roles ?? "none"}\`
 - Settings: \`${inventory.sources.settings ?? "none"}\`
+
+## 0. Source status and provider availability
+
+Catalogs are cross-checks, not proof of account access or gateway registration. Pi inventory and CLIProxyAPI registration remain authoritative for local availability. Access date: \`${catalogs.accessedAt}\`.
+
+| Source | Status | Records | URL | Error |
+|---|---|---:|---|---|
+${sourceRows}
+
+| Provider route | Local auth entry | Models listed by Pi | Availability |
+|---|---|---:|---|
+${providerRows}
+
+The requested Google Antigravity route is not listed by the local Pi inventory; no substitution is proposed. CLIProxyAPI models are reported from the local gateway list and are not treated as proof that an upstream account is connected.
 
 ## 1. Executive Summary
 
@@ -311,7 +340,23 @@ ${cliproxyModels
 
 ---
 
-## 4. Pi Workflow Roles: Fit & Recommendation
+## 4. Pi aliases and configured-role source cross-checks
+
+Each row is a local configuration observation. \`UNVERIFIED\` means the public catalog did not provide an exact match; it is not evidence that the local model is unusable.
+
+### Aliases
+
+| Alias | Resolved model | Effort | Local availability | Public catalog cross-check |
+|---|---|---|---|---|
+${aliasRows}
+
+### Configured roles
+
+| Role | Model | Local availability | Public catalog cross-check |
+|---|---|---|---|
+${roleSourceRows}
+
+## 5. Pi Workflow Roles: Fit & Recommendation
 
 | Role | Current Model:Effort | Recommended Model:Effort | Speed Tier | Context ($C$) | Output | Rationale & Context Safety |
 |---|---|---|---|---:|---:|---|
@@ -326,7 +371,7 @@ ${roleRecommendations
 
 ---
 
-## 5. Guardian Angel (GGA) Code Reviewer Model
+## 6. Guardian Angel (GGA) Code Reviewer Model
 
 - **Configured Bridge**: \`${ggaReviewer.bridge}\`
 - **Current Reviewer Role**: \`${ggaReviewer.currentRole?.model ?? "none"}:${ggaReviewer.currentRole?.effort ?? "none"}\`
@@ -336,7 +381,7 @@ ${roleRecommendations
 
 ---
 
-## 6. Actionable Next Steps
+## 7. Actionable Next Steps
 
 1. **Verify Role Source Migration**: Ensure \`dotenv\` Issue #46 is merged so roles and settings live cleanly in \`pi-ext-roles/\`.
 2. **Review Summarizer Optimization**: Evaluate whether switching \`summarizer\` from Sonnet 5.5 to \`cliproxyapi/claude-haiku-5-5:low\` meets text compression quality needs while speeding up turn execution.
@@ -361,6 +406,11 @@ if (isJson) {
     nativeModels,
     roleRecommendations,
     ggaReviewer,
+    catalogSources: [catalogs.modelsDev, catalogs.litellm, catalogs.piDev].map(({ name, url, status, records, error, providers }) => ({
+      name, url, status, records, error, providers: providers?.map(({ name: provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError }) => ({
+        provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError,
+      })),
+    })),
   };
   if (isStdout) console.log(JSON.stringify(jsonOutput, null, 2));
   writeFileSync(targetPath.replace(/\.md$/, ".json"), JSON.stringify(jsonOutput, null, 2));
