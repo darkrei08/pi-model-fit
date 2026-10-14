@@ -6,7 +6,8 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata (prints plan names only).
 - `scripts/catalog.mjs` lists models, prices and accepted thinking levels from pi.dev (openai-codex, anthropic, google, opencode-go) and flags new ones (`--update` records a baseline).
 - `scripts/drift.mjs <models.json>` compares a local Pi `models.json` with pi.dev and exits 1 on price, context or level drift.
-- `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
+- `scripts/sources.mjs` fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
+- `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, cross-checks aliases and roles against the three public catalogs, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
 - `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
@@ -31,5 +32,5 @@ node scripts/inventory.mjs   # installed and logged-in providers, usable models,
 node scripts/plan.mjs        # OpenAI and Anthropic plan
 node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
-node scripts/report.mjs      # generate date-stamped report under reports/YYYY-MM-DD.md
+node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
 ```
