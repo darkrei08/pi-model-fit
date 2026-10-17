@@ -26,6 +26,7 @@ Pick the cheapest and fastest model that clears the bar for the role, while sati
 - Plan access and limits on the vendor's pricing/help page.
 - Cross-check price and context against `node scripts/catalog.mjs` and `pi --list-models`.
 - Verify CLIProxyAPI model exposure via `pi --list-models cliproxyapi`.
+- For free OpenCode Go claims, verify the authenticated gateway catalog with `node scripts/opencode-go-fit.mjs`; catalog suitability is not successful inference and does not change consumer defaults.
 
 ## Output Rules
 

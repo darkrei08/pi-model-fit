@@ -11,6 +11,7 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
+- `scripts/opencode-go-fit.mjs` reads a configured, authenticated CLIProxyAPI `/v1/models` endpoint, filters free OpenCode Go entries, and scores them against the Pi role rubric without changing consumer defaults.
 
 ## Install
 
@@ -33,4 +34,5 @@ node scripts/plan.mjs        # OpenAI and Anthropic plan
 node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
 node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
+node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 ```
