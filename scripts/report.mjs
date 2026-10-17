@@ -148,16 +148,16 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "reviewer"),
     recommended: "cliproxyapi/claude-opus-5-5",
     effort: "high",
-    nativeAlt: "openai-codex/gpt-6-luna:high",
-    rationale: "1M context, 128K max output. Industry-leading defect detection with low false-positive rate. Crucial for PR review gates.",
+    nativeAlt: "google/gemini-4-argon:high",
+    rationale: "1M context, 128K max output. Industry-leading defect detection with low false-positive rate. Crucial for PR review gates. Failover: Gemini 4 Argon or Gemini 3.8 Flash.",
   },
   {
     role: "scout",
     current: inventory.roles.find((r) => r.role === "scout"),
-    recommended: "cliproxyapi/claude-sonnet-5-5",
+    recommended: "opencode-go/cat-jam-free",
     effort: "medium",
-    nativeAlt: "cliproxyapi/claude-haiku-5-5:low",
-    rationale: "1M context allows large repo scans without compaction. Medium effort provides fast traversal. Alternative: Haiku 5.5 for high-volume sweeps.",
+    nativeAlt: "cliproxyapi/gemini-3.8-flash-high:medium",
+    rationale: "1.0M context allows large repo scans without compaction. Medium effort provides fast traversal. Free direct provider route.",
   },
   {
     role: "architect",
@@ -371,7 +371,25 @@ ${roleRecommendations
 
 ---
 
-## 6. Guardian Angel (GGA) Code Reviewer Model
+## 6. Canonical Matrix and HA Failover Hierarchy
+
+| Role | Primary Model (CLIProxyAPI / Native) | Effort | HA Failover Group | Failover Models | Responsibility |
+|---|---|---|---|---|---|
+| **developer** | \`cliproxyapi/claude-sonnet-5-5\` | medium | \`development\` / \`fast\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:medium\`, \`gpt-6-luna:high\` | Focused surgical edits, test-driven fixes |
+| **reviewer** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-3.8-flash-high:high\`, \`gpt-6-luna:high\` | Code review gates, defect detection |
+| **oracle** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Second-opinion architectural challenge |
+| **architect** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Component boundaries, domain models |
+| **security** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Trust boundaries, vulnerability audit |
+| **tests-expert** | \`cliproxyapi/gpt-6-luna\` | high | \`testing\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Test authoring, edge-case analysis |
+| **researcher** | \`cliproxyapi/gpt-6-luna\` | xhigh | \`research\` | \`gemini-pro-agent:high\`, \`gemini-4-argon:high\` | Web & codebase deep investigation |
+| **scout** | \`opencode-go/cat-jam-free\` | medium | \`scout\` | \`gemini-3.8-flash-high:medium\`, \`go/cat-jam-free:medium\` | Fast repo mapping, 1M context |
+| **summarizer** | \`cliproxyapi/claude-haiku-5-5\` | low | \`summary\` | \`gemini-3.5-flash-lite:low\`, \`cat-jam-free:low\` | Text summarization without tools |
+| **qa** / **release** / **sre** | \`cliproxyapi/claude-sonnet-5-5\` | medium | \`development\` | \`gemini-3.8-flash-high:medium\` | Coverage, release, ops verification |
+| **GGA** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Pre-commit quality gate |
+
+---
+
+## 7. Guardian Angel (GGA) Code Reviewer Model
 
 - **Configured Bridge**: \`${ggaReviewer.bridge}\`
 - **Current Reviewer Role**: \`${ggaReviewer.currentRole?.model ?? "none"}:${ggaReviewer.currentRole?.effort ?? "none"}\`
@@ -381,7 +399,7 @@ ${roleRecommendations
 
 ---
 
-## 7. Actionable Next Steps
+## 8. Actionable Next Steps
 
 1. **Verify Role Source Migration**: Ensure \`dotenv\` Issue #46 is merged so roles and settings live cleanly in \`pi-ext-roles/\`.
 2. **Review Summarizer Optimization**: Evaluate whether switching \`summarizer\` from Sonnet 5.5 to \`cliproxyapi/claude-haiku-5-5:low\` meets text compression quality needs while speeding up turn execution.
