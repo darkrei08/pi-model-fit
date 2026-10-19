@@ -6,7 +6,24 @@ license: MIT
 
 ## Activation Contract
 
-Use when a provider ships or changes a model or price, when a plan changes, when evaluating context token budgets or compaction thresholds, or when asked which model or effort fits a pi-extensible-workflows alias, role, or GGA review; also use for CLIProxyAPI model discovery and evaluation. Read-only: propose edits, never apply them unasked.
+Use when a provider ships or changes a model or price, when a plan changes, when evaluating context token budgets or compaction thresholds, or when asked which model or effort fits a pi-extensible-workflows alias, role, or GGA review; also use for CLIProxyAPI model discovery and evaluation. Read-only by default: propose edits, never apply them unasked. An explicit user request to update this skill or a named configuration work unit authorizes only that stated surface; never infer permission to change aliases, defaults, credentials, or provider configuration.
+
+## Route Evidence Model
+
+Evaluate a fully qualified route as `provider/model:effort`, not as a model name alone. Keep these states separate:
+
+- **catalog-listed**: present in a public or gateway catalog;
+- **Pi-listed**: accepted by the local Pi provider and visible to `pi --list-models`;
+- **entitled**: the authenticated account, API key, or subscription explicitly has access to the route;
+- **inference-verified**: a bounded, authorized request completed successfully;
+- **quota-verified**: the applicable quota scope, reset window, billing boundary, and remaining allowance are known;
+- **unverified/unavailable**: any required evidence is missing or the route is not exposed.
+
+A recommendation for a default or automatic role must pass Pi-listed and capability gates. It should also pass entitlement and inference gates when those checks are available. Catalog-listed alone never proves account access, subscription compatibility, successful inference, or quota sustainability. Report each missing gate explicitly instead of collapsing it into `available`.
+
+Current dotenv routing policy: when the exact gateway route is listed, use `cliproxyapi/gpt-5.6-luna:high` as the Luna default and normal deep-work candidate. Keep `gpt-6-luna` as an explicitly named fallback or comparison candidate, not as the default, unless the user separately authorizes that change.
+
+For CLIProxyAPI, treat the gateway's exact model listing and registered context/output limits as authoritative for runtime shape, then separately inspect authenticated access and billing/quota evidence. A direct `opencode-go/*` or native-provider entry does not authorize a `cliproxyapi/go/*` or other gateway alias. Preserve the provider/plan boundary: route selection must optimize cost and capability only after the route is proven to consume the intended subscription or API account.
 
 ## Steps
 
@@ -29,20 +46,33 @@ Use when a provider ships or changes a model or price, when a plan changes, when
    - Treat gateway model catalog and registered context/output limits as authoritative over upstream marketing claims.
    - Classify models by speed tier (Flash / High Throughput vs Balanced vs Deep Reasoning / Frontier).
    - Evaluate quota burn vs native provider OAuth, especially when native accounts suffer from token refresh expiration.
+   - If the gateway exposes an authenticated user/access or billing endpoint, record accessible-model status, key scope, billing period, spend/limit, reset windows, and provider/model group restrictions without printing keys. If those endpoints are unavailable, mark entitlement and quota UNKNOWN.
+   - Distinguish route health from catalog presence: record bounded inference success, latency, timeout/retry behavior, tool/structured-output support, cache behavior, and provider error class when an authorized probe exists. Do not probe automatically when the user has not authorized inference.
+   - Treat a gateway prefix, alias, or static config entry as a routing declaration, not proof that the upstream account can serve the model.
 7. For GGA commit/PR review, inspect `.gga`, any `GGA_PROVIDER` override, and the repository hook/bridge named by that configuration. Record bridge, provider, model and effort separately; do not infer the effective model from an alias or inspect credentials. For a Pi-backed bridge, verify the model with `pi --list-models <provider>`; otherwise use the provider's documented read-only model listing. If no such check exists, mark availability UNVERIFIED. Compare official model documentation with independent code-review/bug-detection evaluations, matching task and harness where possible; general coding scores are not code-review scores. Treat Reddit/Hacker News reports as anecdotal and harness-specific. Weigh review quality and false-positive risk against cost, latency and documented quota weighting; mark quota UNKNOWN when no source establishes it. Do not silently replace a rate-limited model or change persistent GGA configuration. A one-run override requires the user's explicit authorization for that specific substitution; otherwise retain the configured model.
-8. Score with `references/rubric.md`: required capability per role, then the cheapest and fastest usable model meeting context and output budget requirements, effort as low as evidence allows.
+8. Score with `references/rubric.md`: required capability per role, then the cheapest and fastest usable model meeting context and output budget requirements, effort as low as evidence allows. Add these dimensions before choosing a winner:
+   - **route correctness**: exact provider, gateway prefix, model ID, and effort level;
+   - **entitlement/quota**: subscription or API account, scope, reset period, concurrency, and unknowns;
+   - **reliability**: successful inference rate, timeout/error classes, retry/failover behavior, and latency;
+   - **task fit**: tools, structured output, images, reasoning controls, coding/review evidence, and context shape;
+   - **operational cost**: token price only when it maps to the user's billing boundary, otherwise quota burn UNKNOWN;
+   - **context economics**: compaction reserve, expected tool-heavy turn length, cache reuse, and output headroom;
+   - **independence**: for review or failover, avoid selecting the same failure domain as the writer unless explicitly intended.
 9. Generate and save the local dated update report:
    - Run `node scripts/report.mjs` to produce a date-stamped markdown report in `reports/YYYY-MM-DD.md` (e.g. `reports/2026-10-08.md`).
    - The report captures the environment snapshot, provider availability, source access status and URLs, full CLIProxyAPI and native catalog analysis, context budget calculations, alias/role cross-checks, role-by-role recommendations, and GGA reviewer fit for future reference.
-10. Report one table row per alias and per role, plus a GGA row when relevant: current and proposed bridge, provider, model, and effort as separate fields; include price/quota impact, context budget safety, speed tier, evidence, availability, and risk. Separate vendor claims, independent findings, anecdotal discussion, and gateway observations; list unavailable aliases and unresolved claims separately.
+10. Report one table row per alias and per role, plus a GGA row when relevant: current and proposed bridge, provider, model, and effort as separate fields; include route-evidence state, entitlement/quota impact, context budget safety, speed tier, evidence, and risk. Separate vendor claims, independent findings, anecdotal discussion, and gateway observations; list unavailable aliases and unresolved claims separately.
+11. When the request involves `pi-extensible-workflows`/P-workflow, include a responsibility matrix: P-workflow owns durable orchestration, sequencing, budgets, checkpoints, worktrees, retries, and model-alias resolution; `pi-ext-roles` owns role prompts and role model assignments; Gentle AI/gentle-pi owns ODD clarification, task tracking, delegation discipline, memory, and native review; GGA owns its provider bridge and staged Git pre-commit/CI gate. Mark shared concerns (model selection, approvals, retries, review) as coordination points, not duplicated ownership. Do not let model-fit silently mutate any of those systems.
 
 ## Hard Rules
 
 - For subscription plans, use API prices as a quota-burn proxy only when vendor documentation supports that relationship; otherwise report quota burn as unknown. Verify documented plan limits and weighting. Never invent limits.
 - For Pi aliases and roles, recommend only models that `inventory.mjs` lists as available. For GGA, verify availability through its effective bridge/provider; do not infer it from Pi inventory.
+- Never label a route `compatible` solely because it appears in a public catalog, a CLIProxyAPI template, or a direct-provider listing. Use `Pi-listed`, `entitled`, `inference-verified`, and `quota-verified` as separate evidence fields.
+- If plan or quota status is UNKNOWN, retain the current route and mark the recommendation provisional; do not convert a cheaper-looking model into a default.
 - GGA recommendations must be a native or CLIProxyAPI model at the effort recommended for the matching workflow role (for example the `reviewer` role); in a repository that routes GGA through CLIProxyAPI, propose the `cliproxyapi/` mirror of that role, never an unrelated model.
 - Context budget compliance: never recommend a model with $\text{maxTokens} < 32\text{K}$ for `developer`, `tests-expert`, or `reviewer`.
 - Never substitute a model or model version, provider, bridge, or route because the configured choice is unavailable, rate-limited, or inconvenient without the user's explicit authorization for that specific change. Without authorization, report the limitation and retain the configured choice.
-- Keep alias families that mirror each other (for example gateway mirrors of native aliases) consistent.
-- Change only alias targets and role `model:` values; never restructure roles or workflows.
+- Keep alias families that mirror each other (for example gateway mirrors of native aliases) consistent. The `native-luna` and `cliproxy-luna` family must point to the same model generation and effort; current policy is 5.6 Luna at high effort.
+- Change only alias targets and role `model:` values; never restructure roles or workflows. A report/schema enhancement may add evidence fields and checks, but it must not rewrite provider credentials, live auth, HA state, or workflow ownership.
 - Missing or stale evidence means keep the current choice. A failed public catalog fetch is reported as `UNVERIFIED`; it never authorizes a model substitution.
