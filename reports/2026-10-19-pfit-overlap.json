@@ -1,0 +1,5390 @@
+{
+  "date": "2026-10-19",
+  "timestamp": "2026-10-19T19:51:03.313Z",
+  "inventory": {
+    "piDir": "/root/.pi/agent",
+    "harnesses": {
+      "pi": true,
+      "claude": true,
+      "codex": true,
+      "opencode": true,
+      "gemini": true
+    },
+    "loggedInProviders": [
+      "anthropic",
+      "openai-codex",
+      "opencode-go",
+      "google-antigravity"
+    ],
+    "packages": {
+      "workflows": true,
+      "extRoles": true,
+      "gentlePi": true,
+      "cliproxyapiProvider": true
+    },
+    "sources": {
+      "roles": "/root/.pi/agent/pi-ext-roles/roles",
+      "settings": "/root/.pi/agent/pi-ext-roles/settings.json"
+    },
+    "availableModels": [
+      "anthropic/claude-fable-5",
+      "anthropic/claude-fable-5-1",
+      "anthropic/claude-haiku-4-5",
+      "anthropic/claude-haiku-4-5-20251001",
+      "anthropic/claude-haiku-5-5",
+      "anthropic/claude-opus-4-5",
+      "anthropic/claude-opus-4-5-20251101",
+      "anthropic/claude-opus-4-6",
+      "anthropic/claude-opus-4-7",
+      "anthropic/claude-opus-4-8",
+      "anthropic/claude-opus-5",
+      "anthropic/claude-opus-5-5",
+      "anthropic/claude-sonnet-4-5",
+      "anthropic/claude-sonnet-4-5-20250929",
+      "anthropic/claude-sonnet-4-6",
+      "anthropic/claude-sonnet-5",
+      "anthropic/claude-sonnet-5-5",
+      "cliproxyapi/claude-3-5-haiku-20241022",
+      "cliproxyapi/claude-3-7-sonnet-20250219",
+      "cliproxyapi/claude-fable-5",
+      "cliproxyapi/claude-fable-5-1",
+      "cliproxyapi/claude-haiku-4-5-20251001",
+      "cliproxyapi/claude-opus-4-1-20250805",
+      "cliproxyapi/claude-opus-4-20250514",
+      "cliproxyapi/claude-opus-4-5-20251101",
+      "cliproxyapi/claude-opus-4-6",
+      "cliproxyapi/claude-opus-4-6-thinking",
+      "cliproxyapi/claude-opus-4-7",
+      "cliproxyapi/claude-opus-4-8",
+      "cliproxyapi/claude-opus-5",
+      "cliproxyapi/claude-opus-5-5",
+      "cliproxyapi/claude-sonnet-4-20250514",
+      "cliproxyapi/claude-sonnet-4-5-20250929",
+      "cliproxyapi/claude-sonnet-4-6",
+      "cliproxyapi/claude-sonnet-5",
+      "cliproxyapi/claude-sonnet-5-5",
+      "cliproxyapi/gemini-3-flash",
+      "cliproxyapi/gemini-3.1-flash-image",
+      "cliproxyapi/gemini-3.1-flash-lite",
+      "cliproxyapi/gemini-3.1-pro-low",
+      "cliproxyapi/gemini-3.5-flash-lite",
+      "cliproxyapi/gemini-3.6-flash-high",
+      "cliproxyapi/gemini-3.7-flash-high",
+      "cliproxyapi/gemini-3.8-flash-high",
+      "cliproxyapi/gemini-pro-agent",
+      "cliproxyapi/gpt-5.5",
+      "cliproxyapi/gpt-5.6-luna",
+      "cliproxyapi/gpt-5.6-sol",
+      "cliproxyapi/gpt-5.6-terra",
+      "cliproxyapi/gpt-6-astra",
+      "cliproxyapi/gpt-6-luna",
+      "cliproxyapi/gpt-6-sol",
+      "cliproxyapi/gpt-6.1-sol",
+      "cliproxyapi/gpt-oss-120b-medium",
+      "openai-codex/gpt-5.3-codex-spark",
+      "openai-codex/gpt-5.5",
+      "openai-codex/gpt-5.6-luna",
+      "openai-codex/gpt-5.6-sol",
+      "openai-codex/gpt-5.6-terra",
+      "openai-codex/gpt-6-astra",
+      "openai-codex/gpt-6-luna",
+      "openai-codex/gpt-6-sol",
+      "openai-codex/gpt-6.1-sol",
+      "opencode-go/beam-free",
+      "opencode-go/cat-jam-free",
+      "opencode-go/claude-haiku-5-5",
+      "opencode-go/deepseek-v4-pro",
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/gemini-4-argon-contributor",
+      "opencode-go/glm-5.2",
+      "opencode-go/glm-5.3",
+      "opencode-go/glm-5.3-flash",
+      "opencode-go/gpt-5.6-luna",
+      "opencode-go/gpt-6-luna",
+      "opencode-go/grok-4.7",
+      "opencode-go/hy3",
+      "opencode-go/hy4-preview",
+      "opencode-go/kimi-k2.7-code",
+      "opencode-go/kimi-k3",
+      "opencode-go/longcat-2.0",
+      "opencode-go/longcat-2.5-preview-free",
+      "opencode-go/mimo-v2.5",
+      "opencode-go/mimo-v2.5-pro",
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro",
+      "opencode-go/minimax-m3",
+      "opencode-go/minimax-m3.1-flash-free",
+      "opencode-go/muse-spark-1.2-contributor",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/qwen3.7-plus",
+      "opencode-go/qwen3.8-flash",
+      "opencode-go/qwen3.8-max",
+      "opencode-go/space-bunny",
+      "opencode-go/step-5-preview",
+      "opencode-go/step-5-preview-free"
+    ],
+    "modelsMetadata": {
+      "anthropic/claude-fable-5": {
+        "provider": "anthropic",
+        "model": "claude-fable-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-fable-5-1": {
+        "provider": "anthropic",
+        "model": "claude-fable-5-1",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-haiku-4-5": {
+        "provider": "anthropic",
+        "model": "claude-haiku-4-5",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-haiku-4-5-20251001": {
+        "provider": "anthropic",
+        "model": "claude-haiku-4-5-20251001",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-haiku-5-5": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-4-5": {
+        "provider": "anthropic",
+        "model": "claude-opus-4-5",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-4-5-20251101": {
+        "provider": "anthropic",
+        "model": "claude-opus-4-5-20251101",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-4-6": {
+        "provider": "anthropic",
+        "model": "claude-opus-4-6",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-4-7": {
+        "provider": "anthropic",
+        "model": "claude-opus-4-7",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-4-8": {
+        "provider": "anthropic",
+        "model": "claude-opus-4-8",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-5": {
+        "provider": "anthropic",
+        "model": "claude-opus-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-opus-5-5": {
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-sonnet-4-5": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-4-5",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-sonnet-4-5-20250929": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-4-5-20250929",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-sonnet-4-6": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-4-6",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-sonnet-5": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "anthropic/claude-sonnet-5-5": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-3-5-haiku-20241022": {
+        "provider": "cliproxyapi",
+        "model": "claude-3-5-haiku-20241022",
+        "context": "128K",
+        "maxOut": "8.2K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-3-7-sonnet-20250219": {
+        "provider": "cliproxyapi",
+        "model": "claude-3-7-sonnet-20250219",
+        "context": "128K",
+        "maxOut": "8.2K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-fable-5": {
+        "provider": "cliproxyapi",
+        "model": "claude-fable-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-fable-5-1": {
+        "provider": "cliproxyapi",
+        "model": "claude-fable-5-1",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-haiku-4-5-20251001": {
+        "provider": "cliproxyapi",
+        "model": "claude-haiku-4-5-20251001",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-1-20250805": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-1-20250805",
+        "context": "200K",
+        "maxOut": "32K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-20250514": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-20250514",
+        "context": "200K",
+        "maxOut": "32K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-5-20251101": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-5-20251101",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-6": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-6",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-6-thinking": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-6-thinking",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-7": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-7",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-4-8": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-4-8",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-5": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-opus-5-5": {
+        "provider": "cliproxyapi",
+        "model": "claude-opus-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-sonnet-4-20250514": {
+        "provider": "cliproxyapi",
+        "model": "claude-sonnet-4-20250514",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-sonnet-4-5-20250929": {
+        "provider": "cliproxyapi",
+        "model": "claude-sonnet-4-5-20250929",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-sonnet-4-6": {
+        "provider": "cliproxyapi",
+        "model": "claude-sonnet-4-6",
+        "context": "200K",
+        "maxOut": "64K",
+        "thinking": false,
+        "images": true
+      },
+      "cliproxyapi/claude-sonnet-5": {
+        "provider": "cliproxyapi",
+        "model": "claude-sonnet-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/claude-sonnet-5-5": {
+        "provider": "cliproxyapi",
+        "model": "claude-sonnet-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3-flash": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3-flash",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.1-flash-image": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.1-flash-image",
+        "context": "500K",
+        "maxOut": "16.4K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.1-flash-lite": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.1-flash-lite",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.1-pro-low": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.1-pro-low",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.5-flash-lite": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.5-flash-lite",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.6-flash-high": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.6-flash-high",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.7-flash-high": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.7-flash-high",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-3.8-flash-high": {
+        "provider": "cliproxyapi",
+        "model": "gemini-3.8-flash-high",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gemini-pro-agent": {
+        "provider": "cliproxyapi",
+        "model": "gemini-pro-agent",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-5.5": {
+        "provider": "cliproxyapi",
+        "model": "gpt-5.5",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-5.6-luna": {
+        "provider": "cliproxyapi",
+        "model": "gpt-5.6-luna",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-5.6-sol": {
+        "provider": "cliproxyapi",
+        "model": "gpt-5.6-sol",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-5.6-terra": {
+        "provider": "cliproxyapi",
+        "model": "gpt-5.6-terra",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-6-astra": {
+        "provider": "cliproxyapi",
+        "model": "gpt-6-astra",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-6-luna": {
+        "provider": "cliproxyapi",
+        "model": "gpt-6-luna",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-6-sol": {
+        "provider": "cliproxyapi",
+        "model": "gpt-6-sol",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-6.1-sol": {
+        "provider": "cliproxyapi",
+        "model": "gpt-6.1-sol",
+        "context": "500K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "cliproxyapi/gpt-oss-120b-medium": {
+        "provider": "cliproxyapi",
+        "model": "gpt-oss-120b-medium",
+        "context": "114K",
+        "maxOut": "32.8K",
+        "thinking": true,
+        "images": false
+      },
+      "openai-codex/gpt-5.3-codex-spark": {
+        "provider": "openai-codex",
+        "model": "gpt-5.3-codex-spark",
+        "context": "128K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": false
+      },
+      "openai-codex/gpt-5.5": {
+        "provider": "openai-codex",
+        "model": "gpt-5.5",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-5.6-luna": {
+        "provider": "openai-codex",
+        "model": "gpt-5.6-luna",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-5.6-sol": {
+        "provider": "openai-codex",
+        "model": "gpt-5.6-sol",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-5.6-terra": {
+        "provider": "openai-codex",
+        "model": "gpt-5.6-terra",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-6-astra": {
+        "provider": "openai-codex",
+        "model": "gpt-6-astra",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-6-luna": {
+        "provider": "openai-codex",
+        "model": "gpt-6-luna",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-6-sol": {
+        "provider": "openai-codex",
+        "model": "gpt-6-sol",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "openai-codex/gpt-6.1-sol": {
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/beam-free": {
+        "provider": "opencode-go",
+        "model": "beam-free",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/cat-jam-free": {
+        "provider": "opencode-go",
+        "model": "cat-jam-free",
+        "context": "262.1K",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/claude-haiku-5-5": {
+        "provider": "opencode-go",
+        "model": "claude-haiku-5-5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/deepseek-v4-pro": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4-pro",
+        "context": "1M",
+        "maxOut": "384K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/deepseek-v4.1-flash": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "context": "1M",
+        "maxOut": "384K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/gemini-4-argon-contributor": {
+        "provider": "opencode-go",
+        "model": "gemini-4-argon-contributor",
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/glm-5.2": {
+        "provider": "opencode-go",
+        "model": "glm-5.2",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/glm-5.3": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/glm-5.3-flash": {
+        "provider": "opencode-go",
+        "model": "glm-5.3-flash",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/gpt-5.6-luna": {
+        "provider": "opencode-go",
+        "model": "gpt-5.6-luna",
+        "context": "1.1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/gpt-6-luna": {
+        "provider": "opencode-go",
+        "model": "gpt-6-luna",
+        "context": "1.1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/grok-4.7": {
+        "provider": "opencode-go",
+        "model": "grok-4.7",
+        "context": "500K",
+        "maxOut": "500K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/hy3": {
+        "provider": "opencode-go",
+        "model": "hy3",
+        "context": "256K",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/hy4-preview": {
+        "provider": "opencode-go",
+        "model": "hy4-preview",
+        "context": "1.0M",
+        "maxOut": "64K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/kimi-k2.7-code": {
+        "provider": "opencode-go",
+        "model": "kimi-k2.7-code",
+        "context": "262.1K",
+        "maxOut": "262.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/kimi-k3": {
+        "provider": "opencode-go",
+        "model": "kimi-k3",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/longcat-2.0": {
+        "provider": "opencode-go",
+        "model": "longcat-2.0",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/longcat-2.5-preview-free": {
+        "provider": "opencode-go",
+        "model": "longcat-2.5-preview-free",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/mimo-v2.5": {
+        "provider": "opencode-go",
+        "model": "mimo-v2.5",
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/mimo-v2.5-pro": {
+        "provider": "opencode-go",
+        "model": "mimo-v2.5-pro",
+        "context": "1.0M",
+        "maxOut": "128K",
+        "thinking": true,
+        "images": false
+      },
+      "opencode-go/mimo-v2.6-flash": {
+        "provider": "opencode-go",
+        "model": "mimo-v2.6-flash",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/mimo-v2.6-pro": {
+        "provider": "opencode-go",
+        "model": "mimo-v2.6-pro",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/minimax-m3": {
+        "provider": "opencode-go",
+        "model": "minimax-m3",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/minimax-m3.1-flash-free": {
+        "provider": "opencode-go",
+        "model": "minimax-m3.1-flash-free",
+        "context": "1M",
+        "maxOut": "512K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/muse-spark-1.2-contributor": {
+        "provider": "opencode-go",
+        "model": "muse-spark-1.2-contributor",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/muse-spark-1.3-contributor": {
+        "provider": "opencode-go",
+        "model": "muse-spark-1.3-contributor",
+        "context": "1.0M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/qwen3.7-plus": {
+        "provider": "opencode-go",
+        "model": "qwen3.7-plus",
+        "context": "1M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/qwen3.8-flash": {
+        "provider": "opencode-go",
+        "model": "qwen3.8-flash",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/qwen3.8-max": {
+        "provider": "opencode-go",
+        "model": "qwen3.8-max",
+        "context": "1M",
+        "maxOut": "131.1K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/space-bunny": {
+        "provider": "opencode-go",
+        "model": "space-bunny",
+        "context": "1.0M",
+        "maxOut": "524.3K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/step-5-preview": {
+        "provider": "opencode-go",
+        "model": "step-5-preview",
+        "context": "1M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      },
+      "opencode-go/step-5-preview-free": {
+        "provider": "opencode-go",
+        "model": "step-5-preview-free",
+        "context": "1M",
+        "maxOut": "65.5K",
+        "thinking": true,
+        "images": true
+      }
+    },
+    "aliases": {
+      "native-cheap-model": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "native-luna": {
+        "model": "openai-codex/gpt-6-luna",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "native-reviewer-model": {
+        "model": "anthropic/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "native-sol": {
+        "model": "openai-codex/gpt-6.1-sol",
+        "effort": "medium",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "native-astra": {
+        "model": "openai-codex/gpt-6-astra",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cliproxy-cheap-model": {
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cliproxy-luna": {
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cliproxy-reviewer-model": {
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cliproxy-sol": {
+        "model": "cliproxyapi/gpt-6.1-sol",
+        "effort": "medium",
+        "available": true,
+        "context": "500K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cliproxy-astra": {
+        "model": "cliproxyapi/gpt-6-astra",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "cheap-model": {
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "scout-model": {
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "medium",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "cliproxy-opencode-go-scout": {
+        "model": "cliproxyapi/go/cat-jam-free",
+        "effort": "medium",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "cliproxy-opencode-go-deepseek": {
+        "model": "cliproxyapi/go/deepseek-v4.1-flash",
+        "effort": "high",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "cliproxy-opencode-go-longcat-free": {
+        "model": "cliproxyapi/go/longcat-2.5-preview-free",
+        "effort": "medium",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "cliproxy-opencode-go-step-free": {
+        "model": "cliproxyapi/go/step-5-preview-free",
+        "effort": "medium",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "developer-model": {
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "tests-expert": {
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "researcher-model": {
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "xhigh",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "summarizer-model": {
+        "model": "cliproxyapi/claude-haiku-5-5",
+        "effort": "low",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "gemini-scout-model": {
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "medium",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "gemini-summarizer-model": {
+        "model": "cliproxyapi/gemini-3.5-flash-lite",
+        "effort": "low",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "gemini-researcher-model": {
+        "model": "cliproxyapi/gemini-pro-agent",
+        "effort": "high",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "gemini-developer-model": {
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "high",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "gemini-tests-model": {
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "high",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "gemini-reviewer-model": {
+        "model": "cliproxyapi/gemini-pro-agent",
+        "effort": "high",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "oracle-model": {
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "reviewer-model": {
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      }
+    },
+    "roles": [
+      {
+        "role": "architect",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "developer",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "oracle",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "qa",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "release",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "researcher",
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "xhigh",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "reviewer",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "scout",
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "medium",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      {
+        "role": "security",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "sre",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      {
+        "role": "summarizer",
+        "model": "cliproxyapi/claude-haiku-5-5",
+        "effort": "low",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      {
+        "role": "tests-expert",
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      }
+    ]
+  },
+  "cliproxyModels": [
+    {
+      "key": "cliproxyapi/claude-3-5-haiku-20241022",
+      "provider": "cliproxyapi",
+      "model": "claude-3-5-haiku-20241022",
+      "context": "128K",
+      "maxOut": "8.2K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 128000,
+        "maxOutTokens": 8200,
+        "defaultReserve": 16384,
+        "defaultTrigger": 111616,
+        "defaultTriggerPct": "87.2%",
+        "reserve85": 19200,
+        "trigger85": 108800,
+        "reserve80": 25600,
+        "trigger80": 102400,
+        "smallOutputWarning": true
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-3-7-sonnet-20250219",
+      "provider": "cliproxyapi",
+      "model": "claude-3-7-sonnet-20250219",
+      "context": "128K",
+      "maxOut": "8.2K",
+      "thinking": false,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 128000,
+        "maxOutTokens": 8200,
+        "defaultReserve": 16384,
+        "defaultTrigger": 111616,
+        "defaultTriggerPct": "87.2%",
+        "reserve85": 19200,
+        "trigger85": 108800,
+        "reserve80": 25600,
+        "trigger80": 102400,
+        "smallOutputWarning": true
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-fable-5",
+      "provider": "cliproxyapi",
+      "model": "claude-fable-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-fable-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-fable-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-fable-5-1",
+      "provider": "cliproxyapi",
+      "model": "claude-fable-5-1",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-fable-5-1",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-fable-5-1",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-haiku-4-5-20251001",
+      "provider": "cliproxyapi",
+      "model": "claude-haiku-4-5-20251001",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-haiku-4-5-20251001",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-haiku-4-5-20251001",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-1-20250805",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-1-20250805",
+      "context": "200K",
+      "maxOut": "32K",
+      "thinking": false,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 32000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 32000,
+        "trigger85": 168000,
+        "reserve80": 40000,
+        "trigger80": 160000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-20250514",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-20250514",
+      "context": "200K",
+      "maxOut": "32K",
+      "thinking": false,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 32000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 32000,
+        "trigger85": 168000,
+        "reserve80": 40000,
+        "trigger80": 160000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-5-20251101",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-5-20251101",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-5-20251101",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-5-20251101",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-6",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-6",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-6-thinking",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-6-thinking",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-7",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-7",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-7",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-7",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-4-8",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-4-8",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-8",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-8",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-5",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-opus-5-5",
+      "provider": "cliproxyapi",
+      "model": "claude-opus-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-sonnet-4-20250514",
+      "provider": "cliproxyapi",
+      "model": "claude-sonnet-4-20250514",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-sonnet-4-5-20250929",
+      "provider": "cliproxyapi",
+      "model": "claude-sonnet-4-5-20250929",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-5-20250929",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-4-5-20250929",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-sonnet-4-6",
+      "provider": "cliproxyapi",
+      "model": "claude-sonnet-4-6",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-sonnet-5",
+      "provider": "cliproxyapi",
+      "model": "claude-sonnet-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/claude-sonnet-5-5",
+      "provider": "cliproxyapi",
+      "model": "claude-sonnet-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3-flash",
+      "provider": "cliproxyapi",
+      "model": "gemini-3-flash",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "opencode/gemini-3-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.5,
+          "outputPerMillion": 3,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.1-flash-image",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.1-flash-image",
+      "context": "500K",
+      "maxOut": "16.4K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 500000,
+        "maxOutTokens": 16400,
+        "defaultReserve": 16384,
+        "defaultTrigger": 483616,
+        "defaultTriggerPct": "96.7%",
+        "reserve85": 75000,
+        "trigger85": 425000,
+        "reserve80": 100000,
+        "trigger80": 400000,
+        "smallOutputWarning": true
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "google/gemini-3.1-flash-image",
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "inputPerMillion": 0.5,
+          "outputPerMillion": 60,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gemini-3.1-flash-image",
+          "contextWindow": 65536,
+          "maxTokens": 32768,
+          "inputPerMillion": 0.5,
+          "outputPerMillion": 3,
+          "reasoning": null
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.1-flash-lite",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.1-flash-lite",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "google/gemini-3.1-flash-lite",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.25,
+          "outputPerMillion": 1.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gemini-3.1-flash-lite",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.25,
+          "outputPerMillion": 1.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.1-pro-low",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.1-pro-low",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.5-flash-lite",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.5-flash-lite",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "google/gemini-3.5-flash-lite",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 2.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gemini-3.5-flash-lite",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 2.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.6-flash-high",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.6-flash-high",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.7-flash-high",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.7-flash-high",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-3.8-flash-high",
+      "provider": "cliproxyapi",
+      "model": "gemini-3.8-flash-high",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gemini-pro-agent",
+      "provider": "cliproxyapi",
+      "model": "gemini-pro-agent",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-5.5",
+      "provider": "cliproxyapi",
+      "model": "gpt-5.5",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.5",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 30,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.5",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 30,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-5.6-luna",
+      "provider": "cliproxyapi",
+      "model": "gpt-5.6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.2,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.19999999999999998,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-5.6-sol",
+      "provider": "cliproxyapi",
+      "model": "gpt-5.6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-5.6-terra",
+      "provider": "cliproxyapi",
+      "model": "gpt-5.6-terra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-terra",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 12,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-terra",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 12,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-6-astra",
+      "provider": "cliproxyapi",
+      "model": "gpt-6-astra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-astra",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-astra",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-6-luna",
+      "provider": "cliproxyapi",
+      "model": "gpt-6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.09999999999999999,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-6-sol",
+      "provider": "cliproxyapi",
+      "model": "gpt-6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-6.1-sol",
+      "provider": "cliproxyapi",
+      "model": "gpt-6.1-sol",
+      "context": "500K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 500000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 483616,
+        "defaultTriggerPct": "96.7%",
+        "reserve85": 128000,
+        "trigger85": 372000,
+        "reserve80": 128000,
+        "trigger80": 372000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6.1-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6.1-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "cliproxyapi/gpt-oss-120b-medium",
+      "provider": "cliproxyapi",
+      "model": "gpt-oss-120b-medium",
+      "context": "114K",
+      "maxOut": "32.8K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 114000,
+        "maxOutTokens": 32800,
+        "defaultReserve": 16384,
+        "defaultTrigger": 97616,
+        "defaultTriggerPct": "85.6%",
+        "reserve85": 32800,
+        "trigger85": 81200,
+        "reserve80": 32800,
+        "trigger80": 81200,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    }
+  ],
+  "nativeModels": [
+    {
+      "key": "anthropic/claude-fable-5",
+      "provider": "anthropic",
+      "model": "claude-fable-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$10/$50",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-fable-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-fable-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-fable-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-fable-5-1",
+      "provider": "anthropic",
+      "model": "claude-fable-5-1",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$10/$50",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-fable-5-1",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-fable-5-1",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-fable-5-1",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "model": "claude-haiku-4-5",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$1/$5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-haiku-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-haiku-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-haiku-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-haiku-4-5-20251001",
+      "provider": "anthropic",
+      "model": "claude-haiku-4-5-20251001",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$1/$5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-haiku-4-5-20251001",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-haiku-4-5-20251001",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-haiku-4-5-20251001",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 1,
+          "outputPerMillion": 5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-haiku-5-5",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.09999999999999999,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-4-5",
+      "provider": "anthropic",
+      "model": "claude-opus-4-5",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-4-5-20251101",
+      "provider": "anthropic",
+      "model": "claude-opus-4-5-20251101",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-4-5-20251101",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-5-20251101",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-5-20251101",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-4-6",
+      "provider": "anthropic",
+      "model": "claude-opus-4-6",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-4-7",
+      "provider": "anthropic",
+      "model": "claude-opus-4-7",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-4-7",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-7",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-7",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-4-8",
+      "provider": "anthropic",
+      "model": "claude-opus-4-8",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-4-8",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-4-8",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-4-8",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-5",
+      "provider": "anthropic",
+      "model": "claude-opus-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$25",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 25,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-opus-5-5",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$4/$20",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-opus-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-opus-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-opus-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-sonnet-4-5",
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-5",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$3/$15",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-4-5",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-sonnet-4-5-20250929",
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-5-20250929",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 200000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 183616,
+        "defaultTriggerPct": "91.8%",
+        "reserve85": 64000,
+        "trigger85": 136000,
+        "reserve80": 64000,
+        "trigger80": 136000,
+        "smallOutputWarning": false
+      },
+      "cost": "$3/$15",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-5-20250929",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-5-20250929",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-4-5-20250929",
+          "contextWindow": 200000,
+          "maxTokens": 64000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-sonnet-4-6",
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$3/$15",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-4-6",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-sonnet-5",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$10",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-sonnet-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "anthropic/claude-sonnet-5-5",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$10",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "anthropic/claude-sonnet-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "anthropic/claude-sonnet-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-sonnet-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-5.3-codex-spark",
+      "provider": "openai-codex",
+      "model": "gpt-5.3-codex-spark",
+      "context": "128K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": false,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 128000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 111616,
+        "defaultTriggerPct": "87.2%",
+        "reserve85": 128000,
+        "trigger85": 0,
+        "reserve80": 128000,
+        "trigger80": 0,
+        "smallOutputWarning": false
+      },
+      "cost": "$1.75/$14",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-5.3-codex-spark",
+          "contextWindow": 128000,
+          "maxTokens": 128000,
+          "inputPerMillion": 1.75,
+          "outputPerMillion": 14,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.3-codex-spark",
+          "contextWindow": 128000,
+          "maxTokens": 32000,
+          "inputPerMillion": 1.75,
+          "outputPerMillion": 14,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "openai-codex/gpt-5.5",
+      "provider": "openai-codex",
+      "model": "gpt-5.5",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$5/$30",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-5.5",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 30,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.5",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 30,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.5",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 5,
+          "outputPerMillion": 30,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-5.6-luna",
+      "provider": "openai-codex",
+      "model": "gpt-5.6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.2/$1.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-5.6-luna",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.2,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.2,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.19999999999999998,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-5.6-sol",
+      "provider": "openai-codex",
+      "model": "gpt-5.6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$4/$20",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-5.6-sol",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-5.6-terra",
+      "provider": "openai-codex",
+      "model": "gpt-5.6-terra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$12",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-5.6-terra",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 12,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-5.6-terra",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 12,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-terra",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 12,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-6-astra",
+      "provider": "openai-codex",
+      "model": "gpt-6-astra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$10/$50",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-6-astra",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-astra",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-astra",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 10,
+          "outputPerMillion": 50,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-6-luna",
+      "provider": "openai-codex",
+      "model": "gpt-6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-6-luna",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.09999999999999999,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-6-sol",
+      "provider": "openai-codex",
+      "model": "gpt-6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$10",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-6-sol",
+          "contextWindow": 272000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "openai-codex/gpt-6.1-sol",
+      "provider": "openai-codex",
+      "model": "gpt-6.1-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 272000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 255616,
+        "defaultTriggerPct": "94.0%",
+        "reserve85": 128000,
+        "trigger85": 144000,
+        "reserve80": 128000,
+        "trigger80": 144000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$10",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "openai-codex/gpt-6.1-sol",
+          "contextWindow": 500000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "openai/gpt-6.1-sol",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6.1-sol",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 10,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "opencode-go/beam-free",
+      "provider": "opencode-go",
+      "model": "beam-free",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0/$0",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/beam-free",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/beam-free",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/cat-jam-free",
+      "provider": "opencode-go",
+      "model": "cat-jam-free",
+      "context": "262.1K",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 262100,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 245716,
+        "defaultTriggerPct": "93.7%",
+        "reserve85": 131100,
+        "trigger85": 131000,
+        "reserve80": 131100,
+        "trigger80": 131000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "opencode/cat-jam-free",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/claude-haiku-5-5",
+      "provider": "opencode-go",
+      "model": "claude-haiku-5-5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "claude-haiku-5-5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.09999999999999999,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "opencode-go/deepseek-v4-pro",
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "context": "1M",
+      "maxOut": "384K",
+      "thinking": true,
+      "images": false,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 384000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 384000,
+        "trigger85": 616000,
+        "reserve80": 384000,
+        "trigger80": 616000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.66/$1.98",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/deepseek-v4-pro",
+          "contextWindow": 1000000,
+          "maxTokens": 384000,
+          "inputPerMillion": 0.66,
+          "outputPerMillion": 1.98,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/deepseek-v4-pro",
+          "contextWindow": 1000000,
+          "maxTokens": 384000,
+          "inputPerMillion": 1.74,
+          "outputPerMillion": 3.84,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "deepseek-v4-pro",
+          "contextWindow": 1000000,
+          "maxTokens": 393216,
+          "inputPerMillion": 1.32,
+          "outputPerMillion": 3.9600000000000004,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "opencode-go/deepseek-v4.1-flash",
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "context": "1M",
+      "maxOut": "384K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 384000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 384000,
+        "trigger85": 616000,
+        "reserve80": 384000,
+        "trigger80": 616000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.15/$0.6",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/deepseek-v4.1-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 384000,
+          "inputPerMillion": 0.15,
+          "outputPerMillion": 0.6,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/deepseek-v4.1-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 384000,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/gemini-4-argon-contributor",
+      "provider": "opencode-go",
+      "model": "gemini-4-argon-contributor",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$4/$20",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/gemini-4-argon-contributor",
+          "contextWindow": 1048576,
+          "maxTokens": 65536,
+          "inputPerMillion": 4,
+          "outputPerMillion": 20,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/glm-5.2",
+      "provider": "opencode-go",
+      "model": "glm-5.2",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$1.4/$4.4",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/glm-5.2",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 1.4,
+          "outputPerMillion": 4.4,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/glm-5.2",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 1.4,
+          "outputPerMillion": 4.4,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/glm-5.3",
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$1.4/$4.4",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/glm-5.3",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 1.4,
+          "outputPerMillion": 4.4,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/glm-5.3",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 1.4,
+          "outputPerMillion": 4.4,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/glm-5.3-flash",
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.15/$0.5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/glm-5.3-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.15,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/glm-5.3-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.15,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/gpt-5.6-luna",
+      "provider": "opencode-go",
+      "model": "gpt-5.6-luna",
+      "context": "1.1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1100000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 1083616,
+        "defaultTriggerPct": "98.5%",
+        "reserve85": 165000,
+        "trigger85": 935000,
+        "reserve80": 220000,
+        "trigger80": 880000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.2/$1.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/gpt-5.6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.2,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/gpt-5.6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.2,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-5.6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.19999999999999998,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "opencode-go/gpt-6-luna",
+      "provider": "opencode-go",
+      "model": "gpt-6-luna",
+      "context": "1.1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1100000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 1083616,
+        "defaultTriggerPct": "98.5%",
+        "reserve85": 165000,
+        "trigger85": 935000,
+        "reserve80": 220000,
+        "trigger80": 880000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.5",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/gpt-6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/gpt-6-luna",
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        },
+        "litellm": {
+          "sourceKey": "gpt-6-luna",
+          "contextWindow": 922000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.09999999999999999,
+          "outputPerMillion": 0.5,
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "key": "opencode-go/grok-4.7",
+      "provider": "opencode-go",
+      "model": "grok-4.7",
+      "context": "500K",
+      "maxOut": "500K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 500000,
+        "maxOutTokens": 500000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 483616,
+        "defaultTriggerPct": "96.7%",
+        "reserve85": 500000,
+        "trigger85": 0,
+        "reserve80": 500000,
+        "trigger80": 0,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$6",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/grok-4.7",
+          "contextWindow": 500000,
+          "maxTokens": 500000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 6,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/grok-4.7",
+          "contextWindow": 500000,
+          "maxTokens": 500000,
+          "inputPerMillion": 2,
+          "outputPerMillion": 6,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/hy3",
+      "provider": "opencode-go",
+      "model": "hy3",
+      "context": "256K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 256000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 239616,
+        "defaultTriggerPct": "93.6%",
+        "reserve85": 128000,
+        "trigger85": 128000,
+        "reserve80": 128000,
+        "trigger80": 128000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.14/$0.58",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/hy3",
+          "contextWindow": 256000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.14,
+          "outputPerMillion": 0.58,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/hy4-preview",
+      "provider": "opencode-go",
+      "model": "hy4-preview",
+      "context": "1.0M",
+      "maxOut": "64K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 64000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.834/$2.501",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/hy4-preview",
+          "contextWindow": 1024000,
+          "maxTokens": 64000,
+          "inputPerMillion": 0.834,
+          "outputPerMillion": 2.501,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/kimi-k2.7-code",
+      "provider": "opencode-go",
+      "model": "kimi-k2.7-code",
+      "context": "262.1K",
+      "maxOut": "262.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 262100,
+        "maxOutTokens": 262100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 245716,
+        "defaultTriggerPct": "93.7%",
+        "reserve85": 262100,
+        "trigger85": 0,
+        "reserve80": 262100,
+        "trigger80": 0,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.95/$4",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/kimi-k2.7-code",
+          "contextWindow": 262144,
+          "maxTokens": 262144,
+          "inputPerMillion": 0.95,
+          "outputPerMillion": 4,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/kimi-k2.7-code",
+          "contextWindow": 262144,
+          "maxTokens": 262144,
+          "inputPerMillion": 0.95,
+          "outputPerMillion": 4,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/kimi-k3",
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$3/$15",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/kimi-k3",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/kimi-k3",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 3,
+          "outputPerMillion": 15,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/longcat-2.0",
+      "provider": "opencode-go",
+      "model": "longcat-2.0",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": false,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.3/$1.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/longcat-2.0",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/longcat-2.5-preview-free",
+      "provider": "opencode-go",
+      "model": "longcat-2.5-preview-free",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0/$0",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/longcat-2.5-preview-free",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/longcat-2.5-preview-free",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/mimo-v2.5",
+      "provider": "opencode-go",
+      "model": "mimo-v2.5",
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.14/$0.28",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/mimo-v2.5",
+          "contextWindow": 1000000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.14,
+          "outputPerMillion": 0.28,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/mimo-v2.5-pro",
+      "provider": "opencode-go",
+      "model": "mimo-v2.5-pro",
+      "context": "1.0M",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": false,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 128000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.435/$0.87",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/mimo-v2.5-pro",
+          "contextWindow": 1048576,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.435,
+          "outputPerMillion": 0.87,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/mimo-v2.6-flash",
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-flash",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.14/$0.28",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/mimo-v2.6-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.14,
+          "outputPerMillion": 0.28,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/mimo-v2.6-pro",
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-pro",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Deep Reasoning / Frontier",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.435/$0.87",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/mimo-v2.6-pro",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.435,
+          "outputPerMillion": 0.87,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/minimax-m3",
+      "provider": "opencode-go",
+      "model": "minimax-m3",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.3/$1.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/minimax-m3",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/minimax-m3",
+          "contextWindow": 512000,
+          "maxTokens": 128000,
+          "inputPerMillion": 0.3,
+          "outputPerMillion": 1.2,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/minimax-m3.1-flash-free",
+      "provider": "opencode-go",
+      "model": "minimax-m3.1-flash-free",
+      "context": "1M",
+      "maxOut": "512K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 512000,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 512000,
+        "trigger85": 488000,
+        "reserve80": 512000,
+        "trigger80": 488000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0/$0",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/minimax-m3.1-flash-free",
+          "contextWindow": 1000000,
+          "maxTokens": 512000,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/minimax-m3.1-flash-free",
+          "contextWindow": 1000000,
+          "maxTokens": 512000,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/muse-spark-1.2-contributor",
+      "provider": "opencode-go",
+      "model": "muse-spark-1.2-contributor",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/muse-spark-1.2-contributor",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.2,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/muse-spark-1.3-contributor",
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "context": "1.0M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.1/$0.2",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/muse-spark-1.3-contributor",
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.1,
+          "outputPerMillion": 0.2,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/qwen3.7-plus",
+      "provider": "opencode-go",
+      "model": "qwen3.7-plus",
+      "context": "1M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.4/$1.6",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/qwen3.7-plus",
+          "contextWindow": 1000000,
+          "maxTokens": 65536,
+          "inputPerMillion": 0.4,
+          "outputPerMillion": 1.6,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/qwen3.8-flash",
+      "provider": "opencode-go",
+      "model": "qwen3.8-flash",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Flash / High Throughput",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$0.15/$0.47",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/qwen3.8-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.15,
+          "outputPerMillion": 0.47,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/qwen3.8-flash",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 0.15,
+          "outputPerMillion": 0.47,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/qwen3.8-max",
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "context": "1M",
+      "maxOut": "131.1K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 131100,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$2/$6",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/qwen3.8-max",
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "inputPerMillion": 2,
+          "outputPerMillion": 6,
+          "reasoning": true
+        },
+        "modelsDev": {
+          "sourceKey": "opencode/qwen3.8-max",
+          "contextWindow": 262144,
+          "maxTokens": 131072,
+          "inputPerMillion": 2,
+          "outputPerMillion": 6,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/space-bunny",
+      "provider": "opencode-go",
+      "model": "space-bunny",
+      "context": "1.0M",
+      "maxOut": "524.3K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 524300,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 524300,
+        "trigger85": 475700,
+        "reserve80": 524300,
+        "trigger80": 475700,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/step-5-preview",
+      "provider": "opencode-go",
+      "model": "step-5-preview",
+      "context": "1M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "$1/$2.7",
+      "catalogs": {
+        "piDev": {
+          "sourceKey": "opencode-go/step-5-preview",
+          "contextWindow": 1000000,
+          "maxTokens": 65536,
+          "inputPerMillion": 1,
+          "outputPerMillion": 2.7,
+          "reasoning": true
+        },
+        "modelsDev": null,
+        "litellm": null
+      }
+    },
+    {
+      "key": "opencode-go/step-5-preview-free",
+      "provider": "opencode-go",
+      "model": "step-5-preview-free",
+      "context": "1M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "speed": "Balanced / Standard",
+      "budget": {
+        "contextTokens": 1000000,
+        "maxOutTokens": 65500,
+        "defaultReserve": 16384,
+        "defaultTrigger": 983616,
+        "defaultTriggerPct": "98.4%",
+        "reserve85": 150000,
+        "trigger85": 850000,
+        "reserve80": 200000,
+        "trigger80": 800000,
+        "smallOutputWarning": false
+      },
+      "cost": "Subscription/Gateway",
+      "catalogs": {
+        "piDev": null,
+        "modelsDev": {
+          "sourceKey": "opencode/step-5-preview-free",
+          "contextWindow": 1000000,
+          "maxTokens": 65536,
+          "inputPerMillion": 0,
+          "outputPerMillion": 0,
+          "reasoning": true
+        },
+        "litellm": null
+      }
+    }
+  ],
+  "roleRecommendations": [
+    {
+      "role": "developer",
+      "current": {
+        "role": "developer",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-sonnet-5-5",
+      "effort": "medium",
+      "nativeAlt": "openai-codex/gpt-6-luna:medium",
+      "rationale": "1M context (trigger 983K), 128K max output. Surgical multi-file edits, excellent tool usage, balanced latency."
+    },
+    {
+      "role": "oracle",
+      "current": {
+        "role": "oracle",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-opus-5-5",
+      "effort": "high",
+      "nativeAlt": "openai-codex/gpt-6-luna:high",
+      "rationale": "1M context, 128K max output. Deep frontier reasoning for architecture plans; model family independent from developer when developer uses OpenAI."
+    },
+    {
+      "role": "researcher",
+      "current": {
+        "role": "researcher",
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "xhigh",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/gpt-6-luna",
+      "effort": "xhigh",
+      "nativeAlt": "cliproxyapi/claude-sonnet-5-5:high",
+      "rationale": "250K context, 128K max output, web tools enabled. xhigh reasoning for source conflict resolution and rigorous citations."
+    },
+    {
+      "role": "reviewer",
+      "current": {
+        "role": "reviewer",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-opus-5-5",
+      "effort": "high",
+      "nativeAlt": "cliproxyapi/gemini-pro-agent:high",
+      "rationale": "1M context, 128K max output. Industry-leading defect detection with low false-positive rate. Crucial for PR review gates. Failover: Gemini 4 Argon or Gemini 3.8 Flash."
+    },
+    {
+      "role": "scout",
+      "current": {
+        "role": "scout",
+        "model": "cliproxyapi/gemini-3.8-flash-high",
+        "effort": "medium",
+        "available": true,
+        "context": "1.0M",
+        "maxOut": "65.5K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/gemini-3.8-flash-high",
+      "effort": "medium",
+      "nativeAlt": "cliproxyapi/gpt-6-luna:medium",
+      "rationale": "1.0M context allows large repo scans without compaction. Medium effort provides fast traversal. Free direct provider route."
+    },
+    {
+      "role": "architect",
+      "current": {
+        "role": "architect",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-opus-5-5",
+      "effort": "high",
+      "nativeAlt": "openai-codex/gpt-6-luna:high",
+      "rationale": "1M context, deep reasoning for module seams, domain modeling, and technical debt evaluations."
+    },
+    {
+      "role": "qa",
+      "current": {
+        "role": "qa",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-sonnet-5-5",
+      "effort": "medium",
+      "nativeAlt": "cliproxyapi/gpt-6.1-sol:medium",
+      "rationale": "1M context, 128K max output. High tool precision for test runners, edge-case coverage, and assertion writing."
+    },
+    {
+      "role": "release",
+      "current": {
+        "role": "release",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-sonnet-5-5",
+      "effort": "medium",
+      "nativeAlt": "cliproxyapi/gpt-6.1-sol:medium",
+      "rationale": "1M context, verifies release artifacts, migrations, changelog consistency, and package manifests."
+    },
+    {
+      "role": "security",
+      "current": {
+        "role": "security",
+        "model": "cliproxyapi/claude-opus-5-5",
+        "effort": "high",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-opus-5-5",
+      "effort": "high",
+      "nativeAlt": "openai-codex/gpt-6-luna:high",
+      "rationale": "1M context, high reasoning depth for trust boundaries, authentication flaws, and data-leak vectors."
+    },
+    {
+      "role": "sre",
+      "current": {
+        "role": "sre",
+        "model": "cliproxyapi/claude-sonnet-5-5",
+        "effort": "medium",
+        "available": true,
+        "context": "1M",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/claude-sonnet-5-5",
+      "effort": "medium",
+      "nativeAlt": "cliproxyapi/gpt-6.1-sol:medium",
+      "rationale": "1M context, operational readiness analysis, Docker Compose validation, and resource constraint verification."
+    },
+    {
+      "role": "summarizer",
+      "current": {
+        "role": "summarizer",
+        "model": "cliproxyapi/claude-haiku-5-5",
+        "effort": "low",
+        "available": false,
+        "context": null,
+        "maxOut": null,
+        "thinking": null
+      },
+      "recommended": "cliproxyapi/claude-haiku-5-5",
+      "effort": "low",
+      "nativeAlt": "cliproxyapi/gemini-3.5-flash-lite:low",
+      "rationale": "1M context, 128K max output. Pure text compression and summarization without tools; optimizes quota and speed."
+    },
+    {
+      "role": "tests-expert",
+      "current": {
+        "role": "tests-expert",
+        "model": "cliproxyapi/gpt-6-luna",
+        "effort": "high",
+        "available": true,
+        "context": "272K",
+        "maxOut": "128K",
+        "thinking": true
+      },
+      "recommended": "cliproxyapi/gpt-6-luna",
+      "effort": "high",
+      "nativeAlt": "cliproxyapi/gpt-6-luna:high",
+      "rationale": "250K context, 128K max output. Exceptional edge-case reasoning and property testing generation."
+    }
+  ],
+  "ggaReviewer": {
+    "currentRole": {
+      "role": "reviewer",
+      "model": "cliproxyapi/claude-opus-5-5",
+      "effort": "high",
+      "available": true,
+      "context": "1M",
+      "maxOut": "128K",
+      "thinking": true
+    },
+    "recommendedModel": "cliproxyapi/claude-opus-5-5",
+    "recommendedEffort": "high",
+    "bridge": "kilo",
+    "rationale": "Guardian Angel must match the workflow reviewer role (Claude Opus 5.5 high via CLIProxyAPI mirror) to prevent Anthropic OAuth refresh failures."
+  },
+  "catalogSources": [
+    {
+      "name": "models.dev",
+      "url": "https://models.dev/api.json",
+      "status": "ok",
+      "records": 9080
+    },
+    {
+      "name": "LiteLLM",
+      "url": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
+      "status": "ok",
+      "records": 4223
+    },
+    {
+      "name": "Pi.dev",
+      "url": "https://pi.dev/api/models/providers/",
+      "status": "ok",
+      "records": 78,
+      "providers": [
+        {
+          "provider": "Pi.dev/openai-codex",
+          "url": "https://pi.dev/api/models/providers/openai-codex",
+          "status": "ok",
+          "records": 9
+        },
+        {
+          "provider": "Pi.dev/anthropic",
+          "url": "https://pi.dev/api/models/providers/anthropic",
+          "status": "ok",
+          "records": 17
+        },
+        {
+          "provider": "Pi.dev/google",
+          "url": "https://pi.dev/api/models/providers/google",
+          "status": "ok",
+          "records": 23
+        },
+        {
+          "provider": "Pi.dev/opencode-go",
+          "url": "https://pi.dev/api/models/providers/opencode-go",
+          "status": "ok",
+          "records": 29
+        }
+      ]
+    }
+  ]
+}
