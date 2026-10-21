@@ -35,4 +35,14 @@ node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
 node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
+node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
 ```
+
+`preflight.mjs` always invokes the full `pi --list-models` catalog without a
+pipe-separated filter. It writes a mode `0600` cache atomically, records only
+provider/model capability metadata, and marks provider/model routes as
+`reachable`, `unavailable`, or `unknown`. `unknown` reachability never selects a
+failover route. Catalog visibility is not entitlement, inference, or quota
+verification; the command never sends an inference request or prints auth data.
+Use `--strict` for a scheduler/CI gate and `--cache`, `--ha-config`, or
+`--timeout-ms` to bind the local paths and limits explicitly.
