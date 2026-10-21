@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
+import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -76,6 +77,8 @@ function computeContextBudget(contextStr, maxOutStr) {
 // 1. Run inventory to get live environment
 const inventoryRaw = execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" });
 const inventory = JSON.parse(inventoryRaw);
+const preflightRaw = execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json"], { encoding: "utf8" });
+const preflight = JSON.parse(preflightRaw);
 const planRaw = execFileSync("node", [join(import.meta.dirname, "plan.mjs")], { encoding: "utf8" });
 const plan = JSON.parse(planRaw);
 const availableModels = new Set(inventory.availableModels);
@@ -87,6 +90,12 @@ const catalogs = await loadCatalogs();
 
 const dateStr = new Date().toISOString().slice(0, 10);
 const timestamp = new Date().toISOString();
+const benchmark = buildBenchmarkSnapshot({
+  inventory,
+  preflight,
+  now: timestamp,
+  reportsDir: join(import.meta.dirname, "..", "reports"),
+});
 
 // Group models
 const cliproxyModels = [];
@@ -417,7 +426,11 @@ ${roleRecommendations
 
 ---
 
-## 8. Actionable Next Steps
+## 8. Static Benchmark and Historical Evidence
+
+${renderBenchmarkMarkdown(benchmark)}
+
+## 9. Actionable Next Steps
 
 1. **Verify Role Source Migration**: Ensure \`dotenv\` Issue #46 is merged so roles and settings live cleanly in \`pi-ext-roles/\`.
 2. **Review Summarizer Optimization**: Evaluate whether switching \`summarizer\` from Sonnet 5.5 to \`cliproxyapi/claude-haiku-5-5:low\` meets text compression quality needs while speeding up turn execution.
@@ -442,6 +455,7 @@ if (isJson) {
     nativeModels,
     roleRecommendations,
     ggaReviewer,
+    benchmark,
     catalogSources: [catalogs.modelsDev, catalogs.litellm, catalogs.piDev].map(({ name, url, status, records, error, providers }) => ({
       name, url, status, records, error, providers: providers?.map(({ name: provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError }) => ({
         provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError,
