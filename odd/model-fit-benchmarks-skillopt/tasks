@@ -1,0 +1,5 @@
+T1-T5 tracked in `odd/tasks/model-fit-benchmarks-skillopt.md`.
+
+2026-10-21: Design frozen before source implementation. No provider credentials, live aliases, role files, dotenv settings, or SkillOpt adoption are mutated.
+
+2026-10-21: T1-T4 implemented. Full scripts/*.test.mjs passed 10/10. Live benchmark correctness PASS; context safety UNKNOWN for incomplete metadata; inference/latency NOT RUN; quota UNKNOWN. SkillOpt mock dry-run rejected 0.0 -> 0.0 with no edits. Permission/trust proposal documented without host changes.

@@ -36,6 +36,8 @@ node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
 node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
+node scripts/benchmark.mjs --json            # static route/context evidence; no inference
+node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 ```
 
 `preflight.mjs` always invokes the full `pi --list-models` catalog without a
@@ -46,3 +48,9 @@ failover route. Catalog visibility is not entitlement, inference, or quota
 verification; the command never sends an inference request or prints auth data.
 Use `--strict` for a scheduler/CI gate and `--cache`, `--ha-config`, or
 `--timeout-ms` to bind the local paths and limits explicitly.
+
+`benchmark.mjs` compares current role routes with up to two prior dated local
+reports, checks context/output safety, and marks latency, inference, and quota
+as NOT RUN or UNKNOWN unless separately authorized. `skillopt.mjs` invokes only
+SkillOpt's staged `dry-run --backend mock` path and never adopts proposals. See
+`references/pi-permissions-proposal.md` for the verified Pi trust boundary.
