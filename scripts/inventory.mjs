@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseModelList } from "./preflight.mjs";
 
 const dir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 const json = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
@@ -16,21 +17,16 @@ try { listed = execFileSync("pi", ["--list-models"], { encoding: "utf8", stdio: 
 const available = new Set();
 const modelsMetadata = {};
 
-for (const line of listed.split("\n")) {
-  const parts = line.trim().split(/\s+/);
-  if (parts.length >= 2 && parts[0] !== "provider") {
-    const [provider, model, context, maxOut, thinking, images] = parts;
-    const key = `${provider}/${model}`;
-    available.add(key);
-    modelsMetadata[key] = {
-      provider,
-      model,
-      context: context ?? "unknown",
-      maxOut: maxOut ?? "unknown",
-      thinking: thinking === "yes",
-      images: images === "yes",
-    };
-  }
+for (const row of parseModelList(listed).rows) {
+  available.add(row.id);
+  modelsMetadata[row.id] = {
+    provider: row.provider,
+    model: row.model,
+    context: row.context,
+    maxOut: row.maxOut,
+    thinking: row.thinking,
+    images: row.images,
+  };
 }
 
 // Support both new pi-ext-roles standard and legacy pi-extensible-workflows paths
