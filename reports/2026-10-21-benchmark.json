@@ -1,0 +1,658 @@
+{
+ "schemaVersion": 1,
+ "generatedAt": "2026-10-21T16:44:56.799Z",
+ "methodology": "Static route and context checks only; inference, latency, quota, and token consumption are not probed.",
+ "routes": [
+  {
+   "route": "anthropic/claude-sonnet-5-5:medium",
+   "source": "alias:native-cheap-model",
+   "provider": "anthropic",
+   "model": "anthropic/claude-sonnet-5-5",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 1000000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 872000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "openai-codex/gpt-6-luna:medium",
+   "source": "alias:native-luna",
+   "provider": "openai-codex",
+   "model": "openai-codex/gpt-6-luna",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "anthropic/claude-opus-4-6-thinking:medium",
+   "source": "alias:native-reviewer-model",
+   "provider": "anthropic",
+   "model": "anthropic/claude-opus-4-6-thinking",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "openai-codex/gpt-6.1-sol:medium",
+   "source": "alias:native-sol",
+   "provider": "openai-codex",
+   "model": "openai-codex/gpt-6.1-sol",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "openai-codex/gpt-6-astra:medium",
+   "source": "alias:native-astra",
+   "provider": "openai-codex",
+   "model": "openai-codex/gpt-6-astra",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-sonnet-5-5:medium",
+   "source": "alias:developer-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-sonnet-5-5",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna:medium",
+   "source": "alias:researcher-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gpt-6-luna",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-opus-4-6-thinking:medium",
+   "source": "alias:reviewer-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-opus-4-6-thinking",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 200000,
+    "maxOut": 64000,
+    "reserve": 64000,
+    "trigger": 136000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-sol:medium",
+   "source": "alias:cliproxy-sol",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gpt-6.1-sol",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 500000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 372000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gpt-6-astra:medium",
+   "source": "alias:cliproxy-astra",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gpt-6-astra",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "opencode-go/cat-jam-free:medium",
+   "source": "alias:scout-model",
+   "provider": "opencode-go",
+   "model": "opencode-go/cat-jam-free",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 262100,
+    "maxOut": 131100,
+    "reserve": 131100,
+    "trigger": 131000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/go/cat-jam-free:medium",
+   "source": "alias:cliproxy-opencode-go-scout",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/go/cat-jam-free",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/go/deepseek-v4.1-flash:medium",
+   "source": "alias:cliproxy-opencode-go-deepseek",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/go/deepseek-v4.1-flash",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/go/longcat-2.5-preview-free:medium",
+   "source": "alias:cliproxy-opencode-go-longcat-free",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/go/longcat-2.5-preview-free",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/go/step-5-preview-free:medium",
+   "source": "alias:cliproxy-opencode-go-step-free",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/go/step-5-preview-free",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-haiku-5-5:medium",
+   "source": "alias:summarizer-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-haiku-5-5",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gemini-3.8-flash-high:medium",
+   "source": "alias:gemini-tests-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gemini-3.8-flash-high",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 1000000,
+    "maxOut": 65500,
+    "reserve": 65500,
+    "trigger": 934500
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gemini-3.5-flash-lite:medium",
+   "source": "alias:gemini-summarizer-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gemini-3.5-flash-lite",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 1000000,
+    "maxOut": 65500,
+    "reserve": 65500,
+    "trigger": 934500
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gemini-pro-agent:medium",
+   "source": "alias:gemini-researcher-model",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gemini-pro-agent",
+   "effort": "medium",
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "opencode-go/gemini-4-argon-contributor:medium",
+   "source": "alias:gemini-reviewer-model",
+   "provider": "opencode-go",
+   "model": "opencode-go/gemini-4-argon-contributor",
+   "effort": "medium",
+   "context": {
+    "status": "PASS",
+    "context": 1000000,
+    "maxOut": 65500,
+    "reserve": 65500,
+    "trigger": 934500
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-opus-4-6-thinking",
+   "source": "role:security",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-opus-4-6-thinking",
+   "effort": null,
+   "context": {
+    "status": "PASS",
+    "context": 200000,
+    "maxOut": 64000,
+    "reserve": 64000,
+    "trigger": 136000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-sonnet-5-5",
+   "source": "role:sre",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-sonnet-5-5",
+   "effort": null,
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "source": "role:tests-expert",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/gpt-6-luna",
+   "effort": null,
+   "context": {
+    "status": "PASS",
+    "context": 272000,
+    "maxOut": 128000,
+    "reserve": 128000,
+    "trigger": 144000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "opencode-go/cat-jam-free",
+   "source": "role:scout",
+   "provider": "opencode-go",
+   "model": "opencode-go/cat-jam-free",
+   "effort": null,
+   "context": {
+    "status": "PASS",
+    "context": 262100,
+    "maxOut": 131100,
+    "reserve": 131100,
+    "trigger": 131000
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "PASS",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  },
+  {
+   "route": "cliproxyapi/claude-haiku-5-5",
+   "source": "role:summarizer",
+   "provider": "cliproxyapi",
+   "model": "cliproxyapi/claude-haiku-5-5",
+   "effort": null,
+   "context": {
+    "status": "UNKNOWN",
+    "context": null,
+    "maxOut": null,
+    "reserve": null,
+    "trigger": null
+   },
+   "evidence": {
+    "catalogListed": "UNKNOWN",
+    "piListed": "FAIL",
+    "entitled": "UNKNOWN",
+    "inference": "NOT RUN",
+    "quota": "UNKNOWN"
+   }
+  }
+ ],
+ "benchmarks": {
+  "correctness": {
+   "status": "PASS",
+   "method": "exact route shape, provider identity, and Pi listing separation"
+  },
+  "contextSafety": {
+   "status": "UNKNOWN",
+   "method": "context >= 200K, max output >= 32K, reserve >= max(maxOut, 16384)"
+  },
+  "efficiency": {
+   "status": "NOT RUN",
+   "reason": "requires an authorized inference workload"
+  },
+  "latency": {
+   "status": "NOT RUN",
+   "reason": "requires an authorized inference workload"
+  },
+  "inference": {
+   "status": "NOT RUN",
+   "reason": "no inference request was authorized"
+  },
+  "consumption": {
+   "status": "UNKNOWN",
+   "reason": "provider quota and billing boundaries are not exposed"
+  }
+ },
+ "history": {
+  "current": "2026-10-21",
+  "previous": [
+   {
+    "date": "2026-10-19",
+    "file": "/root/git/personale/pi-model-fit/reports/2026-10-19-pfit-overlap.md",
+    "roles": {
+     "architect": "cliproxyapi/claude-opus-5-5",
+     "developer": "cliproxyapi/claude-sonnet-5-5",
+     "oracle": "cliproxyapi/claude-opus-5-5",
+     "qa": "cliproxyapi/claude-sonnet-5-5",
+     "release": "cliproxyapi/claude-sonnet-5-5",
+     "researcher": "cliproxyapi/gpt-6-luna",
+     "reviewer": "cliproxyapi/claude-opus-5-5",
+     "scout": "cliproxyapi/gemini-3.8-flash-high",
+     "security": "cliproxyapi/claude-opus-5-5",
+     "sre": "cliproxyapi/claude-sonnet-5-5",
+     "summarizer": "cliproxyapi/claude-haiku-5-5",
+     "tests-expert": "cliproxyapi/gpt-6-luna",
+     "GGA": "cliproxyapi/claude-opus-5-5"
+    }
+   },
+   {
+    "date": "2026-10-17",
+    "file": "/root/git/personale/pi-model-fit/reports/2026-10-17.md",
+    "roles": {
+     "architect": "cliproxyapi/claude-opus-5-5",
+     "developer": "cliproxyapi/claude-sonnet-5-5",
+     "oracle": "cliproxyapi/claude-opus-5-5",
+     "qa": "cliproxyapi/claude-sonnet-5-5",
+     "release": "cliproxyapi/claude-sonnet-5-5",
+     "researcher": "cliproxyapi/gpt-6-luna",
+     "reviewer": "cliproxyapi/claude-opus-5-5",
+     "scout": "opencode-go/cat-jam-free",
+     "security": "cliproxyapi/claude-opus-5-5",
+     "sre": "cliproxyapi/claude-sonnet-5-5",
+     "summarizer": "cliproxyapi/claude-haiku-5-5",
+     "tests-expert": "cliproxyapi/gpt-6-luna",
+     "GGA": "cliproxyapi/claude-opus-5-5"
+    }
+   }
+  ],
+  "changes": [
+   {
+    "role": "architect",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-19"
+   },
+   {
+    "role": "oracle",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-19"
+   },
+   {
+    "role": "reviewer",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-19"
+   },
+   {
+    "role": "scout",
+    "from": "cliproxyapi/gemini-3.8-flash-high",
+    "to": "opencode-go/cat-jam-free",
+    "date": "2026-10-19"
+   },
+   {
+    "role": "security",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-19"
+   },
+   {
+    "role": "architect",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-17"
+   },
+   {
+    "role": "oracle",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-17"
+   },
+   {
+    "role": "reviewer",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-17"
+   },
+   {
+    "role": "security",
+    "from": "cliproxyapi/claude-opus-5-5",
+    "to": "cliproxyapi/claude-opus-4-6-thinking",
+    "date": "2026-10-17"
+   }
+  ],
+  "missingVersions": 0
+ }
+}
