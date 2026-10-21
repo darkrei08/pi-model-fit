@@ -76,6 +76,11 @@ function computeContextBudget(contextStr, maxOutStr) {
 // 1. Run inventory to get live environment
 const inventoryRaw = execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" });
 const inventory = JSON.parse(inventoryRaw);
+const planRaw = execFileSync("node", [join(import.meta.dirname, "plan.mjs")], { encoding: "utf8" });
+const plan = JSON.parse(planRaw);
+const availableModels = new Set(inventory.availableModels);
+const chooseAvailable = (candidates) => candidates.find((model) => availableModels.has(model)) ?? candidates[0];
+const routeEvidence = (model) => availableModels.has(model) ? "Pi-listed; entitlement/inference/quota UNKNOWN" : "UNVERIFIED / unavailable";
 
 // 2. Fetch the bounded public catalogs used for cross-checking.
 const catalogs = await loadCatalogs();
@@ -124,7 +129,7 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "developer"),
     recommended: "cliproxyapi/claude-sonnet-5-5",
     effort: "medium",
-    nativeAlt: "openai-codex/gpt-6-luna:medium",
+    nativeAlt: "openai-codex/gpt-5.6-luna:medium",
     rationale: "1M context (trigger 983K), 128K max output. Surgical multi-file edits, excellent tool usage, balanced latency.",
   },
   {
@@ -132,13 +137,13 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "oracle"),
     recommended: "cliproxyapi/claude-opus-5-5",
     effort: "high",
-    nativeAlt: "openai-codex/gpt-6-luna:high",
+    nativeAlt: "openai-codex/gpt-5.6-luna:high",
     rationale: "1M context, 128K max output. Deep frontier reasoning for architecture plans; model family independent from developer when developer uses OpenAI.",
   },
   {
     role: "researcher",
     current: inventory.roles.find((r) => r.role === "researcher"),
-    recommended: "openai-codex/gpt-6-luna",
+    recommended: chooseAvailable(["cliproxyapi/gpt-5.6-luna", "openai-codex/gpt-5.6-luna"]),
     effort: "xhigh",
     nativeAlt: "cliproxyapi/claude-sonnet-5-5:high",
     rationale: "250K context, 128K max output, web tools enabled. xhigh reasoning for source conflict resolution and rigorous citations.",
@@ -148,15 +153,15 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "reviewer"),
     recommended: "cliproxyapi/claude-opus-5-5",
     effort: "high",
-    nativeAlt: "google/gemini-4-argon:high",
+    nativeAlt: "cliproxyapi/gemini-pro-agent:high",
     rationale: "1M context, 128K max output. Industry-leading defect detection with low false-positive rate. Crucial for PR review gates. Failover: Gemini 4 Argon or Gemini 3.8 Flash.",
   },
   {
     role: "scout",
     current: inventory.roles.find((r) => r.role === "scout"),
-    recommended: "opencode-go/cat-jam-free",
+    recommended: chooseAvailable(["cliproxyapi/gemini-3.8-flash-high", "cliproxyapi/claude-haiku-5-5"]),
     effort: "medium",
-    nativeAlt: "cliproxyapi/gemini-3.8-flash-high:medium",
+    nativeAlt: "cliproxyapi/gpt-5.6-luna:medium",
     rationale: "1.0M context allows large repo scans without compaction. Medium effort provides fast traversal. Free direct provider route.",
   },
   {
@@ -164,7 +169,7 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "architect"),
     recommended: "cliproxyapi/claude-opus-5-5",
     effort: "high",
-    nativeAlt: "openai-codex/gpt-6-luna:high",
+    nativeAlt: "openai-codex/gpt-5.6-luna:high",
     rationale: "1M context, deep reasoning for module seams, domain modeling, and technical debt evaluations.",
   },
   {
@@ -188,7 +193,7 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "security"),
     recommended: "cliproxyapi/claude-opus-5-5",
     effort: "high",
-    nativeAlt: "openai-codex/gpt-6-luna:high",
+    nativeAlt: "openai-codex/gpt-5.6-luna:high",
     rationale: "1M context, high reasoning depth for trust boundaries, authentication flaws, and data-leak vectors.",
   },
   {
@@ -204,16 +209,16 @@ const roleRecommendations = [
     current: inventory.roles.find((r) => r.role === "summarizer"),
     recommended: "cliproxyapi/claude-haiku-5-5",
     effort: "low",
-    nativeAlt: "cliproxyapi/gemini-3.8-flash-high:none",
+    nativeAlt: "cliproxyapi/gemini-3.5-flash-lite:low",
     rationale: "1M context, 128K max output. Pure text compression and summarization without tools; optimizes quota and speed.",
   },
   {
     role: "tests-expert",
     current: inventory.roles.find((r) => r.role === "tests-expert"),
-    recommended: "openai-codex/gpt-6-luna",
+    recommended: chooseAvailable(["cliproxyapi/gpt-5.6-luna", "openai-codex/gpt-5.6-luna"]),
     effort: "high",
-    nativeAlt: "cliproxyapi/gpt-6-luna:high",
-    rationale: "250K context, 128K max output. Exceptional edge-case reasoning and property testing generation.",
+    nativeAlt: "cliproxyapi/gpt-5.6-luna:high",
+    rationale: "272K gateway context, 128K max output. Exceptional edge-case reasoning and property testing generation.",
   },
 ];
 
@@ -247,11 +252,11 @@ const catalogSummary = (modelKey) => {
 const aliasRows = Object.entries(inventory.aliases)
   .map(([alias, resolved]) => {
     const modelKey = resolved.model;
-    return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${resolved.available ? "available" : "UNVERIFIED / unavailable"} | ${catalogSummary(modelKey)} |`;
+    return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${routeEvidence(modelKey)} | ${catalogSummary(modelKey)} |`;
   })
   .join("\n");
 const roleSourceRows = inventory.roles
-  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.available ? "available" : "UNVERIFIED / unavailable"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
+  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
   .join("\n");
 
 // Build Markdown Report
@@ -277,7 +282,20 @@ ${providerRows}
 
 The requested Google Antigravity route is not listed by the local Pi inventory; no substitution is proposed. CLIProxyAPI models are reported from the local gateway list and are not treated as proof that an upstream account is connected.
 
+### Subscription and route evidence
+
+| Provider/plan | Detected state | Interpretation |
+|---|---|---|
+| OpenAI | ${plan.openai ?? "unknown"} | Plan detection only; route entitlement remains separate. |
+| Anthropic | ${plan.anthropic ?? "unknown"} | UNKNOWN must not authorize a substitution. |
+| CLIProxyAPI | UNKNOWN | Gateway catalog is visible, but authenticated quota/billing and inference are not proven. |
+| OpenCode Go | ${inventory.loggedInProviders.includes("opencode-go") ? "Pi-listed" : "not listed"} | Direct provider route is distinct from cliproxyapi/go/* aliases. |
+
+A route is recommendation-eligible only after exact provider/model/effort matching and capability gates. Pi-listed is not equivalent to entitled, inference-verified, or quota-verified.
+
 ## 1. Executive Summary
+
+P-workflow evidence confirms that orchestration and model fit are separate concerns: workflow aliases resolve a route, but they do not prove provider entitlement, quota, or inference health. This report keeps route selection conservative and records unknown subscription/quota gates explicitly.
 
 This report evaluates models available in Pi across **CLIProxyAPI** and **native providers** (\`openai-codex\`, \`anthropic\`, \`opencode-go\`, \`google-antigravity\`), applying **vekexasia context-budget best practices** and the **pi-model-fit rubric**.
 
@@ -285,8 +303,8 @@ This report evaluates models available in Pi across **CLIProxyAPI** and **native
 1. **Developer & QA**: Retain \`cliproxyapi/claude-sonnet-5-5:medium\` (1M context, 128K output budget, balanced latency, excellent tool use).
 2. **Reviewer, Oracle & Architect**: Standardize on \`cliproxyapi/claude-opus-5-5:high\` (1M context, 128K output, maximum defect-detection sensitivity).
 3. **GGA Reviewer**: Maintain \`kilo:cliproxyapi/claude-opus-5-5:high\` to mirror the workflow reviewer role and bypass native OAuth expiration issues.
-4. **Researcher & Tests-Expert**: Use \`openai-codex/gpt-6-luna\` (\`xhigh\` for researcher, \`high\` for tests-expert) or its CLIProxyAPI mirror \`cliproxyapi/gpt-6-luna\`.
-5. **Summarizer Optimization**: Candidate for transition to \`cliproxyapi/claude-haiku-5-5:low\` or \`cliproxyapi/gemini-3.8-flash-high:none\` to conserve quota without sacrificing compression fidelity.
+4. **Researcher & Tests-Expert**: Use \`openai-codex/gpt-5.6-luna\` (\`xhigh\` for researcher, \`high\` for tests-expert) or its CLIProxyAPI mirror \`cliproxyapi/gpt-5.6-luna\`.
+5. **Summarizer Optimization**: Candidate for transition to \`cliproxyapi/claude-haiku-5-5:low\` or \`cliproxyapi/gemini-3.5-flash-lite:low\` to conserve quota without sacrificing compression fidelity; verify the exact route before changing the alias.
 
 ---
 
@@ -346,13 +364,13 @@ Each row is a local configuration observation. \`UNVERIFIED\` means the public c
 
 ### Aliases
 
-| Alias | Resolved model | Effort | Local availability | Public catalog cross-check |
+| Alias | Resolved model | Effort | Route evidence | Public catalog cross-check |
 |---|---|---|---|---|
 ${aliasRows}
 
 ### Configured roles
 
-| Role | Model | Local availability | Public catalog cross-check |
+| Role | Model | Route evidence | Public catalog cross-check |
 |---|---|---|---|
 ${roleSourceRows}
 
@@ -380,8 +398,8 @@ ${roleRecommendations
 | **oracle** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Second-opinion architectural challenge |
 | **architect** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Component boundaries, domain models |
 | **security** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Trust boundaries, vulnerability audit |
-| **tests-expert** | \`cliproxyapi/gpt-6-luna\` | high | \`testing\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Test authoring, edge-case analysis |
-| **researcher** | \`cliproxyapi/gpt-6-luna\` | xhigh | \`research\` | \`gemini-pro-agent:high\`, \`gemini-4-argon:high\` | Web & codebase deep investigation |
+| **tests-expert** | \`cliproxyapi/gpt-5.6-luna\` | high | \`testing\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Test authoring, edge-case analysis |
+| **researcher** | \`cliproxyapi/gpt-5.6-luna\` | xhigh | \`research\` | \`gemini-pro-agent:high\`, \`gemini-4-argon:high\` | Web & codebase deep investigation |
 | **scout** | \`opencode-go/cat-jam-free\` | medium | \`scout\` | \`gemini-3.8-flash-high:medium\`, \`go/cat-jam-free:medium\` | Fast repo mapping, 1M context |
 | **summarizer** | \`cliproxyapi/claude-haiku-5-5\` | low | \`summary\` | \`gemini-3.5-flash-lite:low\`, \`cat-jam-free:low\` | Text summarization without tools |
 | **qa** / **release** / **sre** | \`cliproxyapi/claude-sonnet-5-5\` | medium | \`development\` | \`gemini-3.8-flash-high:medium\` | Coverage, release, ops verification |
