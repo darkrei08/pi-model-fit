@@ -1,0 +1,484 @@
+{
+  "generatedAt": "2026-10-21T22:17:22.235Z",
+  "baseUrl": "http://127.0.0.1:8317",
+  "requestCount": 16,
+  "prompt": "Return exactly OK.",
+  "maxTokens": 16,
+  "costStatus": "UNKNOWN: CLIProxyAPI subscription/account billing boundary not exposed",
+  "quotaStatus": "UNKNOWN: quota scope/reset/remaining allowance not exposed",
+  "results": [
+    {
+      "model": "claude-opus-4-6-thinking",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 2377.7,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 4,
+        "total_tokens": 15,
+        "prompt_tokens": 11
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "claude-sonnet-4-6",
+      "context": "200K",
+      "maxOut": "64K",
+      "thinking": false,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1505.76,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 16,
+        "prompt_tokens": 11
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gemini-3-flash",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1092.15,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 1,
+        "total_tokens": 6,
+        "prompt_tokens": 5
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gemini-3.1-flash-image",
+      "context": "500K",
+      "maxOut": "16.4K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1306.43,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 1,
+        "total_tokens": 6,
+        "prompt_tokens": 5
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1114.72,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 1,
+        "total_tokens": 6,
+        "prompt_tokens": 5
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1142.87,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 1,
+        "total_tokens": 6,
+        "prompt_tokens": 5
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gemini-3.8-flash-high",
+      "context": "1.0M",
+      "maxOut": "65.5K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 2784.58,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 70,
+        "total_tokens": 75,
+        "prompt_tokens": 5,
+        "completion_tokens_details": {
+          "reasoning_tokens": 69
+        }
+      },
+      "reasoningUsage": 69,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-5.5",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 400,
+      "latencyMs": 2.09,
+      "status": "ERROR",
+      "errorClass": "HTTP_400",
+      "capability": {
+        "response": false,
+        "usageReported": false
+      }
+    },
+    {
+      "model": "gpt-5.6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1386.9,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-5.6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1444.38,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-5.6-terra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1502.87,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-6-astra",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 3206,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-6-luna",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1350.46,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-6-sol",
+      "context": "272K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1490.67,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "context": "500K",
+      "maxOut": "128K",
+      "thinking": true,
+      "images": true,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 1820.48,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 5,
+        "total_tokens": 311,
+        "prompt_tokens": 306,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_creation_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoningUsage": 0,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    },
+    {
+      "model": "gpt-oss-120b-medium",
+      "context": "114K",
+      "maxOut": "32.8K",
+      "thinking": true,
+      "images": false,
+      "request": {
+        "max_tokens": 16,
+        "prompt": "Return exactly OK."
+      },
+      "costUsd": null,
+      "costStatus": "UNKNOWN: gateway billing boundary not exposed",
+      "httpStatus": 200,
+      "latencyMs": 13812.57,
+      "status": "OK",
+      "usage": {
+        "completion_tokens": 66,
+        "total_tokens": 137,
+        "prompt_tokens": 71,
+        "prompt_tokens_details": {
+          "cached_tokens": 62
+        }
+      },
+      "reasoningUsage": null,
+      "capability": {
+        "response": true,
+        "usageReported": true
+      }
+    }
+  ]
+}
