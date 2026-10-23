@@ -54,3 +54,30 @@ reports, checks context/output safety, and marks latency, inference, and quota
 as NOT RUN or UNKNOWN unless separately authorized. `skillopt.mjs` invokes only
 SkillOpt's staged `dry-run --backend mock` path and never adopts proposals. See
 `references/pi-permissions-proposal.md` for the verified Pi trust boundary.
+
+## Runtime Model Refresh Extension
+
+`extensions/runtime-model-refresh.mjs` is a provider-neutral Pi extension entry
+point. Register it in a Pi session to enable on-demand and session-start
+refresh of the preflight artifact, apply the canonical HA selection to the
+active session, and persist the HA matrix via locked read-modify-write.
+
+**Invocation**:
+- `/model-fit-refresh` command: forces a fresh preflight probe (`refresh: true`), validates the result, then atomically persists the canonical `groups` matrix into `ha.json` (preserving all unrelated keys) and applies the reachable model and effort to the active Pi session.
+- `session_start` event: same flow, triggered automatically when a new session begins.
+
+**Artifact contract** (emitted by `preflight.mjs`):
+- `runtime.defaultGroup`: name of the canonical HA group used for runtime selection.
+- `runtime.selection`: the selected entry `{provider, model, effort, route, state}` from that group, or `null` when no reachable entry exists.
+- `matrix[group].cooldownMs`: optional per-group minimum interval between refreshes.
+- `matrix[group].entries`: each entry is `{provider, model, effort, route, state}` (no credentials or private data).
+
+**Fail-closed behavior** — the extension rejects and does not mutate active session or persisted state when:
+- The artifact is stale (current time >= `expiresAt`).
+- The probe status is not `ok`.
+- The artifact is malformed (missing `runtime.selection`).
+- The selected group state is `blocked`.
+- The selected route state is not `reachable`.
+- The HA lock cannot be acquired.
+
+**Pi Workflow responsibility boundary**: `extensions/runtime-model-refresh.mjs` applies model and effort to the _active_ Pi session only. Durable orchestration, sequencing, retries, checkpoints, and worktrees remain the responsibility of Pi Workflow. The extension never modifies provider credentials, Pi alias configuration, or any setting not explicitly in `haConfig`.

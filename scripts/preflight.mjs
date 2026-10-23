@@ -105,15 +105,18 @@ export function buildFailoverMatrix(config, rows, probeStatus) {
         : available.has(parsed.id)
           ? "reachable"
           : "unavailable";
-      return { ...parsed, state };
+      const { id: _id, ...rest } = { ...parsed, state };
+      return rest;
     });
     const selected = entries.find((entry) => entry.state === "reachable") ?? null;
-    groups[groupId] = {
+    const groupEntry = {
       name: group?.name ?? groupId,
       selected,
       entries,
       state: selected ? "ready" : probeStatus === "ok" ? "blocked" : "unknown",
     };
+    if (group?.cooldownMs != null) groupEntry.cooldownMs = group.cooldownMs;
+    groups[groupId] = groupEntry;
   }
   return groups;
 }
@@ -152,6 +155,8 @@ export function buildSnapshot({ catalog, piDir, haConfig, generatedAt = new Date
   const providers = buildProviderStates({ rows: catalog.rows, configured, probeStatus: catalog.status });
   const matrix = buildFailoverMatrix(haConfig, catalog.rows, catalog.status);
   const expiresAt = new Date(Date.parse(generatedAt) + ttlMs).toISOString();
+  const defaultGroup = haConfig?.defaultGroup ?? null;
+  const selection = defaultGroup != null ? (matrix[defaultGroup]?.selected ?? null) : null;
   return {
     version: CACHE_VERSION,
     generatedAt,
@@ -167,6 +172,7 @@ export function buildSnapshot({ catalog, piDir, haConfig, generatedAt = new Date
       warnings: catalog.warnings ?? [],
       modelCount: catalog.rows.length,
     },
+    runtime: { defaultGroup, selection },
     providers,
     models: catalog.rows,
     matrix,
