@@ -4,4 +4,4 @@ T3 (S1-S3): Add deterministic tests for valid and rejected evidence, runtime app
 T4 (S1-S4): Document invocation, artifact contract, fail-closed behavior, persistence boundary, and Pi Workflow ownership. Route: documentation. Commit: f104a47.
 T5 (S1-S4): Run focused and existing Node ESM checks, record evidence, and reconcile the feature document and mirror. Route: verification. Commit: f104a47.
 
-Verification: focused preflight plus runtime-refresh checks passed 23/23; full `node --test scripts/*.test.mjs` passed 27/27. The unrelated untracked `reports/2026-10-21-live.md` was preserved. No push or PR was performed.
+Verification: focused preflight plus runtime-refresh checks passed 23/23; full `node --test scripts/*.test.mjs` passed 27/27. Native Gentle review lineage `review-e672046278483f2e` completed risk, resilience, readability, and reliability lenses with approved acknowledgement. The unrelated untracked `reports/2026-10-21-live.md` was preserved. No push or PR was performed.
