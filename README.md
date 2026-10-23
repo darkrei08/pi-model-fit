@@ -60,11 +60,19 @@ SkillOpt's staged `dry-run --backend mock` path and never adopts proposals. See
 `extensions/runtime-model-refresh.mjs` is a provider-neutral Pi extension entry
 point. Register it in a Pi session to enable on-demand and session-start
 refresh of the preflight artifact, apply the canonical HA selection to the
-active session, and persist the HA matrix via locked read-modify-write.
+active session, and persist the HA matrix via locked read-modify-write. The
+complete installation, runtime, persistence, rollback, and verification
+contract is in [`references/runtime-model-refresh.md`](references/runtime-model-refresh.md).
+
+Local loading:
+
+```bash
+PI_MODEL_FIT_ROOT="$PWD" pi -e "$PWD/extensions/runtime-model-refresh.mjs"
+```
 
 **Invocation**:
 - `/model-fit-refresh` command: forces a fresh preflight probe (`refresh: true`), validates the result, then atomically persists the canonical `groups` matrix into `ha.json` (preserving all unrelated keys) and applies the reachable model and effort to the active Pi session.
-- `session_start` event: same flow, triggered automatically when a new session begins.
+- `session_start` event: same flow, triggered automatically when a new session begins. If another preflight extension is already loaded, both may refresh the catalog; choose one automatic session-start owner when duplicate probes are undesirable.
 
 **Artifact contract** (emitted by `preflight.mjs`):
 - `runtime.defaultGroup`: name of the canonical HA group used for runtime selection.
@@ -72,7 +80,7 @@ active session, and persist the HA matrix via locked read-modify-write.
 - `matrix[group].cooldownMs`: optional per-group minimum interval between refreshes.
 - `matrix[group].entries`: each entry is `{provider, model, effort, route, state}` (no credentials or private data).
 
-**Fail-closed behavior** — the extension rejects and does not mutate active session or persisted state when:
+**Fail-closed behavior** — the extension rejects and does not mutate active session or persisted state before application when:
 - The artifact is stale (current time >= `expiresAt`).
 - The probe status is not `ok`.
 - The artifact is malformed (missing `runtime.selection`).
@@ -80,4 +88,6 @@ active session, and persist the HA matrix via locked read-modify-write.
 - The selected route state is not `reachable`.
 - The HA lock cannot be acquired.
 
-**Pi Workflow responsibility boundary**: `extensions/runtime-model-refresh.mjs` applies model and effort to the _active_ Pi session only. Durable orchestration, sequencing, retries, checkpoints, and worktrees remain the responsibility of Pi Workflow. The extension never modifies provider credentials, Pi alias configuration, or any setting not explicitly in `haConfig`.
+If persistence fails after the active session has been applied, the command reports `applied: false`, preserves the previous HA file through the atomic writer, and attempts to restore the previous session model and effort before returning.
+
+**Pi Workflow responsibility boundary**: `extensions/runtime-model-refresh.mjs` applies model and effort to the _active_ Pi session only. Durable orchestration, sequencing, retries, checkpoints, and worktrees remain the responsibility of Pi Workflow. The extension never modifies provider credentials, Pi alias configuration, or any setting not explicitly in `haConfig`. This repository has no `package.json`; npm publication is not applicable. Distribution is through the private GitHub repository or Skills CLI installation.

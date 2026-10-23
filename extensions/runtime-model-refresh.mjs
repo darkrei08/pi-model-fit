@@ -145,14 +145,32 @@ export default function registerRuntimeModelRefresh(pi, {
     const model = context?.modelRegistry?.find?.(provider, modelId);
     if (!model) return { applied: false, reason: `model unavailable in Pi registry: ${provider}/${modelId}` };
 
+    const previousModel = context?.model;
+    const previousThinkingLevel = context?.thinkingLevel;
+    let sessionApplied = false;
     try {
       await persist(haPath, async (current) => {
         const updated = applyMatrixToConfig(current, artifact);
         if (!(await pi.setModel(model))) throw new Error(`Pi rejected model: ${provider}/${modelId}`);
+        sessionApplied = true;
         if (effort != null) pi.setThinkingLevel(effort);
         return updated;
       });
     } catch (error) {
+      if (sessionApplied) {
+        try {
+          if (previousModel) {
+            const restored = await pi.setModel(previousModel);
+            if (restored === false) throw new Error("previous model was rejected");
+          }
+          if (previousThinkingLevel != null) pi.setThinkingLevel(previousThinkingLevel);
+        } catch (rollbackError) {
+          return {
+            applied: false,
+            reason: `refresh blocked: ${error?.message ?? error}; session rollback failed: ${rollbackError?.message ?? rollbackError}`,
+          };
+        }
+      }
       return { applied: false, reason: `refresh blocked: ${error?.message ?? error}` };
     }
 
