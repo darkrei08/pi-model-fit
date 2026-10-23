@@ -60,6 +60,8 @@ function fakePi() {
     setThinkingLevel(value) { calls.efforts.push(value); },
     context: {
       modelRegistry: { find: (provider, id) => provider === model.provider && id === model.id ? model : null },
+      model: { provider: "anthropic", id: "old-model" },
+      thinkingLevel: "low",
       ui: { notify: (message, level) => calls.notifications.push({ message, level }) },
     },
   };
@@ -261,6 +263,28 @@ test("rejects a Pi model application failure without writing the HA config", asy
   assert.match(String(result.reason), /rejected|blocked/i);
   assert.equal(readFileSync(harness.haPath, "utf8"), before);
   assert.deepEqual(harness.pi.calls.efforts, []);
+});
+
+test("restores the active session when HA persistence fails after applying it", async () => {
+  const harness = setup({
+    withLock: async (path, update) => {
+      const current = JSON.parse(readFileSync(path, "utf8"));
+      await update(current);
+      throw new Error("disk full");
+    },
+  });
+  const before = readFileSync(harness.haPath, "utf8");
+
+  const result = await runCommand(harness);
+
+  assert.equal(result.applied, false);
+  assert.match(String(result.reason), /disk full/i);
+  assert.deepEqual(harness.pi.calls.models, [
+    { provider: "cliproxyapi", id: "gpt-5.6-luna" },
+    { provider: "anthropic", id: "old-model" },
+  ]);
+  assert.deepEqual(harness.pi.calls.efforts, ["high", "low"]);
+  assert.equal(readFileSync(harness.haPath, "utf8"), before);
 });
 
 test("evaluates freshness at each refresh instead of capturing registration time", async () => {
