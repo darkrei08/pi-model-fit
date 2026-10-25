@@ -84,6 +84,18 @@ For future catalog and update work, use these prompts:
 
 Community claims about model percentages, speed, quota savings, or escalation thresholds are anecdotal hypotheses. They can prioritize research but cannot establish route availability, quality, cost, quota, or defaults.
 
+## Research and scraping tool hierarchy
+
+Use `references/research-toolchain.md` for the reusable source-routing design:
+
+`HTTP (fetch/curl) -> crawler (Crawl4AI or Firecrawl) -> browser (Lightpanda or BrowserOS) -> Chromium + Playwright/Puppeteer fallback`.
+
+Use HTTP first for APIs, RSS, JSON, and static pages. Use Crawl4AI or Firecrawl for Markdown, structured extraction, crawl/map/search, and PDFs. Use Lightpanda for lightweight JavaScript/CDP work; use BrowserOS only for explicitly authorized logged-in interactive sessions. Fall back to full Chromium/Playwright when compatibility or visual verification requires it. Respect robots, rate limits, terms, authentication boundaries, and side-effect controls.
+
+For Judgment-Day-style research, apply independent discover/extract/normalize/deduplicate/verify/skeptic/score/report stages. The existing `judgment-day` skill supplies adversarial two-view logic; it is not itself a web scraper. Record source URL, source type, date, exact claim, model/effort, task setup, limitations, plan/billing boundary, and confidence.
+
+When comparing model generations in one family, never rank by version number alone. Use task-matched benchmarks, official limits, effort support, measured speed/usage, context/output headroom, reliability, and independent community evidence. Installation of these tools is a separate work unit; do not add browser binaries or credentials to `pi-packages.txt`.
+
 ## Hard Rules
 
 - For subscription plans, use API prices as a quota-burn proxy only when vendor documentation supports that relationship; otherwise report quota burn as unknown. Verify documented plan limits and weighting. Never invent limits.
