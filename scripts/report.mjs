@@ -265,7 +265,7 @@ const aliasRows = Object.entries(inventory.aliases)
   })
   .join("\n");
 const roleSourceRows = inventory.roles
-  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
+  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.effort ?? "UNKNOWN"} | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
   .join("\n");
 
 // Build Markdown Report
@@ -379,8 +379,8 @@ ${aliasRows}
 
 ### Configured roles
 
-| Role | Model | Route evidence | Public catalog cross-check |
-|---|---|---|---|
+| Role | Model | Effort | Route evidence | Public catalog cross-check |
+|---|---|---|---|---|
 ${roleSourceRows}
 
 ## 5. Pi Workflow Roles: Fit & Recommendation

@@ -25,10 +25,10 @@ function routeFromModel(model, effort) {
   return model ? `${model}${effort ? `:${effort}` : ""}` : null;
 }
 
-function routeRows(inventory, preflight) {
+export function routeRows(inventory, preflight) {
   const listed = new Set((preflight?.models ?? []).map((row) => row.id));
   const aliases = Object.entries(inventory.aliases ?? {}).map(([alias, value]) => ({ source: `alias:${alias}`, model: value.model, effort: value.effort }));
-  const roles = (inventory.roles ?? []).map((role) => ({ source: `role:${role.role}`, model: role.model, effort: null }));
+  const roles = (inventory.roles ?? []).map((role) => ({ source: `role:${role.role}`, model: role.model, effort: role.effort ?? null }));
   const all = [...aliases, ...roles].filter((row) => row.model);
   const unique = new Map();
   for (const row of all) {

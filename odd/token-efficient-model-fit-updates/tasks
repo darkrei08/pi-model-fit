@@ -1,0 +1,5 @@
+T1-T3 tracked in `odd/tasks/token-efficient-model-fit-updates.md`.
+
+Scope: reusable token-efficiency and model-selection research guidance, with no live routing changes.
+
+Verification: directive/prompt pack added; role effort preservation fixed and tested 1/1; local comparison and bounded official-source research rerun. Entitlement, inference, and quota remain UNKNOWN/NOT RUN.
