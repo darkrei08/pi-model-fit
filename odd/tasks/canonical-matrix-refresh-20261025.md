@@ -25,3 +25,5 @@ L1: "procedi con verifiche test e valurazione nuova matrice canonica e failover 
 2026-10-25: Added isolated runtime-refresh coverage for reachable matrix persistence, selected effort application, fail-closed unavailable selection, HA preservation, and lock cleanup. pi-model-fit tests passed 3/3; dotenv configuration and focused failover/effort tests passed 24/24.
 
 2026-10-25: Applied the fresh matrix through `pi --no-session -e extensions/runtime-model-refresh.mjs -p /model-fit-refresh`. Exit code was 0. Live HA routes before and after were identical across all seven groups, and no lock remained. This confirms the live target already matched the canonical matrix; no live-state file was committed.
+
+2026-10-25: Delivered in pi-model-fit commit `6442737` on `feat/runtime-model-refresh-extension`, pushed to origin.
