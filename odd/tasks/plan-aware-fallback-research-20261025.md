@@ -18,11 +18,11 @@ firecrawler."
 
 ## Tasks
 
-- T1 (S1-S5): Research current plans, routes, effort economics, and bounded Reddit/X/YouTube evidence. Commit: pending.
-- T2 (S2-S5): Add reusable plan-aware and social-source directives to pi-model-fit. Commit: pending.
-- T3 (S1,S4-S5): Revalidate and apply the current canonical/failover matrix; do not change routes without evidence. Commit: pending.
-- T4 (S1-S5): Run tests, write the dated evidence report, commit, and push pi-model-fit and coordinated dotenv evidence. Commit: pending.
-- T5 (S6): Evaluate scraping/research/automation tools, Judgment Day-style source aggregation, and a hierarchical setup graph; install only after the target tool set and host/repo boundary are explicit. Commit: pending.
+- T1 (S1-S5): Research current plans, routes, effort economics, and bounded Reddit/X/YouTube evidence. Commit: `3ec342b`.
+- T2 (S2-S5): Add reusable plan-aware and social-source directives to pi-model-fit. Commit: `3ec342b`.
+- T3 (S1,S4-S5): Revalidate and apply the current canonical/failover matrix; do not change routes without evidence. Commit: `6442737`; final evidence: `3ec342b`.
+- T4 (S1-S5): Run tests, write the dated evidence report, commit, and push pi-model-fit and coordinated dotenv evidence. Commits: `3ec342b`, `e7372dd`.
+- T5 (S6): Evaluate scraping/research/automation tools, Judgment Day-style source aggregation, and a hierarchical setup graph; install only after the target tool set and host/repo boundary are explicit. Commits: `3ec342b`, `e7372dd`.
 
 ## Log
 
@@ -31,6 +31,8 @@ L1: "Nel momento in cui, Clude Opus 4.6 Thinking non è più disponibile, quale 
 2026-10-25: Fresh local evidence detected OpenAI plan `plus`, Anthropic plan `unknown`; CLIProxyAPI entitlement/quota/inference remain unknown. Official OpenAI and Anthropic plan docs, Reddit, X, and indexed YouTube results were consulted. The current matrix remains the safest automatic matrix; `cliproxyapi/gpt-6-luna:high` is the provisional non-Opus fallback for reviewer/architect/oracle/security because it is already in the reviewer fallback chain, but it shares the CLIProxyAPI failure domain.
 
 2026-10-25: Re-ran the runtime refresh after the documentation batch. Exit code `0`; live HA routes were unchanged across all seven groups and no lock remained. The canonical/failover matrix was therefore retained without a route mutation.
+
+2026-10-25: Final tests passed (pi-model-fit 3/3; dotenv 3/3), dotenv `check-config.sh` passed, generated report validation passed, cached diff checks passed, and the two documentation commits were pushed: pi-model-fit `3ec342b` and dotenv `e7372dd`.
 
 L2: "Poi aggiungere ai tasca appunto anche questa specie di individuazione di quali stool sono utili per effettuare data scraping, informazioni di ricerca, automazioni, in modo da aiutarti quando abbiamo necessità di effettuare queste ricerche online. Mi ricordo pure che esiste una skill chiamata, last Di dirty Day che permette di effettuare una ricerca complessiva di scriving delle notizie più rilevanti. Usa una logica come quella. Quando effettuiamo un nuovo report P Model Fit che analizza i modelli effettivamente disponibili da cel i proxy api rispetto appunto agli abbonamenti connessi che deve essere confrontata con quanto dice la community, internet, i benchmarks ufficiali e non, i livelli del ragionamento, gli effort consigliati, i costi, le velocità. Quindi tutti questi parametri utili che possono essere utilizzati come punti di riferimento per le ricerche di comparazione per la matrice canonica e di failover, e ovviamente, se si tratta di modelli della stessa famiglia li devi mettere in ordine, ma non effettivamente che se l'una 6 sia più recente e quindi è per forza di cosa meglio di luna 5.6. Tutto dipende dai benchmark e dalle capacità e dai giudizi della community online. Ti elenco degli alcuni strumenti utili che possiamo usare per fare data scraping, automazioni, da poter appunto installare localmente in questo host e anche in setup I per il mio repo. Quando vorrei inizializzare il setup completo su una nuova macchina. Devono essere tutti correttamente funzionanti e correttamente dislocati in base alle loro funzioni, quindi potresti anche effettuare una specie di grafo gerarchico in asce, che ti permetta di concepire i ruoli da dove si parte e quant'altro.
 [https://github.com/unclecode/crawl4ai](https://github.com/unclecode/crawl4ai)
