@@ -68,6 +68,22 @@ For CLIProxyAPI, treat the gateway's exact model listing and registered context/
 12. When the request involves `pi-extensible-workflows`/P-workflow, include a responsibility matrix: P-workflow owns durable orchestration, sequencing, budgets, checkpoints, worktrees, retries, and model-alias resolution; `pi-ext-roles` owns role prompts and role model assignments; Gentle AI/gentle-pi owns ODD clarification, task tracking, delegation discipline, memory, and native review; GGA owns its provider bridge and staged Git pre-commit/CI gate. Mark shared concerns (model selection, approvals, retries, review) as coordination points, not duplicated ownership. Do not let model-fit silently mutate any of those systems.
 13. **Runtime model refresh extension**: `extensions/runtime-model-refresh.mjs` registers a `/model-fit-refresh` command and a `session_start` hook on the Pi extension host. On invocation it forces `runPreflight({ refresh: true })`, validates the artifact fail-closed, resolves the selected route through Pi's model registry, applies the reachable `provider`/`model`/`effort` to the active Pi session, and persists normalized reachable HA entries into `ha.json` via a bounded exclusive lock and atomic read-modify-write that preserves unrelated keys. Call `registerRuntimeModelRefresh(pi, { haPath, loadArtifact?, withLock? })` from an extension loader; all dependencies are injectable for deterministic testing. The extension rejects without pre-application state mutation when the artifact is stale or malformed, probe status is not `ok`, the selected group is missing/blocked/unready, the route is not `reachable`, the model is absent from Pi's registry, or the HA lock/configuration is unavailable. If persistence fails after application, it preserves the previous HA file and attempts to restore the previous session model and effort, reporting rollback failure explicitly. It never modifies provider credentials, Pi alias configuration, or settings outside `ha.json`'s `groups` key. Pi Workflow retains ownership of durable orchestration, retries, and worktrees. See `references/runtime-model-refresh.md` for installation, coexistence, rollback, and live verification.
 
+## Reusable efficiency and research prompt pack
+
+The user-provided token-efficiency directive is reusable guidance, not routing evidence:
+
+> I want to minimize token usage without affecting performance or accuracy. Be concise and omit unrelated information. For a batch of changes, test once at the end of the batch rather than after every individual change, unless an intermediate check is required to avoid compounding errors. Use the smallest sufficient model and effort; increase effort only after a concrete failure or unresolved uncertainty.
+
+For future catalog and update work, use these prompts:
+
+- `Before implementation, produce a concise phased plan, identify assumptions and ask only the questions needed to remove real ambiguity.`
+- `Compare exact provider/model:effort routes for each role. Separate current configuration, catalog evidence, entitlement, inference, quota, benchmark evidence, and anecdotal claims. Do not change defaults.`
+- `Refresh only changed or currently used routes. Use bounded official and independent-source passes, cite access dates, stop at sufficient evidence, and mark unresolved claims UNVERIFIED.`
+- `Use higher effort only for a named high-risk role, a concrete failure, or unresolved evidence; do not infer that extra effort improves quality without task-matched evidence.`
+- `If visual fidelity is the question, make one approved mockup/prototype first, then implement it; do not use image generation as a substitute for requirements or runtime verification.`
+
+Community claims about model percentages, speed, quota savings, or escalation thresholds are anecdotal hypotheses. They can prioritize research but cannot establish route availability, quality, cost, quota, or defaults.
+
 ## Hard Rules
 
 - For subscription plans, use API prices as a quota-burn proxy only when vendor documentation supports that relationship; otherwise report quota burn as unknown. Verify documented plan limits and weighting. Never invent limits.
