@@ -19,11 +19,21 @@ Evaluate a fully qualified route as `provider/model:effort`, not as a model name
 - **quota-verified**: the applicable quota scope, reset window, billing boundary, and remaining allowance are known;
 - **unverified/unavailable**: any required evidence is missing or the route is not exposed.
 
-A recommendation for a default or automatic role must pass Pi-listed and capability gates. It should also pass entitlement and inference gates when those checks are available. Catalog-listed alone never proves account access, subscription compatibility, successful inference, or quota sustainability. Report each missing gate explicitly instead of collapsing it into `available`.
+A recommendation for a Pi-managed default or automatic role must pass Pi-listed and capability gates. GGA is separate: validate its effective bridge/provider with the GGA-specific procedure below instead of applying the Pi inventory gate. Both paths should pass entitlement and inference gates when those checks are available. Catalog-listed alone never proves account access, subscription compatibility, successful inference, or quota sustainability. Report each missing gate explicitly instead of collapsing it into `available`.
 
 Current dotenv routing policy: when the exact gateway route is listed, use `cliproxyapi/gpt-5.6-luna:high` as the Luna default and normal deep-work candidate. Keep `gpt-6-luna` as an explicitly named fallback or comparison candidate, not as the default, unless the user separately authorizes that change.
 
 For CLIProxyAPI, treat the gateway's exact model listing and registered context/output limits as authoritative for runtime shape, then separately inspect authenticated access and billing/quota evidence. A direct `opencode-go/*` or native-provider entry does not authorize a `cliproxyapi/go/*` or other gateway alias. Preserve the provider/plan boundary: route selection must optimize cost and capability only after the route is proven to consume the intended subscription or API account.
+
+## Provider diversification and research-tool directive
+
+- For quota-sensitive model-fit work, audit the exact provider/account/billing domains before changing routing. Count active gateway credentials and inspect routing strategy without printing secrets; round-robin across several credentials is useful but does not prove independent subscription quotas.
+- Prefer `CLIProxyAPI primary -> native provider fallback` when the user authorizes diversification. A native route is a separate failure domain only when its provider, account, endpoint, and billing boundary are separately verified. Keep gateway and native route evidence distinct.
+- Use the local research hierarchy in this order: HTTP/fetch for stable APIs and RSS; Firecrawl for search and bounded extraction; Crawl4AI for crawler-oriented Markdown/structured page extraction; Lightpanda for lightweight JavaScript/CDP pages when layout and screenshots are unnecessary; authorized BrowserOS or Chromium + Playwright only for stateful, authenticated, interactive or compatibility-required workflows.
+- For a full model-fit report, exercise every relevant service in the Docker Compose research stack and record each service used plus each available service excluded and the reason. Do not force BrowserOS, Lightpanda, or Chromium/Playwright when the source and verification task do not require their capabilities.
+- Treat Firecrawl, Crawl4AI, Lightpanda, BrowserOS, and Playwright/Chromium as data-access tools, not model providers and not quota failovers. Record source type, access date, task setup, limitations, and whether a result is official, independent, or anecdotal.
+- A requested 300K context target is **supported-only**: use it only when the exact local route catalog proves `contextWindow >= 300000`. Never rewrite provider metadata or compaction arithmetic to claim 300K for a 272K route; keep effective runtime limits authoritative and report unsupported targets explicitly.
+- If plan, entitlement, inference, or quota evidence is unknown, audit first and keep the current primary route. After an explicit policy decision, update only Pi-listed routes, then run fresh preflight, config checks, and effort/context validation before applying runtime HA state.
 
 ## Steps
 
