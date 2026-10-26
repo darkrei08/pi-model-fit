@@ -131,113 +131,70 @@ for (const [key, meta] of Object.entries(inventory.modelsMetadata)) {
   }
 }
 
-// Role recommendations based on rubric & context budget constraints
-const roleRecommendations = [
-  {
-    role: "developer",
-    current: inventory.roles.find((r) => r.role === "developer"),
-    recommended: "cliproxyapi/claude-sonnet-5-5",
-    effort: "medium",
-    nativeAlt: "openai-codex/gpt-5.6-luna:medium",
-    rationale: "1M context (trigger 983K), 128K max output. Surgical multi-file edits, excellent tool usage, balanced latency.",
-  },
-  {
-    role: "oracle",
-    current: inventory.roles.find((r) => r.role === "oracle"),
-    recommended: "cliproxyapi/claude-opus-5-5",
-    effort: "high",
-    nativeAlt: "openai-codex/gpt-5.6-luna:high",
-    rationale: "1M context, 128K max output. Deep frontier reasoning for architecture plans; model family independent from developer when developer uses OpenAI.",
-  },
-  {
-    role: "researcher",
-    current: inventory.roles.find((r) => r.role === "researcher"),
-    recommended: chooseAvailable(["cliproxyapi/gpt-5.6-luna", "openai-codex/gpt-5.6-luna"]),
-    effort: "xhigh",
-    nativeAlt: "cliproxyapi/claude-sonnet-5-5:high",
-    rationale: "250K context, 128K max output, web tools enabled. xhigh reasoning for source conflict resolution and rigorous citations.",
-  },
-  {
-    role: "reviewer",
-    current: inventory.roles.find((r) => r.role === "reviewer"),
-    recommended: "cliproxyapi/claude-opus-5-5",
-    effort: "high",
-    nativeAlt: "cliproxyapi/gemini-pro-agent:high",
-    rationale: "1M context, 128K max output. Industry-leading defect detection with low false-positive rate. Crucial for PR review gates. Failover: Gemini 4 Argon or Gemini 3.8 Flash.",
-  },
-  {
-    role: "scout",
-    current: inventory.roles.find((r) => r.role === "scout"),
-    recommended: chooseAvailable(["cliproxyapi/gemini-3.8-flash-high", "cliproxyapi/claude-haiku-5-5"]),
-    effort: "medium",
-    nativeAlt: "cliproxyapi/gpt-5.6-luna:medium",
-    rationale: "1.0M context allows large repo scans without compaction. Medium effort provides fast traversal. Free direct provider route.",
-  },
-  {
-    role: "architect",
-    current: inventory.roles.find((r) => r.role === "architect"),
-    recommended: "cliproxyapi/claude-opus-5-5",
-    effort: "high",
-    nativeAlt: "openai-codex/gpt-5.6-luna:high",
-    rationale: "1M context, deep reasoning for module seams, domain modeling, and technical debt evaluations.",
-  },
-  {
-    role: "qa",
-    current: inventory.roles.find((r) => r.role === "qa"),
-    recommended: "cliproxyapi/claude-sonnet-5-5",
-    effort: "medium",
-    nativeAlt: "cliproxyapi/gpt-6.1-sol:medium",
-    rationale: "1M context, 128K max output. High tool precision for test runners, edge-case coverage, and assertion writing.",
-  },
-  {
-    role: "release",
-    current: inventory.roles.find((r) => r.role === "release"),
-    recommended: "cliproxyapi/claude-sonnet-5-5",
-    effort: "medium",
-    nativeAlt: "cliproxyapi/gpt-6.1-sol:medium",
-    rationale: "1M context, verifies release artifacts, migrations, changelog consistency, and package manifests.",
-  },
-  {
-    role: "security",
-    current: inventory.roles.find((r) => r.role === "security"),
-    recommended: "cliproxyapi/claude-opus-5-5",
-    effort: "high",
-    nativeAlt: "openai-codex/gpt-5.6-luna:high",
-    rationale: "1M context, high reasoning depth for trust boundaries, authentication flaws, and data-leak vectors.",
-  },
-  {
-    role: "sre",
-    current: inventory.roles.find((r) => r.role === "sre"),
-    recommended: "cliproxyapi/claude-sonnet-5-5",
-    effort: "medium",
-    nativeAlt: "cliproxyapi/gpt-6.1-sol:medium",
-    rationale: "1M context, operational readiness analysis, Docker Compose validation, and resource constraint verification.",
-  },
-  {
-    role: "summarizer",
-    current: inventory.roles.find((r) => r.role === "summarizer"),
-    recommended: "cliproxyapi/claude-haiku-5-5",
-    effort: "low",
-    nativeAlt: "cliproxyapi/gemini-3.5-flash-lite:low",
-    rationale: "1M context, 128K max output. Pure text compression and summarization without tools; optimizes quota and speed.",
-  },
-  {
-    role: "tests-expert",
-    current: inventory.roles.find((r) => r.role === "tests-expert"),
-    recommended: chooseAvailable(["cliproxyapi/gpt-5.6-luna", "openai-codex/gpt-5.6-luna"]),
-    effort: "high",
-    nativeAlt: "cliproxyapi/gpt-5.6-luna:high",
-    rationale: "272K gateway context, 128K max output. Exceptional edge-case reasoning and property testing generation.",
-  },
-];
+// Recommendations retain the current route when entitlement, inference, and quota evidence are incomplete.
+const roleRationales = {
+  developer: "General implementation and tool use.",
+  oracle: "Independent architectural challenge.",
+  researcher: "Source comparison and citation-heavy investigation.",
+  reviewer: "Code review and defect detection.",
+  scout: "Fast repository mapping with large context.",
+  architect: "Module boundaries and domain modeling.",
+  security: "Trust-boundary and vulnerability analysis.",
+  debugger: "Reproducible failure diagnosis and root-cause analysis.",
+  verifier: "Independent end-to-end validation of completed work.",
+  "market-researcher": "Source-backed provider, product, and competitive research.",
+  "marketing-strategist": "Evidence-backed audience, messaging, and campaign planning.",
+  qa: "Test coverage and behavioral verification.",
+  release: "Release artifact and migration verification.",
+  sre: "Operational and failure-mode analysis.",
+  summarizer: "Low-cost text compression.",
+  "tests-expert": "Test authoring and edge-case analysis.",
+};
+const roleRecommendations = inventory.roles.map((current) => ({
+  role: current.role,
+  current,
+  recommended: current.model ?? "unassigned",
+  effort: current.effort ?? "UNKNOWN",
+  nativeAlt: null,
+  rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the current Pi-listed route until entitlement, inference, and quota are verified.`,
+}));
+
+const roleGroupMap = {
+  developer: "development",
+  oracle: "reviewer",
+  researcher: "research",
+  reviewer: "reviewer",
+  scout: "scout",
+  summarizer: "summary",
+  "tests-expert": "testing",
+  architect: "reviewer",
+  security: "reviewer",
+  debugger: "development",
+  verifier: "testing",
+  "market-researcher": "research",
+  "marketing-strategist": "research",
+  qa: "development",
+  release: "development",
+  sre: "development",
+};
+const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
+const matrixRows = inventory.roles.map((role) => {
+  const groupId = roleGroupMap[role.role];
+  const group = preflight.matrix[groupId];
+  const selected = group?.selected ?? null;
+  const entries = group?.entries ?? [];
+  const primary = selected?.route ?? `${role.model ?? "unassigned"}:${role.effort ?? "UNKNOWN"}`;
+  const failovers = entries.filter((entry) => entry.route !== selected?.route).map((entry) => `${entry.route} [${entry.state}]`).join(", ") || "none";
+  return `| **${role.role}** | \`${primary}\` | \`${groupId ?? "unknown"}\` | ${failovers} | ${roleResponsibilities[role.role] ?? "Role-specific work."} |`;
+}).join("\n");
 
 // GGA Reviewer check
 const ggaReviewer = {
   currentRole: inventory.roles.find((r) => r.role === "reviewer"),
-  recommendedModel: "cliproxyapi/claude-opus-5-5",
-  recommendedEffort: "high",
+  recommendedModel: inventory.roles.find((r) => r.role === "reviewer")?.model ?? "unassigned",
+  recommendedEffort: inventory.roles.find((r) => r.role === "reviewer")?.effort ?? "UNKNOWN",
   bridge: "kilo",
-  rationale: "Guardian Angel must match the workflow reviewer role (Claude Opus 5.5 high via CLIProxyAPI mirror) to prevent Anthropic OAuth refresh failures.",
+  rationale: "Retain the reviewer route; native Anthropic entitlement and CLIProxyAPI quota/inference evidence remain unknown.",
 };
 
 const sourceRows = [catalogs.modelsDev, catalogs.litellm, catalogs.piDev]
@@ -309,11 +266,9 @@ P-workflow evidence confirms that orchestration and model fit are separate conce
 This report evaluates models available in Pi across **CLIProxyAPI** and **native providers** (\`openai-codex\`, \`anthropic\`, \`opencode-go\`, \`google-antigravity\`), applying **vekexasia context-budget best practices** and the **pi-model-fit rubric**.
 
 ### Key Recommendations
-1. **Developer & QA**: Retain \`cliproxyapi/claude-sonnet-5-5:medium\` (1M context, 128K output budget, balanced latency, excellent tool use).
-2. **Reviewer, Oracle & Architect**: Standardize on \`cliproxyapi/claude-opus-5-5:high\` (1M context, 128K output, maximum defect-detection sensitivity).
-3. **GGA Reviewer**: Maintain \`kilo:cliproxyapi/claude-opus-5-5:high\` to mirror the workflow reviewer role and bypass native OAuth expiration issues.
-4. **Researcher & Tests-Expert**: Use \`openai-codex/gpt-5.6-luna\` (\`xhigh\` for researcher, \`high\` for tests-expert) or its CLIProxyAPI mirror \`cliproxyapi/gpt-5.6-luna\`.
-5. **Summarizer Optimization**: Candidate for transition to \`cliproxyapi/claude-haiku-5-5:low\` or \`cliproxyapi/gemini-3.5-flash-lite:low\` to conserve quota without sacrificing compression fidelity; verify the exact route before changing the alias.
+- Retain the current role routes and HA order. All configured groups are reachable by Pi catalog visibility, but entitlement, inference, latency, and quota remain unverified.
+- Treat cliproxyapi/gpt-6-luna as the provisional reviewer fallback if Opus is unavailable; it is already in the reviewer chain and shares the CLIProxyAPI gateway failure domain.
+- Do not promote catalog-only candidates or native-provider alternatives without explicit entitlement and inference evidence.
 
 ---
 
@@ -400,19 +355,9 @@ ${roleRecommendations
 
 ## 6. Canonical Matrix and HA Failover Hierarchy
 
-| Role | Primary Model (CLIProxyAPI / Native) | Effort | HA Failover Group | Failover Models | Responsibility |
-|---|---|---|---|---|---|
-| **developer** | \`cliproxyapi/claude-sonnet-5-5\` | medium | \`development\` / \`fast\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:medium\`, \`gpt-6-luna:high\` | Focused surgical edits, test-driven fixes |
-| **reviewer** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-3.8-flash-high:high\`, \`gpt-6-luna:high\` | Code review gates, defect detection |
-| **oracle** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Second-opinion architectural challenge |
-| **architect** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Component boundaries, domain models |
-| **security** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-4-argon:high\`, \`gemini-pro-agent:high\`, \`gpt-6-luna:high\` | Trust boundaries, vulnerability audit |
-| **tests-expert** | \`cliproxyapi/gpt-5.6-luna\` | high | \`testing\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Test authoring, edge-case analysis |
-| **researcher** | \`cliproxyapi/gpt-5.6-luna\` | xhigh | \`research\` | \`gemini-pro-agent:high\`, \`gemini-4-argon:high\` | Web & codebase deep investigation |
-| **scout** | \`opencode-go/cat-jam-free\` | medium | \`scout\` | \`gemini-3.8-flash-high:medium\`, \`go/cat-jam-free:medium\` | Fast repo mapping, 1M context |
-| **summarizer** | \`cliproxyapi/claude-haiku-5-5\` | low | \`summary\` | \`gemini-3.5-flash-lite:low\`, \`cat-jam-free:low\` | Text summarization without tools |
-| **qa** / **release** / **sre** | \`cliproxyapi/claude-sonnet-5-5\` | medium | \`development\` | \`gemini-3.8-flash-high:medium\` | Coverage, release, ops verification |
-| **GGA** | \`cliproxyapi/claude-opus-5-5\` | high | \`reviewer\` | \`gemini-3.8-flash-high:high\`, \`gemini-4-argon:high\` | Pre-commit quality gate |
+| Role | Current primary route | HA group | Failover routes and state | Responsibility |
+|---|---|---|---|---|
+${matrixRows}
 
 ---
 
@@ -432,9 +377,9 @@ ${renderBenchmarkMarkdown(benchmark)}
 
 ## 9. Actionable Next Steps
 
-1. **Verify Role Source Migration**: Ensure \`dotenv\` Issue #46 is merged so roles and settings live cleanly in \`pi-ext-roles/\`.
-2. **Review Summarizer Optimization**: Evaluate whether switching \`summarizer\` from Sonnet 5.5 to \`cliproxyapi/claude-haiku-5-5:low\` meets text compression quality needs while speeding up turn execution.
-3. **Maintain Bounded Compaction Headroom**: For projects exceeding 50,000 lines of code, configure \`compaction.reserveTokens\` in \`settings.json\` using the 85% rule from Section 2.
+1. **Keep route sources aligned**: Ensure roles and settings remain sourced from the active \`pi-ext-roles/\` configuration.
+2. **Run authorized workload comparisons**: Compare current routes with candidates only when inference, latency, quota, and task-quality evidence can be recorded.
+3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the 80–85% rule from Section 2.
 `;
 
 const isJson = process.argv.includes("--json");
