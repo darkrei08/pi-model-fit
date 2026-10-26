@@ -12,12 +12,12 @@ Scope: refresh model-release and benchmark evidence, preserve researched role co
 
 ## Tasks
 
-- T1 (S1, S3-S4): Refresh local Pi/CLIProxyAPI inventory, public release sources, independent benchmark evidence, and bounded data-research-stack evidence. Route: research. Commit: 37024f1.
+- T1 (S1, S3-S4): Refresh local Pi/CLIProxyAPI inventory, public release sources, independent benchmark evidence, and bounded data-research-stack evidence. Route: research. Commit: 898da7c.
 - T2 (S2-S3): Preserve the existing QA/SRE-class roles and any researched role contracts; do not delete them. Audit duplicate aliases only after the preserved role set is confirmed. Route: configuration review. Commit: e7990d7.
-- T3 (S2-S4): Research established role taxonomies and system-prompt conventions, then propose only the roles needed by the local Px Rolls/P-workflow integration. Route: research/proposal. Commit: 37024f1.
-- T4 (S1-S4): Generate the dated model-fit report and role/failover matrix evidence, including research-stack services used or excluded. Route: documentation/reporting. Commit: 37024f1.
-- T5 (S1-S4): Verify canonical and live configuration parity, role discovery, alias resolution, JSON/config checks, and focused tests. Route: verification. Commit: e7990d7, 37024f1.
-- T6 (S2-S4): Implement debugger, verifier, market-researcher, and marketing-strategist role contracts with role-based CLIProxyAPI aliases, HA bindings, tests, and documentation. Route: implementation. Commit: e7990d7, 37024f1.
+- T3 (S2-S4): Research established role taxonomies and system-prompt conventions, then propose only the roles needed by the local Px Rolls/P-workflow integration. Route: research/proposal. Commit: 898da7c.
+- T4 (S1-S4): Generate the dated model-fit report and role/failover matrix evidence, including research-stack services used or excluded. Route: documentation/reporting. Commit: 898da7c.
+- T5 (S1-S4): Verify canonical and live configuration parity, role discovery, alias resolution, JSON/config checks, and focused tests. Route: verification. Commit: e7990d7, 898da7c.
+- T6 (S2-S4): Implement debugger, verifier, market-researcher, and marketing-strategist role contracts with role-based CLIProxyAPI aliases, HA bindings, tests, and documentation. Route: implementation. Commit: e7990d7, 898da7c.
 
 ## Log
 
