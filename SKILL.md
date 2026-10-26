@@ -67,6 +67,18 @@ For CLIProxyAPI, treat the gateway's exact model listing and registered context/
 11. Report one table row per alias and per role, plus a GGA row when relevant: current and proposed bridge, provider, model, and effort as separate fields; include route-evidence state, entitlement/quota impact, context budget safety, speed tier, evidence, and risk. Separate vendor claims, independent findings, anecdotal discussion, and gateway observations; list unavailable aliases and unresolved claims separately.
 12. When the request involves `pi-extensible-workflows`/P-workflow, include a responsibility matrix: P-workflow owns durable orchestration, sequencing, budgets, checkpoints, worktrees, retries, and model-alias resolution; `pi-ext-roles` owns role prompts and role model assignments; Gentle AI/gentle-pi owns ODD clarification, task tracking, delegation discipline, memory, and native review; GGA owns its provider bridge and staged Git pre-commit/CI gate. Mark shared concerns (model selection, approvals, retries, review) as coordination points, not duplicated ownership. Do not let model-fit silently mutate any of those systems.
 
+## Research and scraping tool hierarchy
+
+Use `references/research-toolchain.md` for the reusable source-routing design:
+
+`HTTP (fetch/curl) -> crawler (Crawl4AI or Firecrawl) -> browser (Lightpanda or BrowserOS) -> Chromium + Playwright/Puppeteer fallback`.
+
+Use HTTP first for APIs, RSS, JSON, and static pages. Use Crawl4AI or Firecrawl for Markdown, structured extraction, crawl/map/search, and PDFs. Use Lightpanda for lightweight JavaScript/CDP work; use BrowserOS only for explicitly authorized logged-in interactive sessions. Fall back to full Chromium/Playwright when compatibility or visual verification requires it. Respect robots, rate limits, terms, authentication boundaries, and side-effect controls.
+
+For Judgment-Day-style research, apply independent discover/extract/normalize/deduplicate/verify/skeptic/score/report stages. The existing `judgment-day` skill supplies adversarial two-view logic; it is not itself a web scraper. Record source URL, source type, date, exact claim, model/effort, task setup, limitations, plan/billing boundary, and confidence.
+
+When comparing model generations in one family, never rank by version number alone. Use task-matched benchmarks, official limits, effort support, measured speed/usage, context/output headroom, reliability, and independent community evidence. Installation of these tools is a separate work unit; do not add browser binaries or credentials to `pi-packages.txt`.
+
 ## Hard Rules
 
 - For subscription plans, use API prices as a quota-burn proxy only when vendor documentation supports that relationship; otherwise report quota burn as unknown. Verify documented plan limits and weighting. Never invent limits.
