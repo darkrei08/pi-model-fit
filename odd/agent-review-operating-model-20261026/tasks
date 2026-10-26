@@ -2,15 +2,15 @@
 
 - T1 [done] Analyze the linked X post and primary source article; record applicable directives and caveats.
 - T2 [done] Add reusable review-operating-model guidance and references to Engineering Excellence. Commit: `5765a25`.
-- T3 [blocked] Add layered review, risk, supervision, rollback, and evaluator guidance to Pi Herdr Orchestrator. Commit: `8820400`; GGA CLIProxyAPI review passed, but strict capability verification reports missing `@adamjen/pi-vcc`, incompatible compaction ownership, and stale package test paths.
-- T4 [blocked] Add deterministic verify/review/security/risk workflow guidance to Pi Extensible Workflows. Commit: `efd22b1`; docs check and focused layout test pass, but the full suite is blocked by missing eval fixtures and a Chromium trajectory timeout.
-- T5 [blocked] Run native docs/check/test gates, inspect scope, create local commits, and record evidence. Engineering Excellence, Pi Herdr, and Pi Extensible Workflows commits are local and diff-clean; the unavailable proof above needs a decision before claiming full verification.
+- T3 [blocked] Add layered review, risk, supervision, rollback, and evaluator guidance to Pi Herdr Orchestrator. Commit: `8820400`; GGA CLIProxyAPI review passed, but strict capability verification reports missing `@adamjen/pi-vcc`, incompatible compaction ownership, and stale package test paths. Remote delivery is authorized by the later user request, but these verification blockers remain recorded.
+- T4 [blocked] Add deterministic verify/review/security/risk workflow guidance to Pi Extensible Workflows. Commit: `efd22b1`; docs check and focused layout test pass, but the full suite is blocked by missing eval fixtures and a Chromium trajectory timeout. Remote delivery is authorized by the later user request, but the unavailable proof remains recorded.
+- T5 [blocked] Run native docs/check/test gates, inspect scope, create local commits, and record evidence. Engineering Excellence, Pi Herdr, and Pi Extensible Workflows commits are local and diff-clean; the unavailable proof above needs a decision before claiming full verification. The delivery decision is now explicit, but issue-policy and capability blockers still prevent a blanket completion claim.
 
 Repository ownership:
 - `/root/git/personale/engineering-excellence`: reusable engineering principles and quality gates.
 - `/root/git/personale/pi-herdr-orchestration`: multi-repository dispatch, supervision, integration and reporting.
 - `/root/git/personale/pi-extensible-workflows`: deterministic workflow/runtime mechanics.
 
-Remote delivery: deferred. Origin synchronization for pi-extensible-workflows was already up to date. No push or PR was performed.
+Remote delivery: initially deferred, then explicitly authorized by the user's later request. Origin synchronization for pi-extensible-workflows was already up to date. Pushes, PRs, and merges must use approved issue links and target repository policy; repositories with disabled Issues remain blocked from compliant PR publication.
 
 Feature ledger: `odd/tasks/agent-review-operating-model-20261026.md`.
