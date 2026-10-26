@@ -1,11 +1,11 @@
 # Model and role catalog refresh tasks
 
-- T1 [done] Refresh release, benchmark, and CLIProxyAPI evidence. Commit: `37024f1`.
+- T1 [done] Refresh release, benchmark, and CLIProxyAPI evidence. Commit: `898da7c`.
 - T2 [done] Preserve existing QA/SRE-class roles and restore premature cleanup. Commit: `e7990d7`.
-- T3 [done] Research established role taxonomies and system-prompt conventions. Commit: `37024f1`.
-- T4 [done] Generate the dated report and responsibility/failover evidence. Commit: `37024f1`.
-- T5 [done] Verify canonical/live parity and role resolution. Commits: `e7990d7`, `37024f1`.
-- T6 [done] Implement debugger, verifier, market-researcher, and marketing-strategist role contracts with role-based CLIProxyAPI aliases, HA bindings, tests, and documentation. Commits: `e7990d7`, `37024f1`.
+- T3 [done] Research established role taxonomies and system-prompt conventions. Commit: `898da7c`.
+- T4 [done] Generate the dated report and responsibility/failover evidence. Commit: `898da7c`.
+- T5 [done] Verify canonical/live parity and role resolution. Commits: `e7990d7`, `898da7c`.
+- T6 [done] Implement debugger, verifier, market-researcher, and marketing-strategist role contracts with role-based CLIProxyAPI aliases, HA bindings, tests, and documentation. Commits: `e7990d7`, `898da7c`.
 
 Correction: preserve the existing QA/SRE-class roles; research and propose new role prompts/aliases before implementing them. The user then authorized implementation of the complete proposed pack. Remote pushes remain a separate delivery decision.
 
