@@ -37,6 +37,7 @@ node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save 
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
+node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 ```
 
