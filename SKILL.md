@@ -2,11 +2,16 @@
 name: pi-model-fit
 description: "Trigger: new or updated AI models, price or plan changes, model/alias/effort review, GGA reviewer-model selection, CLIProxyAPI model availability or usage, or which model fits a Pi workflow role. Inventories installed and logged-in providers, researches official sources, evaluates context budgets, and recommends model:effort per alias and role with dated local reports."
 license: MIT
+metadata:
+  author: darkrei08
+  version: "1.0"
 ---
 
 ## Activation Contract
 
 Use when a provider ships or changes a model or price, when a plan changes, when evaluating context token budgets or compaction thresholds, or when asked which model or effort fits a pi-extensible-workflows alias, role, or GGA review; also use for CLIProxyAPI model discovery and evaluation. Read-only by default: propose edits, never apply them unasked. An explicit user request to update this skill or a named configuration work unit authorizes only that stated surface; never infer permission to change aliases, defaults, credentials, or provider configuration.
+
+Runtime mutation belongs to the deployed `extensions/runtime-model-refresh.mjs` extension, which applies a validated route to the live session and `ha.json`. It exists in the deployed copy only, not in this branch: never treat it as an install step, and never write HA state, aliases, credentials, or provider configuration from here.
 
 ## Route Evidence Model
 
@@ -23,61 +28,22 @@ A recommendation for a default or automatic role must pass Pi-listed and capabil
 
 Current dotenv routing policy: when the exact gateway route is listed, use `cliproxyapi/gpt-5.6-luna:high` as the Luna default and normal deep-work candidate. Keep `gpt-6-luna` as an explicitly named fallback or comparison candidate, not as the default, unless the user separately authorizes that change.
 
-For CLIProxyAPI, treat the gateway's exact model listing and registered context/output limits as authoritative for runtime shape, then separately inspect authenticated access and billing/quota evidence. A direct `opencode-go/*` or native-provider entry does not authorize a `cliproxyapi/go/*` or other gateway alias. Preserve the provider/plan boundary: route selection must optimize cost and capability only after the route is proven to consume the intended subscription or API account.
+For CLIProxyAPI, treat the gateway's listing and registered limits as authoritative for runtime shape, then inspect authenticated access and billing/quota separately. A direct `opencode-go/*` or native-provider entry never authorizes a `cliproxyapi/go/*` or other gateway alias, and route selection may optimize cost and capability only after the route is proven to consume the intended subscription or API account. Full gateway taxonomy: `references/subscription-gateway-evidence.md`.
 
 ## Steps
 
-1. Before any workflow or gentle-ai flow consumes model routing, run `node scripts/preflight.mjs --json --refresh`. It invokes the unfiltered `pi --list-models` command with a bounded timeout, writes a redacted atomic cache, and emits the current role failover matrix. Treat `reachable`, `unavailable`, and `unknown` as separate states; never select an `unknown` route, and never infer entitlement, inference success, or quota from catalog visibility.
-2. From the installed skill root (the directory containing `SKILL.md` and `scripts/`), run `node scripts/inventory.mjs`. It reports configured auth-provider entries (not proof that each token is still valid), models Pi currently lists with their context window, max output tokens, and thinking capabilities, plus alias/role resolution across both `pi-ext-roles` and legacy workflows (`available: false` means the target is not listed as usable here). Never print tokens or personal data.
-3. Run `node scripts/plan.mjs`; it detects OpenAI and Anthropic plan status only. Ask the user when either is `unknown`. For Google plan access, ask only when Google models are in scope; this script does not detect Gemini plan tier.
-4. Run `node scripts/catalog.mjs` (openai-codex, anthropic, google, opencode-go; `--json` adds Pi's accepted thinking levels). `node scripts/drift.mjs <models.json>` compares declared entries with successfully fetched pi.dev providers for base costs, context and present thinking maps. An unavailable provider is skipped, and absent local thinking maps are not checked; inspect output and never call a skipped/incomplete comparison drift-free. The report also cross-checks the bounded public catalogs at [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev](https://pi.dev/api/models/providers/); these catalogs are evidence sources, not proof of account access. For Claude Code read `references/claude-code.md`. `NEW` rows are models not seen before; run with `--update` only after the user accepts the review.
-5. Research only providers that are logged in or explicitly requested. For each candidate (all `NEW` models plus every model currently used by an alias or role), use a bounded source loop:
-   - First check the vendor's model/release page, system card, safety or evaluation report, pricing page, and documented model-list endpoint. Analyze how the release frames the model: headline capability claims, chosen baselines, showcased examples, benchmark selection, disclosed caveats, and safety evidence. Describe observable framing without guessing the vendor's intent. Record claims separately from measured results; capture benchmark task, setup, date, limitations, and whether the result is vendor-reported.
-   - Then search for independent benchmark methodology and informed discussion (for example Reddit) about the same specific claims. Treat forum posts as leads or anecdotal evidence, not verified facts. Open the original sources before citing them; distinguish primary, independent, and anecdotal evidence.
-   - Make at most two targeted search/read passes per unresolved claim. Stop when evidence is sufficient or mark it UNVERIFIED; do not run open-ended search or scrape loops. Cite source URL and access date for each material claim and number.
-   - Cross-check price, context, limits, and reasoning-effort claims against the catalog and API docs. Check plan access/quota on the vendor's plan/help page. Never infer plan limits from API prices.
-6. Context Budget and Compaction Evaluation (vekexasia Best Practices):
-   - Consult `references/context-budget.md`. For every candidate model, inspect effective `contextWindow` ($C$) and `maxTokens` (max output tokens).
-   - Verify compaction trigger headroom: $\text{trigger} = C - \text{reserveTokens}$. Default reserve is 16,384 tokens.
-   - Ensure the floor constraint holds: $\text{reserveTokens} \ge \max(\text{maxTokens}, 16384)$.
-   - For long tool-heavy sessions, calculate reserve targeting an 80–85% trigger: $\text{reserveTokens} = C - \lfloor p \times C \rfloor$.
-   - Enforce output constraints: never recommend models with $\text{maxTokens} < 32\text{K}$ (e.g. 8.2K on Claude 3.5 Haiku / 3.7 Sonnet) for code generation, test authoring, or review roles (`developer`, `tests-expert`, `reviewer`).
-7. CLIProxyAPI Discovery and Analysis:
-   - Inspect models registered via CLIProxyAPI using `pi --list-models cliproxyapi` and `scripts/inventory.mjs`.
-   - Treat gateway model catalog and registered context/output limits as authoritative over upstream marketing claims.
-   - Classify models by speed tier (Flash / High Throughput vs Balanced vs Deep Reasoning / Frontier).
-   - Evaluate quota burn vs native provider OAuth, especially when native accounts suffer from token refresh expiration.
-   - If the gateway exposes an authenticated user/access or billing endpoint, record accessible-model status, key scope, billing period, spend/limit, reset windows, and provider/model group restrictions without printing keys. If those endpoints are unavailable, mark entitlement and quota UNKNOWN.
-   - Distinguish route health from catalog presence: record bounded inference success, latency, timeout/retry behavior, tool/structured-output support, cache behavior, and provider error class when an authorized probe exists. Do not probe automatically when the user has not authorized inference.
-   - Treat a gateway prefix, alias, or static config entry as a routing declaration, not proof that the upstream account can serve the model.
-8. For GGA commit/PR review, inspect `.gga`, any `GGA_PROVIDER` override, and the repository hook/bridge named by that configuration. Record bridge, provider, model and effort separately; do not infer the effective model from an alias or inspect credentials. For a Pi-backed bridge, verify the model with `pi --list-models <provider>`; otherwise use the provider's documented read-only model listing. If no such check exists, mark availability UNVERIFIED. Compare official model documentation with independent code-review/bug-detection evaluations, matching task and harness where possible; general coding scores are not code-review scores. Treat Reddit/Hacker News reports as anecdotal and harness-specific. Weigh review quality and false-positive risk against cost, latency and documented quota weighting; mark quota UNKNOWN when no source establishes it. Do not silently replace a rate-limited model or change persistent GGA configuration. A one-run override requires the user's explicit authorization for that specific substitution; otherwise retain the configured model.
-9. Score with `references/rubric.md`: required capability per role, then the cheapest and fastest usable model meeting context and output budget requirements, effort as low as evidence allows. Add these dimensions before choosing a winner:
-   - **route correctness**: exact provider, gateway prefix, model ID, and effort level;
-   - **entitlement/quota**: subscription or API account, scope, reset period, concurrency, and unknowns;
-   - **reliability**: successful inference rate, timeout/error classes, retry/failover behavior, and latency;
-   - **task fit**: tools, structured output, images, reasoning controls, coding/review evidence, and context shape;
-   - **operational cost**: token price only when it maps to the user's billing boundary, otherwise quota burn UNKNOWN;
-   - **context economics**: compaction reserve, expected tool-heavy turn length, cache reuse, and output headroom;
-   - **independence**: for review or failover, avoid selecting the same failure domain as the writer unless explicitly intended.
-10. Generate and save the local dated update report:
-   - Run `node scripts/report.mjs` to produce a date-stamped markdown report in `reports/YYYY-MM-DD.md` (e.g. `reports/2026-10-08.md`).
-   - The report captures the environment snapshot, provider availability, source access status and URLs, full CLIProxyAPI and native catalog analysis, context budget calculations, alias/role cross-checks, role-by-role recommendations, and GGA reviewer fit for future reference.
-   - Run `node scripts/benchmark.mjs --json` for credentials-free static route/context evidence and comparison with up to two prior dated reports. It must mark inference and latency `NOT RUN` without an authorized probe and quota `UNKNOWN` when billing evidence is absent.
-   - Run `node scripts/skillopt.mjs` only for SkillOpt's staged mock dry-run. It never adopts staged proposals or edits live skills, aliases, credentials, or provider configuration.
-11. Report one table row per alias and per role, plus a GGA row when relevant: current and proposed bridge, provider, model, and effort as separate fields; include route-evidence state, entitlement/quota impact, context budget safety, speed tier, evidence, and risk. Separate vendor claims, independent findings, anecdotal discussion, and gateway observations; list unavailable aliases and unresolved claims separately.
-12. When the request involves `pi-extensible-workflows`/P-workflow, include a responsibility matrix: P-workflow owns durable orchestration, sequencing, budgets, checkpoints, worktrees, retries, and model-alias resolution; `pi-ext-roles` owns role prompts and role model assignments; Gentle AI/gentle-pi owns ODD clarification, task tracking, delegation discipline, memory, and native review; GGA owns its provider bridge and staged Git pre-commit/CI gate. Mark shared concerns (model selection, approvals, retries, review) as coordination points, not duplicated ownership. Do not let model-fit silently mutate any of those systems.
+1. Before any workflow or gentle-ai flow consumes model routing, run `node scripts/preflight.mjs --json --refresh`; treat `reachable`, `unavailable`, and `unknown` as separate states, never select an `unknown` route, and never infer entitlement, inference success, or quota from catalog visibility.
+2. From the installed skill root (the directory containing `SKILL.md` and `scripts/`), run `node scripts/inventory.mjs`, then `node scripts/plan.mjs`, `node scripts/catalog.mjs`, and `node scripts/drift.mjs <models.json>`. Read what each reports, which states it cannot prove, and its flags in `references/script-contract.md`. Never print tokens or personal data.
+3. Research only providers that are logged in or explicitly requested, using the bounded candidate loop in `references/research-toolchain.md`: at most two targeted passes per unresolved claim, source URL and access date for every material claim, unresolved claims marked `UNVERIFIED`.
+4. Evaluate context budget and compaction headroom per route with `references/context-budget.md` and reject budgets below the role floor.
+5. Discover and classify CLIProxyAPI routes with `references/subscription-gateway-evidence.md`, keeping catalog state, entitlement, inference health, and quota evidence separate.
+6. Inspect the effective GGA route with `references/routing-ownership.md`: record bridge, provider, model, and effort separately, never infer the model from an alias, never inspect credentials.
+7. Score with `references/rubric.md`: required capability per role, then the cheapest and fastest usable model meeting the context and output budget, effort as low as evidence allows, scored on the dimensions in `references/subscription-gateway-evidence.md`.
+8. Generate the dated report with `node scripts/report.mjs` into `reports/YYYY-MM-DD.md` and static evidence with `node scripts/benchmark.mjs --json`; artifact contents and state semantics are in `references/script-contract.md`. Run `node scripts/skillopt.mjs` only for SkillOpt's staged mock dry-run, which never adopts proposals or edits live skills, aliases, credentials, or provider configuration.
 
 ## Research and scraping tool hierarchy
 
-Use `references/research-toolchain.md` for the reusable source-routing design:
-
-`HTTP (fetch/curl) -> crawler (Crawl4AI or Firecrawl) -> browser (Lightpanda or BrowserOS) -> Chromium + Playwright/Puppeteer fallback`.
-
-Use HTTP first for APIs, RSS, JSON, and static pages. Use Crawl4AI or Firecrawl for Markdown, structured extraction, crawl/map/search, and PDFs. Use Lightpanda for lightweight JavaScript/CDP work; use BrowserOS only for explicitly authorized logged-in interactive sessions. Fall back to full Chromium/Playwright when compatibility or visual verification requires it. Respect robots, rate limits, terms, authentication boundaries, and side-effect controls.
-
-For Judgment-Day-style research, apply independent discover/extract/normalize/deduplicate/verify/skeptic/score/report stages. The existing `judgment-day` skill supplies adversarial two-view logic; it is not itself a web scraper. Record source URL, source type, date, exact claim, model/effort, task setup, limitations, plan/billing boundary, and confidence.
-
-When comparing model generations in one family, never rank by version number alone. Use task-matched benchmarks, official limits, effort support, measured speed/usage, context/output headroom, reliability, and independent community evidence. Installation of these tools is a separate work unit; do not add browser binaries or credentials to `pi-packages.txt`.
+Source ladder, tool roles and boundaries, Judgment-Day research loop, model-family comparison rule, and setup placement: `references/research-toolchain.md`.
 
 ## Hard Rules
 
@@ -91,3 +57,36 @@ When comparing model generations in one family, never rank by version number alo
 - Keep alias families that mirror each other (for example gateway mirrors of native aliases) consistent. The `native-luna` and `cliproxy-luna` family must point to the same model generation and effort; current policy is 5.6 Luna at high effort.
 - Change only alias targets and role `model:` values; never restructure roles or workflows. A report/schema enhancement may add evidence fields and checks, but it must not rewrite provider credentials, live auth, HA state, or workflow ownership.
 - Missing or stale evidence means keep the current choice. A failed public catalog fetch is reported as `UNVERIFIED`; it never authorizes a model substitution.
+
+## Decision Gates
+
+| Gate | Condition | Action |
+| --- | --- | --- |
+| Evidence completeness | Required state missing: preflight route `unknown`, or entitlement, inference, or quota evidence absent | Do not select the route; keep the current choice, mark the recommendation provisional |
+| Output floor | `maxTokens` < 32K for `developer`, `tests-expert`, `reviewer`; context < 200K for `researcher` | Reject the route for that role; pick another usable model |
+| Drift detected | `drift.mjs` mismatch, a skipped provider, or an absent thinking map | Report the comparison as incomplete, never drift-free; run `--update` only after the user accepts the review |
+| Quota exhaustion or 429 | Usage-limit, quota-exhausted, or rate-limit error on the configured route | Report the limitation and retain the configured route; substitute only with explicit authorization for that change. Re-read `reachable`/`unavailable` with `node scripts/preflight.mjs --json --refresh` |
+| Entitlement or quota evidence missing | Account, quota scope, reset window, or billing boundary UNKNOWN | Record UNKNOWN, keep the current route, never promote a cheaper-looking model to default |
+
+## Output Contract
+
+Return, in this order:
+
+1. One table row per alias and per role, plus a GGA row when relevant: current and proposed bridge, provider/model, effort, and budget class (context and max-output tier) as separate columns, with route-evidence state, entitlement/quota impact, speed tier, evidence, risk.
+2. Per-claim evidence status (`catalog-listed`, `Pi-listed`, `entitled`, `inference-verified`, `quota-verified`, `UNVERIFIED`, `UNKNOWN`) separating vendor claims, independent findings, anecdotal discussion, and gateway observations, each with source URL and read date.
+3. The dated report path (`reports/YYYY-MM-DD.md`) and any benchmark or SkillOpt artifact produced.
+4. Checks not run and why (no authorized inference probe, unavailable provider or billing endpoint, incomplete drift comparison), with unavailable aliases and unresolved claims listed separately.
+5. When the request involves `pi-extensible-workflows`/P-workflow, the responsibility matrix from `references/routing-ownership.md`, with shared concerns marked as coordination points.
+
+## References
+
+- `references/context-budget.md` — context window, output budget, reserve tuning, compaction arithmetic.
+- `references/rubric.md` — role floors, speed tiers, effort bias, evidence checklist.
+- `references/subscription-gateway-evidence.md` — evidence states, CLIProxyAPI taxonomy, scoring dimensions.
+- `references/research-toolchain.md` — source ladder, tool boundaries, bounded research loop.
+- `references/script-contract.md` — script behavior, flags, state semantics.
+- `references/routing-ownership.md` — GGA bridge inspection, ownership matrix.
+- `references/claude-code.md` — Claude Code model and effort settings.
+- `references/opencode-go-cliproxyapi-check-2026-10-17.md` — dated gateway control check.
+- `references/skillopt-model-fit-directive.md` — research directives, SkillOpt staging boundary.
+- `references/pi-permissions-proposal.md` — proposal-only permissions notes.

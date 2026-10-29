@@ -2,6 +2,16 @@
 
 Treat model context and output token limits as finite, measurable runtime constraints. Measure effective limits for the exact `provider/model` before recommending a model for an agent role; never infer limits from marketing names or upstream family claims.
 
+## Per-candidate evaluation order
+
+Run these checks in order for every candidate and report the numbers:
+
+1. Read the effective `contextWindow` ($C$) and `maxTokens` (max output tokens) of the exact route; a gateway-registered limit wins over the upstream value.
+2. Verify compaction trigger headroom: $\text{trigger} = C - \text{reserveTokens}$; the default reserve is 16,384 tokens.
+3. Enforce the floor constraint: $\text{reserveTokens} \ge \max(\text{maxTokens}, 16384)$.
+4. For long tool-heavy sessions, size the reserve for an 80–85% trigger: $\text{reserveTokens} = C - \lfloor p \times C \rfloor$.
+5. Enforce the output floor for code generation, test authoring, and review (`developer`, `tests-expert`, `reviewer`), see Output Budget Matching below.
+
 ## Core Formula and Compaction Trigger
 
 For runtimes running Pi or `@router-for-me/pi-cliproxyapi-provider`, automatic proactive compaction triggers when:

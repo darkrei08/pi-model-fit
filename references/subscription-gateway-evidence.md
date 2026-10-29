@@ -13,24 +13,30 @@ Use this checklist when model-fit must decide whether a model is compatible with
 | `quota-verified` | Scope, reset, allowance, and billing boundary are known. | Automatic/default recommendation. |
 | `unverified` | One or more required facts are missing. | Never a silent default. |
 
-## CLIProxyAPI checklist
+## CLIProxyAPI discovery and classification
 
-1. Record the exact route as `cliproxyapi/<model>:<effort>` and the gateway-registered context/max-output limits.
-2. If supported by the deployment, inspect authenticated accessible-model and billing/quota endpoints. Never print API keys, OAuth material, or private headers.
-3. Separate gateway access from upstream entitlement. CLIProxyAPI can expose a route that is not usable by the current key or subscription.
-4. For a bounded authorized probe, record success/failure, latency, timeout/error class, tool/structured-output support, and retry behavior. A catalog response is not an inference result.
-5. Treat native `opencode-go/<model>` and gateway `cliproxyapi/go/<model>` as different routes. Do not infer one from the other.
+1. Inspect registered models with `pi --list-models cliproxyapi` and `node scripts/inventory.mjs`; record the exact route as `cliproxyapi/<model>:<effort>` with its gateway-registered context/max-output limits.
+2. Treat the gateway model catalog and registered context/output limits as authoritative over upstream marketing claims.
+3. Classify each model by speed tier: Flash / High Throughput, Balanced, or Deep Reasoning / Frontier.
+4. Compare quota burn against native provider OAuth, especially where native accounts suffer token refresh expiration.
+5. When the gateway exposes an authenticated user/access or billing endpoint, record accessible-model status, key scope, billing period, spend/limit, reset windows, and provider/model group restrictions without printing API keys, OAuth material, or private headers. Mark entitlement and quota `UNKNOWN` when those endpoints are unavailable.
+6. Distinguish route health from catalog presence: for a bounded authorized probe record success/failure, latency, timeout/retry behavior, tool/structured-output support, cache behavior, and provider error class. A catalog response is not an inference result; never probe inference without authorization.
+7. Separate gateway access from upstream entitlement: a gateway can expose a route the current key or subscription cannot use. Treat a gateway prefix, alias, or static config entry as a routing declaration, not proof that the upstream account can serve the model.
+8. Treat native `opencode-go/<model>` and gateway `cliproxyapi/go/<model>` as different routes; do not infer one from the other.
+9. Preserve the provider/plan boundary: optimize cost and capability only after the route is proven to consume the intended subscription or API account.
 
 ## Scoring dimensions
 
 After the route gates pass, score:
 
+- route correctness: exact provider, gateway prefix, model ID, and effort level;
 - role capability and tool contract;
+- task fit: tools, structured output, images, reasoning controls, coding/review evidence, and context shape;
 - context and output headroom, including compaction reserve;
 - reasoning-effort levels supported by the exact route;
 - measured reliability and latency;
-- quota scope, reset window, concurrency, and cost boundary;
-- failure-domain independence for reviewer/failover roles;
+- quota scope, reset window, concurrency, and cost boundary (token price counts only when it maps to the user's billing boundary, otherwise quota burn is `UNKNOWN`);
+- failure-domain independence for reviewer/failover roles: never select the same failure domain as the writer unless explicitly intended;
 - cache behavior and expected tool-heavy session economics.
 
 When a dimension is unavailable, report `UNKNOWN`; do not impute it from public token prices or a model family name.

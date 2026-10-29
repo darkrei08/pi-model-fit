@@ -22,6 +22,8 @@ Pi Model Fit Research
 HTTP failure -> crawler -> browser automation -> full Chromium/Playwright
 ```
 
+Use HTTP first for APIs, RSS, JSON, and static pages; escalate one layer only when the cheaper layer cannot return the claim. Respect robots, rate limits, terms, authentication boundaries, and side-effect controls at every layer.
+
 ## Tool roles
 
 | Layer | Preferred tool | Use | Boundary |
@@ -48,6 +50,15 @@ The existing `judgment-day` skill is an adversarial two-judge code-review workfl
 7. **Report**: consensus, disagreement, confidence, unresolved claims, and whether a route is merely investigated or approved for automatic failover.
 
 Community posts and videos can prioritize a hypothesis. They cannot prove entitlement, quota, route health, or model superiority.
+
+## Bounded candidate research loop
+
+Research only providers that are logged in or explicitly requested. For each candidate (all `NEW` models plus every model currently used by an alias or role):
+
+1. Check the vendor's model/release page, system card, safety or evaluation report, pricing page, and documented model-list endpoint. Analyze how the release frames the model: headline capability claims, chosen baselines, showcased examples, benchmark selection, disclosed caveats, and safety evidence. Describe observable framing without guessing the vendor's intent. Record claims separately from measured results; capture benchmark task, setup, date, limitations, and whether the result is vendor-reported.
+2. Search for independent benchmark methodology and informed discussion (for example Reddit) about the same specific claims. Treat forum posts as leads or anecdotal evidence, not verified facts. Open the original sources before citing them; distinguish primary, independent, and anecdotal evidence.
+3. Make at most two targeted search/read passes per unresolved claim. Stop when evidence is sufficient or mark it UNVERIFIED; do not run open-ended search or scrape loops. Cite source URL and access date for each material claim and number.
+4. Cross-check price, context, limits, and reasoning-effort claims against the catalog and API docs. Check plan access/quota on the vendor's plan/help page. Never infer plan limits from API prices.
 
 ## Model-family comparison rule
 
