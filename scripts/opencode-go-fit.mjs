@@ -51,7 +51,19 @@ function stringList(...values) {
   return [];
 }
 
-function pricingIsFree(model) {
+const SUBSCRIPTION_PROVIDERS = new Set(["openai-codex", "anthropic", "cliproxyapi", "opencode-go", "google-antigravity"]);
+
+function providerNames(model) {
+  return [model.provider, model.providerId, model.provider_id, model.owned_by]
+    .filter((value) => value !== undefined && value !== null)
+    .map((value) => String(value).toLowerCase());
+}
+
+function idName(model) {
+  return String(model.id ?? model.name ?? "").toLowerCase();
+}
+
+export function pricingIsFree(model) {
   if (model.free === true || model.is_free === true) return true;
   const pricing = model.pricing ?? model.cost;
   if (pricing && typeof pricing === "object") {
@@ -59,15 +71,35 @@ function pricingIsFree(model) {
       .filter((value) => value !== undefined && value !== null);
     if (values.length > 0 && values.every((value) => Number(value) === 0)) return true;
   }
-  return /(^|[/:_-])free([/:_-]|$)/i.test(String(model.id ?? model.name ?? ""));
+  return /(^|[/:_-])free([/:_-]|$)/i.test(idName(model));
+}
+
+export function isOpenCodeZen(model) {
+  return providerNames(model).some((provider) => provider === "opencode-zen" || provider === "opencodezen")
+    || /^opencode-zen\//.test(idName(model));
 }
 
 function isOpenCodeGo(model) {
-  const providers = [model.provider, model.providerId, model.provider_id, model.owned_by]
-    .filter((value) => value !== undefined && value !== null)
-    .map((value) => String(value).toLowerCase());
-  const id = String(model.id ?? model.name ?? "").toLowerCase();
-  return providers.some((provider) => provider === "opencode-go" || provider === "opencodego") || id.startsWith("opencode-go/") || id.startsWith("opencodego/");
+  return providerNames(model).some((provider) => provider === "opencode-go" || provider === "opencodego")
+    || /^opencode-go\//.test(idName(model));
+}
+
+function isOpenCodeFamily(model) {
+  return isOpenCodeGo(model) || isOpenCodeZen(model);
+}
+
+// OpenCode Zen free entries are time-limited promotions, never a stable default.
+export function openCodePromotion(model) {
+  if (!isOpenCodeZen(model)) return null;
+  return pricingIsFree(model) ? "time-limited" : null;
+}
+
+export function classifyRoute({ provider, modelId, model = {}, authType = null } = {}) {
+  const route = { ...model, id: modelId ?? model.id ?? "", provider: provider ?? model.provider };
+  if (pricingIsFree(route)) return { class: "free", freePromotion: openCodePromotion(route) !== null };
+  const providerId = String(provider ?? route.provider ?? "").toLowerCase();
+  if (SUBSCRIPTION_PROVIDERS.has(providerId)) return { class: "subscription", freePromotion: false, authType };
+  return { class: "paid-api", freePromotion: false, authType };
 }
 
 function normalizeModel(model) {
@@ -75,17 +107,24 @@ function normalizeModel(model) {
   const id = typeof model.id === "string" ? model.id : typeof model.name === "string" ? model.name : null;
   if (!id) return null;
   const pricing = model.pricing ?? model.cost ?? {};
+  const providerFamily = isOpenCodeZen({ provider: model.provider ?? model.provider_id ?? model.owned_by, id }) ? "opencode-zen"
+    : isOpenCodeGo({ provider: model.provider ?? model.provider_id ?? model.owned_by, id }) ? "opencode-go"
+      : null;
+  const promotion = openCodePromotion({ provider: model.provider ?? model.provider_id ?? model.owned_by, id, pricing, free: model.free, is_free: model.is_free });
   return {
     id,
     provider: model.provider ?? model.provider_id ?? model.owned_by ?? null,
     providerId: model.provider_id ?? model.providerId ?? model.provider ?? null,
     providerModelId: model.provider_model_id ?? model.providerModelId ?? model.upstream_id ?? id,
+    providerFamily,
     contextWindow: numberValue(model.context_window ?? model.contextWindow ?? model.max_input_tokens ?? model.limit?.context),
     maxOutput: numberValue(model.max_output_tokens ?? model.maxTokens ?? model.max_tokens ?? model.limit?.output),
     inputModalities: stringList(model.input_modalities, model.inputModalities, model.modalities?.input),
     outputModalities: stringList(model.output_modalities, model.outputModalities, model.modalities?.output),
     reasoningLevels: stringList(model.reasoning_levels, model.reasoningLevels, model.reasoning_effort, model.reasoningEffort),
     free: pricingIsFree(model),
+    promotion,
+    stableDefault: promotion === null,
     pricing: {
       input: pricing.input ?? pricing.prompt ?? null,
       output: pricing.output ?? pricing.completion ?? null,
@@ -149,14 +188,14 @@ function catalogResult(rawModels, source) {
     return state("MALFORMED", "catalog contains one or more malformed model entries", { source, models: [] });
   }
   if (filterFreeOpenCodeGo(models).length === 0) {
-    return state("NO_FREE_MODELS", "catalog contains no free OpenCode Go models", { source, models });
+    return state("NO_FREE_MODELS", "catalog contains no free OpenCode Go or Zen models", { source, models });
   }
   return state("OK", "catalog read successfully", { source, models });
 }
 
 export function filterFreeOpenCodeGo(models) {
   return models
-    .filter((model) => isOpenCodeGo(model) && model.free)
+    .filter((model) => isOpenCodeFamily(model) && model.free)
     .map((model) => ({ ...model, gatewayAvailability: "available" }));
 }
 
@@ -188,9 +227,11 @@ export function recommendRoles(models) {
       recommendation: suitable ? `${best.model.id}:${rule.effort}` : null,
       effort: rule.effort,
       catalogSuitability: suitable ? "suitable" : "disqualified",
+      promotion: best?.model.promotion ?? null,
+      stableDefault: Boolean(suitable && best?.model.stableDefault),
       inferenceStatus: "NOT RUN",
       evidence: best?.evidence ?? [],
-      disqualifiers: best?.disqualifiers ?? ["no free OpenCode Go catalog entry"],
+      disqualifiers: best?.disqualifiers ?? ["no free OpenCode Go or Zen catalog entry"],
       candidate: best?.model.id ?? null,
     };
   });

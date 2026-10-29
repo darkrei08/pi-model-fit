@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
+import { loadRoleGroups } from "./role-groups.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -120,6 +121,8 @@ for (const [key, meta] of Object.entries(inventory.modelsMetadata)) {
     images: meta.images,
     speed,
     budget,
+    budgetClass: meta.budgetClass ?? "UNKNOWN",
+    freePromotion: meta.freePromotion ?? false,
     cost: piCost,
     catalogs: matches,
   };
@@ -159,24 +162,7 @@ const roleRecommendations = inventory.roles.map((current) => ({
   rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the current Pi-listed route until entitlement, inference, and quota are verified.`,
 }));
 
-const roleGroupMap = {
-  developer: "development",
-  oracle: "reviewer",
-  researcher: "research",
-  reviewer: "reviewer",
-  scout: "scout",
-  summarizer: "summary",
-  "tests-expert": "testing",
-  architect: "reviewer",
-  security: "reviewer",
-  debugger: "development",
-  verifier: "testing",
-  "market-researcher": "research",
-  "marketing-strategist": "research",
-  qa: "development",
-  release: "development",
-  sre: "development",
-};
+const roleGroupMap = loadRoleGroups(inventory.piDir);
 const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
 const matrixRows = inventory.roles.map((role) => {
   const groupId = roleGroupMap[role.role];
@@ -200,7 +186,7 @@ const ggaReviewer = {
 const sourceRows = [catalogs.modelsDev, catalogs.litellm, catalogs.piDev]
   .map((source) => `| ${source.name} | ${source.status} | ${source.records.toLocaleString()} | ${source.url} | ${source.error ?? "-"} |`)
   .join("\n");
-const providerRows = ["openai-codex", "anthropic", "google-antigravity", "opencode-go", "cliproxyapi"]
+const providerRows = ["openai-codex", "anthropic", "google-antigravity", "opencode-go", "opencode-zen", "cliproxyapi"]
   .map((provider) => {
     const models = Object.values(inventory.modelsMetadata).filter((model) => model.provider === provider).length;
     const loggedIn = inventory.loggedInProviders.includes(provider);
@@ -218,11 +204,11 @@ const catalogSummary = (modelKey) => {
 const aliasRows = Object.entries(inventory.aliases)
   .map(([alias, resolved]) => {
     const modelKey = resolved.model;
-    return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${routeEvidence(modelKey)} | ${catalogSummary(modelKey)} |`;
+    return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${resolved.budgetClass ?? "UNKNOWN"} | ${routeEvidence(modelKey)} | ${catalogSummary(modelKey)} |`;
   })
   .join("\n");
 const roleSourceRows = inventory.roles
-  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
+  .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.budgetClass ?? "UNKNOWN"} | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
   .join("\n");
 
 // Build Markdown Report
@@ -256,8 +242,9 @@ The requested Google Antigravity route is not listed by the local Pi inventory; 
 | Anthropic | ${plan.anthropic ?? "unknown"} | UNKNOWN must not authorize a substitution. |
 | CLIProxyAPI | UNKNOWN | Gateway catalog is visible, but authenticated quota/billing and inference are not proven. |
 | OpenCode Go | ${inventory.loggedInProviders.includes("opencode-go") ? "Pi-listed" : "not listed"} | Direct provider route is distinct from cliproxyapi/go/* aliases. |
+| OpenCode Zen | ${inventory.loggedInProviders.includes("opencode-zen") ? "Pi-listed" : "not listed"} | Free Zen entries are time-limited promotions, never a stable default. |
 
-A route is recommendation-eligible only after exact provider/model/effort matching and capability gates. Pi-listed is not equivalent to entitled, inference-verified, or quota-verified.
+A route is recommendation-eligible only after exact provider/model/effort matching and capability gates. Pi-listed is not equivalent to entitled, inference-verified, or quota-verified. Billing classes are local metadata only: \`free\` is a zero-price or free-named route, \`subscription\` is a plan or gateway account, and \`paid-api\` is a metered key route.
 
 ## 1. Executive Summary
 
@@ -282,14 +269,14 @@ Under vekexasia's context-budget engineering discipline:
 
 ### Context Budget Analysis Table
 
-| Model | Context ($C$) | Max Output | Default Trigger | 85% Trigger Reserve | 80% Trigger Reserve | Output Headroom Safety |
-|---|---:|---:|---:|---:|---:|:---:|
+| Model | Context ($C$) | Max Output | Budget class | Default Trigger | 85% Trigger Reserve | 80% Trigger Reserve | Output Headroom Safety |
+|---|---:|---:|---|---:|---:|---:|:---:|
 ${[...cliproxyModels, ...nativeModels]
   .filter((m) => m.budget)
   .slice(0, 25)
   .map(
     (m) =>
-      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserve85.toLocaleString()} | ${m.budget.reserve80.toLocaleString()} | ${m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
+      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budgetClass}${m.freePromotion ? " (time-limited promotion)" : ""} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserve85.toLocaleString()} | ${m.budget.reserve80.toLocaleString()} | ${m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
   )
   .join("\n")}
 
@@ -328,14 +315,14 @@ Each row is a local configuration observation. \`UNVERIFIED\` means the public c
 
 ### Aliases
 
-| Alias | Resolved model | Effort | Route evidence | Public catalog cross-check |
-|---|---|---|---|---|
+| Alias | Resolved model | Effort | Budget class | Route evidence | Public catalog cross-check |
+|---|---|---|---|---|---|
 ${aliasRows}
 
 ### Configured roles
 
-| Role | Model | Route evidence | Public catalog cross-check |
-|---|---|---|---|
+| Role | Model | Budget class | Route evidence | Public catalog cross-check |
+|---|---|---|---|---|
 ${roleSourceRows}
 
 ## 5. Pi Workflow Roles: Fit & Recommendation
