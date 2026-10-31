@@ -1,0 +1,96 @@
+{
+  "capturedAt": "2026-10-31",
+  "note": "Observed speed and capability per model, keyed by Pi model id. Numbers are third-party measurements at the stated effort; time-to-first-answer-token includes hidden reasoning and is the number that governs agent-loop latency. Never compare rows from different index versions without saying so.",
+  "sources": [
+    {
+      "id": "artificial-analysis",
+      "url": "https://artificialanalysis.ai/models",
+      "accessed": "2026-10-31",
+      "states": "decode speed (output tokens/s), time to first answer token, intelligence index, coding index"
+    },
+    {
+      "id": "llmbenchmark",
+      "url": "https://llmbenchmark.ai/compare/deepseek-v4-1-flash-vs-gpt-6-luna",
+      "accessed": "2026-10-31",
+      "states": "agentic coding comparison: coding index, Terminal-Bench 4, Vibe Code Bench"
+    }
+  ],
+  "models": {
+    "deepseek-v4.1-flash": {
+      "decodeTps": { "high": 182.1, "off": 256 },
+      "ttftAnswerSeconds": null,
+      "codingIndex": 56.6,
+      "intelligenceIndex": null,
+      "benchmarks": { "terminalBench4": 19.7, "vibeCode": 84.7 },
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "gpt-6-luna": {
+      "decodeTps": { "high": 121, "max": 121 },
+      "ttftAnswerSeconds": { "high": 11.57, "max": 73.47 },
+      "codingIndex": 57.4,
+      "intelligenceIndex": null,
+      "benchmarks": { "terminalBench4": 13.6, "vibeCode": 81.7 },
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "gpt-6-sol": {
+      "decodeTps": { "high": 99, "max": 114 },
+      "ttftAnswerSeconds": { "high": 8.98, "max": 100.86 },
+      "codingIndex": null,
+      "intelligenceIndex": null,
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "gpt-6.1-sol": {
+      "decodeTps": { "max": 79 },
+      "ttftAnswerSeconds": { "max": 315.06 },
+      "codingIndex": null,
+      "intelligenceIndex": 55,
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "gpt-5.6-luna": {
+      "decodeTps": { "max": 125.1 },
+      "ttftAnswerSeconds": { "max": 120.29 },
+      "codingIndex": 75,
+      "intelligenceIndex": 37,
+      "note": "coding index 75 is from the pre-October 2026 index; not comparable with current scores",
+      "source": "artificial-analysis",
+      "confidence": "measured, index version differs"
+    },
+    "gemini-3.8-flash-high": {
+      "decodeTps": { "high": 120.3 },
+      "ttftAnswerSeconds": null,
+      "codingIndex": null,
+      "intelligenceIndex": 41,
+      "intelligenceDispute": "the release analysis reports 59 at high effort; the model page reports 41. Both are cited, neither is resolved",
+      "source": "artificial-analysis",
+      "confidence": "disputed"
+    },
+    "gemini-3.5-flash-lite": {
+      "decodeTps": null,
+      "ttftAnswerSeconds": 6.59,
+      "codingIndex": null,
+      "intelligenceIndex": 12,
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "kimi-k3.1-pro": {
+      "decodeTps": { "high": 30.9 },
+      "ttftAnswerSeconds": 3.27,
+      "codingIndex": null,
+      "intelligenceIndex": 46,
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    },
+    "grok-4.7": {
+      "decodeTps": { "high": 78.5 },
+      "ttftAnswerSeconds": 32.59,
+      "codingIndex": null,
+      "intelligenceIndex": 35,
+      "source": "artificial-analysis",
+      "confidence": "measured"
+    }
+  }
+}
