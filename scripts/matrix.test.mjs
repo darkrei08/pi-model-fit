@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildMatrixRows, renderMatrix } from "./matrix.mjs";
+
+const allowances = {
+  capturedAt: "2026-10-31",
+  domains: {
+    "opencode-go": {
+      kind: "dollar-metered",
+      windows: { "5h": 0.2, week: 0.5, month: 1 },
+      models: { "deepseek-v4.1-flash": { monthlyUsd: 100, price: { input: 0.15, output: 0.6 } } },
+    },
+    "openai-codex": {
+      kind: "opaque",
+      chokepoint: true,
+      plans: { plus: { windows: ["5h", "week"], publishedTokens: null } },
+    },
+    anthropic: {
+      kind: "opaque",
+      plans: { "max-5x": { windows: ["5h", "week"] } },
+      localState: "OAuth expired",
+    },
+  },
+};
+const observations = {
+  capturedAt: "2026-10-31",
+  models: {
+    "deepseek-v4.1-flash": { decodeTps: { high: 182.1 }, ttftAnswerSeconds: { high: 11.5 }, codingIndex: 56.6 },
+  },
+};
+const plans = { "opencode-go": "go", "openai-codex": "plus", anthropic: "max-5x" };
+
+test("matrix header reports both evidence dates and the required table shape", () => {
+  const rendered = renderMatrix([], { allowances, observations });
+  assert.match(rendered, /Allowance evidence: 2026-10-31; speed evidence: 2026-10-31/);
+  assert.match(rendered, /^\| Role \| Route \| Effort \| Domain \| Plan \| 5h \| Week \| Month \| \$\/1M in-out \| t\/s \| TTFT answer \(s\) \| Coding \| Floor \| Flags \|$/m);
+});
+
+test("dollar-metered row shows USD allowance, published price, and matching effort speed", () => {
+  const [row] = buildMatrixRows({
+    inventory: { roles: [{ role: "developer", model: "opencode-go/deepseek-v4.1-flash", effort: "high", maxOut: "128K" }] },
+    allowances, observations, plans,
+  });
+  assert.equal(row.domain, "opencode-go");
+  assert.equal(row.plan, "go");
+  assert.equal(row.window5h, "$20.00");
+  assert.equal(row.week, "$50.00");
+  assert.equal(row.month, "$100.00");
+  assert.equal(row.price, "$0.15/$0.60");
+  assert.equal(row.tps, 182.1);
+  assert.equal(row.flags, "");
+});
+
+test("opaque row uses plan window names and never invents token or dollar allowances", () => {
+  const [row] = buildMatrixRows({
+    inventory: { roles: [{ role: "reviewer", model: "openai-codex/gpt-6-luna", effort: "high", maxOut: "128K" }] },
+    allowances, observations, plans,
+  });
+  assert.deepEqual([row.window5h, row.week, row.month], ["5h+week", "not published", "not published"]);
+  assert.equal(row.price, "—");
+  assert.match(row.flags, /chokepoint/);
+  assert.match(row.flags, /no speed evidence/);
+});
+
+test("missing observation and effort render as dashes without guessing", () => {
+  const [row] = buildMatrixRows({
+    inventory: { roles: [{ role: "scout", model: "anthropic/unknown-model", effort: null, maxOut: "16K" }] },
+    allowances, observations, plans,
+  });
+  assert.equal(row.tps, "—");
+  assert.equal(row.ttft, "—");
+  assert.equal(row.coding, "—");
+  assert.equal(row.effort, "—");
+  assert.match(row.flags, /dead account/);
+  assert.match(row.flags, /no speed evidence/);
+});
+
+test("aliases are included only when requested and retain not-listed targets", () => {
+  const inventory = {
+    roles: [{ role: "developer", model: "opencode-go/deepseek-v4.1-flash", effort: "high", maxOut: "128K" }],
+    aliases: {
+      "native-deepseek": { model: "opencode-go/deepseek-v4.1-flash", effort: "high", available: true, context: 1000000, maxOut: 384000, thinking: ["high"] },
+      "missing-model": { model: "vendor/not-listed", effort: "medium", available: false, context: null, maxOut: null, thinking: null },
+    },
+  };
+  const defaultRows = buildMatrixRows({ inventory, allowances, observations, plans });
+  assert.deepEqual(defaultRows.map((row) => row.role), ["developer"]);
+
+  const rows = buildMatrixRows({ inventory, allowances, observations, plans, includeAliases: true });
+  assert.deepEqual(rows.map((row) => row.role), ["developer", "alias:native-deepseek", "alias:missing-model"]);
+  assert.equal(rows[1].route, "opencode-go/deepseek-v4.1-flash");
+  assert.equal(rows[1].effort, "high");
+  assert.equal(rows[2].route, "vendor/not-listed");
+  assert.match(rows[2].flags, /not listed/);
+});
+
+test("sub-32K output for a code role is flagged as a floor violation", () => {
+  const [row] = buildMatrixRows({
+    inventory: { roles: [{ role: "developer", model: "opencode-go/deepseek-v4.1-flash", effort: "high", maxOut: "16.4K" }] },
+    allowances, observations, plans,
+  });
+  assert.equal(row.floor, "16.4K FAIL");
+  assert.match(row.flags, /floor/);
+});

@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+import { execFile } from "node:child_process";
+import net from "node:net";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
+const timeoutMs = 2_000;
+
+export const layers = [
+  { id: "firecrawl-mcp", layer: "http", kind: "mcp", target: "http://127.0.0.1:3010/mcp", purpose: "Firecrawl MCP", absence: "Firecrawl MCP research is unavailable." },
+  { id: "firecrawl-api", layer: "http", kind: "http", target: "http://127.0.0.1:3002", purpose: "Firecrawl API", absence: "Firecrawl API crawling is unavailable." },
+  { id: "crawl4ai", layer: "crawl", kind: "http", target: "http://127.0.0.1:11235", purpose: "Crawl4AI crawler", absence: "Crawl4AI crawling is unavailable." },
+  { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
+  { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
+  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000", purpose: "Playwright Chromium", absence: "The Playwright browser service is unavailable." },
+  { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
+  { id: "cpa-usage-keeper", layer: "billing", kind: "http", target: "http://127.0.0.1:8080", purpose: "CPA Usage Keeper", absence: "CPA Usage Keeper billing data is unavailable." },
+  { id: "container-firecrawl-mcp", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-mcp-1", purpose: "Firecrawl MCP container", absence: "The Firecrawl MCP container is not running." },
+  { id: "container-firecrawl-api", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-api-1", purpose: "Firecrawl API container", absence: "The Firecrawl API container is not running." },
+  { id: "container-crawl4ai", layer: "crawl", kind: "docker-container", target: "data-research-stack-crawl4ai-1", purpose: "Crawl4AI container", absence: "The Crawl4AI container is not running." },
+  { id: "container-lightpanda", layer: "cdp", kind: "docker-container", target: "data-research-stack-lightpanda-1", purpose: "Lightpanda container", absence: "The Lightpanda container is not running." },
+  { id: "container-browseros-neo", layer: "browser", kind: "docker-container", target: "data-research-stack-browseros-neo-1", purpose: "BrowserOS Neo container", absence: "The BrowserOS Neo container is not running." },
+  { id: "container-playwright-chromium", layer: "browser", kind: "docker-container", target: "data-research-stack-playwright-chromium-1", purpose: "Playwright Chromium container", absence: "The Playwright Chromium container is not running." },
+  { id: "container-scrape01", layer: "crawl", kind: "docker-container", target: "data-research-stack-scrape01-1", purpose: "Scrape01 container", absence: "The Scrape01 container is not running." },
+  { id: "container-cpa-usage-keeper", layer: "billing", kind: "docker-container", target: "cliproxy-stack-cpa-usage-keeper-1", purpose: "CPA Usage Keeper container", absence: "The CPA Usage Keeper container is not running." },
+  { id: "chromium", layer: "browser", kind: "command", target: "chromium", purpose: "Host Chromium binary", absence: "Host-installed Chromium is unavailable." },
+  { id: "node", layer: "http", kind: "command", target: "node", purpose: "Node.js runtime", absence: "Node.js scripts cannot run on this host." },
+  { id: "docker", layer: "http", kind: "command", target: "docker", purpose: "Docker CLI", absence: "Docker container state cannot be checked." },
+  { id: "curl", layer: "http", kind: "command", target: "curl", purpose: "curl utility", absence: "Host-side HTTP diagnostics are unavailable." },
+];
+
+export function parseDockerPs(output) {
+  return Object.fromEntries(output.split(/\r?\n/).filter(Boolean).map((line) => {
+    const [name, ...status] = line.split("\t");
+    return [name, status.join("\t")];
+  }));
+}
+
+export function computeVerdict(capabilities) {
+  const firecrawl = capabilities.firecrawl === "up";
+  const crawl = capabilities.crawl === "up";
+  const cdp = capabilities.cdp === "up";
+  const browser = capabilities.browser === "up";
+  const status = firecrawl && crawl && cdp && browser ? "full" : firecrawl || crawl ? "partial" : "blocked";
+  const fallback = [firecrawl && "Firecrawl MCP/API", crawl && "Crawl4AI/Scrape01", cdp && "Lightpanda CDP", browser && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path available";
+  const interactive = browser ? "interactive browser comparison is available" : "interactive comparison is unavailable";
+  const line = status === "full"
+    ? `Verdict: full research refresh is possible; fallback: ${fallback}.`
+    : status === "partial"
+      ? `Verdict: partial research is possible; fallback: ${fallback}; ${interactive}.`
+      : `Verdict: blocked; no crawl/research path is available; ${interactive}.`;
+  return { status, line, fallback };
+}
+
+async function probeHttp(target) {
+  try {
+    const response = await fetch(target, { signal: AbortSignal.timeout(timeoutMs) });
+    // A service that answers 4xx is alive: it is refusing this route or asking for another protocol.
+    if (response.status >= 500) return { state: "down", evidence: `HTTP ${response.status}` };
+    const note = response.status >= 400 ? ` (reachable; route or protocol only, not the root handler)` : "";
+    return { state: "up", evidence: `HTTP ${response.status}${note}` };
+  } catch (error) {
+    return { state: "down", evidence: error.name === "TimeoutError" || error.name === "AbortError" ? "timeout after 2s" : error.cause?.code ?? error.message };
+  }
+}
+
+// An MCP endpoint rejects a bare GET by design, so the probe performs the real JSON-RPC handshake
+// (initialize). It carries no credential and no session state of its own.
+async function probeMcp(target) {
+  try {
+    const response = await fetch(target, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "pi-model-fit-doctor", version: "1" } } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const body = await response.text();
+    if (response.status >= 500) return { state: "down", evidence: `MCP HTTP ${response.status}` };
+    const speaksProtocol = /"jsonrpc"|"result"|serverInfo/.test(body);
+    return { state: "up", evidence: speaksProtocol ? `MCP HTTP ${response.status}, handshake answered` : `MCP HTTP ${response.status}, no JSON-RPC body` };
+  } catch (error) {
+    return { state: "down", evidence: error.name === "TimeoutError" || error.name === "AbortError" ? "timeout after 2s" : error.cause?.code ?? error.message };
+  }
+}
+
+function probeTcp(target) {
+  return new Promise((resolve) => {
+    const split = target.lastIndexOf(":");
+    const socket = net.connect({ host: target.slice(0, split), port: Number(target.slice(split + 1)) });
+    const finish = (state, evidence) => {
+      socket.destroy();
+      resolve({ state, evidence });
+    };
+    socket.setTimeout(timeoutMs, () => finish("down", "timeout after 2s"));
+    socket.once("connect", () => finish("up", "TCP connected"));
+    socket.once("error", (error) => finish("down", error.code ?? error.message));
+  });
+}
+
+async function probeCommand(target) {
+  try {
+    const { stdout } = await exec("sh", ["-c", "command -v -- \"$1\"", "doctor", target], { encoding: "utf8", timeout: timeoutMs });
+    return { state: "up", evidence: `found at ${stdout.trim()}` };
+  } catch (error) {
+    return { state: "missing", evidence: error.code === "ETIMEDOUT" ? "command lookup timed out" : "not found on PATH" };
+  }
+}
+
+export async function runDoctor({ noNetwork = false } = {}) {
+  let containers = {};
+  let dockerFailure;
+  if (!noNetwork) {
+    try {
+      const { stdout } = await exec("docker", ["ps", "--format", "{{.Names}}\\t{{.Status}}"], { encoding: "utf8", timeout: timeoutMs });
+      containers = parseDockerPs(stdout);
+    } catch (error) {
+      dockerFailure = error.code ?? error.message;
+    }
+  }
+
+  const results = await Promise.all(layers.map(async (entry) => {
+    if (noNetwork) return { ...entry, state: "missing", evidence: "not probed (--no-network)", consequence: entry.absence };
+    let result;
+    if (entry.kind === "http") result = await probeHttp(entry.target);
+    else if (entry.kind === "mcp") result = await probeMcp(entry.target);
+    else if (entry.kind === "tcp") result = await probeTcp(entry.target);
+    else if (entry.kind === "command") result = await probeCommand(entry.target);
+    else {
+      const state = containers[entry.target];
+      result = state
+        ? { state: /^Up\b/.test(state) ? "up" : "down", evidence: state }
+        : { state: "down", evidence: dockerFailure ? `docker ps failed: ${dockerFailure}` : "not present in docker ps" };
+    }
+    return { ...entry, ...result, consequence: result.state === "up" ? "No capability lost." : entry.absence };
+  }));
+
+  const byId = Object.fromEntries(results.map((entry) => [entry.id, entry.state]));
+  const capabilities = {
+    firecrawl: byId["firecrawl-mcp"] === "up" || byId["firecrawl-api"] === "up" ? "up" : "down",
+    crawl: ["crawl4ai", "scrape01"].some((id) => byId[id] === "up") ? "up" : "down",
+    cdp: byId["lightpanda-cdp"],
+    browser: ["browseros-neo", "playwright-chromium"].some((id) => byId[id] === "up") ? "up" : "down",
+  };
+  const verdict = noNetwork
+    ? { status: "configuration", line: "Verdict: configuration only; probes skipped (--no-network).", fallback: "not evaluated" }
+    : computeVerdict(capabilities);
+  return { results, verdict };
+}
+
+function parseArgs(args) {
+  const options = { json: false, noNetwork: false, layer: undefined };
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "--json") options.json = true;
+    else if (args[index] === "--no-network") options.noNetwork = true;
+    else if (args[index] === "--layer") options.layer = args[++index];
+    else throw new Error(`Unknown argument: ${args[index]}`);
+  }
+  if (options.layer && !layers.some((entry) => entry.id === options.layer || entry.layer === options.layer)) throw new Error(`Unknown layer: ${options.layer}`);
+  return options;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try {
+    const options = parseArgs(process.argv.slice(2));
+    const { results, verdict } = await runDoctor(options);
+    const selected = options.layer ? results.filter((entry) => entry.id === options.layer || entry.layer === options.layer) : results;
+    if (options.json) process.stdout.write(`${JSON.stringify({ results: selected, verdict }, null, 2)}\n`);
+    else {
+      for (const { id, layer, state, target, evidence, consequence } of selected) {
+        process.stdout.write(`${state.toUpperCase().padEnd(7)} ${id} [${layer}] ${target}: ${evidence}. ${consequence}\n`);
+      }
+      process.stdout.write(`${verdict.line}\n`);
+    }
+    process.exitCode = verdict.status === "blocked" ? 1 : 0;
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
