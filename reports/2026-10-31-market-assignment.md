@@ -129,3 +129,20 @@ The underlying operational plan relies heavily on **falling back to Codex Plus (
 1. Immediately re-point the primary routes in `pi-ext-roles/settings.json` as defined in Section 1 to prevent immediate 429 dispatch aborts.
 2. Direct high-volume batch workloads (SkillOpt, Research Stack) exclusively to `opencode-go/beam-free` to insulate both Google Antigravity and OpenAI Codex Plus accounts from quota exhaustion.
 3. Refresh the native Anthropic OAuth credential via `pi --auth anthropic` so that a genuine fallback exists when Antigravity resets.
+---
+
+## 6. Applied Status (Reconciliation with Operational Deployment)
+
+Operational reality reflects selective rollout by the sibling engineering unit:
+
+- **Proposals in Effect**:
+  - `developer`: Applied to `gpt-6-luna:high` (as proposed).
+  - `tests-expert`: Applied to `gpt-6-luna:high` (as proposed).
+  - `debugger`: Applied to `opencode-go/deepseek-v4.1-flash:high` (as proposed).
+  - `qa`, `release`, `sre`, `verifier`: Applied to `opencode-go/deepseek-v4.1-flash:high` (diverges from Section 1 proposal of `cliproxyapi/gemini-3.8-flash-high:medium` to prioritize OpenCode Go DeepSeek reasoning and conserve Antigravity Google quotas).
+
+- **Remaining Proposals** (not yet applied; retained as recommendations):
+  - `architect`, `oracle`, `scout`, `researcher`, `market-researcher`, `marketing-strategist`: Remain proposed for `cliproxyapi/gemini-3.8-flash-high:medium`.
+  - `reviewer`, `security`: Remain proposed for `cliproxyapi/gpt-6-luna:high`.
+  - `summarizer`: Remains proposed for `cliproxyapi/gemini-3.5-flash-lite:low`.
+  - Gemini Flash mapping for `qa`, `release`, `sre`, and `verifier`: Superseded in practice by the active DeepSeek deployment.
