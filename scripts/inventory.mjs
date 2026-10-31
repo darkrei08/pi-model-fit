@@ -82,7 +82,7 @@ const roles = (roleDir && existsSync(roleDir)) ? readdirSync(roleDir).filter((f)
   return { role: f.slice(0, -3), model: m?.[1].trim() ?? null };
 }) : [];
 
-console.log(JSON.stringify({
+const payload = {
   piDir: dir,
   harnesses: Object.fromEntries(["pi", "claude", "codex", "opencode", "gemini"].map((c) => [c, has(c)])),
   loggedInProviders: Object.keys(json(join(dir, "auth.json")) ?? {}),
@@ -100,4 +100,19 @@ console.log(JSON.stringify({
   modelsMetadata,
   aliases: Object.fromEntries(Object.keys(aliases).map((a) => [a, resolve(a)])),
   roles: roles.map((r) => ({ ...r, ...(r.model ? resolve(r.model) : {}) })),
-}, null, 1));
+};
+
+// `--table` prints the deterministic role view that `/model-fit-roles` shows verbatim.
+const cell = (v) => String(v ?? "—").replace(/\|/g, "\\|");
+function renderRoleTable(data) {
+  const lines = [
+    "| Role | Route | Effort | Context | Max out | Listed |",
+    "|---|---|---|---|---|---|",
+    ...data.roles.map((r) =>
+      `| ${cell(r.role)} | \`${cell(r.model)}\` | ${cell(r.effort)} | ${cell(r.context)} | ${cell(r.maxOut)} | ${r.available ? "yes" : "NO"} |`,
+    ),
+  ];
+  return lines.join("\n");
+}
+
+console.log(process.argv.includes("--table") ? renderRoleTable(payload) : JSON.stringify(payload, null, 1));
