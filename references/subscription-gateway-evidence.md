@@ -41,6 +41,12 @@ After the route gates pass, score:
 
 When a dimension is unavailable, report `UNKNOWN`; do not impute it from public token prices or a model family name.
 
+## Free promotional routes
+
+A free route on a subscription plan is a time-limited promotion, never a stable default. Judge it by the gateway-registered limits, not the direct-provider ones, and keep it out of `ha.json`, aliases, and failover chains: it stays an explicit manual choice, and it is never a primary for a role that writes code, reviews, or plans. Track the promotion separately from the paid plan: a vendor can withdraw a free entry without changing the plan.
+
+Status as of 2026-10-31: `beam-free` is `manual-only` on `scout` and `summarizer`, `iceman-contributor-free` is `never`. Evidence: `reports/2026-10-31-free-go-model-fit.md`.
+
 ## Sources
 
 - CLIProxyAPI User API: https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md
