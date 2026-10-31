@@ -12,7 +12,7 @@ export const layers = [
   { id: "crawl4ai", layer: "crawl", kind: "http", target: "http://127.0.0.1:11235", purpose: "Crawl4AI crawler", absence: "Crawl4AI crawling is unavailable." },
   { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
   { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
-  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000", purpose: "Playwright Chromium", absence: "The Playwright browser service is unavailable." },
+  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
   { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
   { id: "cpa-usage-keeper", layer: "billing", kind: "http", target: "http://127.0.0.1:8080", purpose: "CPA Usage Keeper", absence: "CPA Usage Keeper billing data is unavailable." },
   { id: "container-firecrawl-mcp", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-mcp-1", purpose: "Firecrawl MCP container", absence: "The Firecrawl MCP container is not running." },
@@ -37,28 +37,36 @@ export function parseDockerPs(output) {
 }
 
 export function computeVerdict(capabilities) {
-  const firecrawl = capabilities.firecrawl === "up";
-  const crawl = capabilities.crawl === "up";
-  const cdp = capabilities.cdp === "up";
-  const browser = capabilities.browser === "up";
-  const status = firecrawl && crawl && cdp && browser ? "full" : firecrawl || crawl ? "partial" : "blocked";
-  const fallback = [firecrawl && "Firecrawl MCP/API", crawl && "Crawl4AI/Scrape01", cdp && "Lightpanda CDP", browser && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path available";
-  const interactive = browser ? "interactive browser comparison is available" : "interactive comparison is unavailable";
+  const crawlStates = [capabilities.firecrawlApi, capabilities.firecrawlMcp, capabilities.crawl4ai];
+  const crawl = crawlStates.includes("up") ? "up" : crawlStates.every((state) => state === "down") ? "down" : "unknown";
+  const states = { crawl, cdp: capabilities.cdp ?? "down", browser: capabilities.browser ?? "down" };
+  const values = Object.values(states);
+  // An inconclusive probe is not a missing capability: only a capability whose every path is down
+  // counts against the verdict, so unknown never turns into 'blocked'.
+  const status = values.every((state) => state === "up")
+    ? "full"
+    : values.every((state) => state === "down")
+      ? "blocked"
+      : "partial";
+  const fallback = [capabilities.firecrawlApi === "up" && "Firecrawl API", capabilities.firecrawlMcp === "up" && "Firecrawl MCP", capabilities.crawl4ai === "up" && "Crawl4AI", capabilities.cdp === "up" && "Lightpanda CDP", capabilities.browser === "up" && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path proven";
+  const inconclusive = Object.entries(states).filter(([, state]) => state === "unknown").map(([name]) => name);
+  const down = Object.entries(states).filter(([, state]) => state === "down").map(([name]) => name);
+  const cause = [inconclusive.length ? `inconclusive: ${inconclusive.join(", ")}` : null, down.length ? `down: ${down.join(", ")}` : null].filter(Boolean).join("; ");
+  const interactive = capabilities.browser === "up" ? "interactive browser comparison is available" : capabilities.browser === "unknown" ? "interactive browser comparison is unproven" : "interactive comparison is unavailable";
   const line = status === "full"
     ? `Verdict: full research refresh is possible; fallback: ${fallback}.`
     : status === "partial"
-      ? `Verdict: partial research is possible; fallback: ${fallback}; ${interactive}.`
-      : `Verdict: blocked; no crawl/research path is available; ${interactive}.`;
-  return { status, line, fallback };
+      ? `Verdict: partial research is possible (${cause}); fallback: ${fallback}; ${interactive}.`
+      : `Verdict: blocked; every research path is down; ${interactive}.`;
+  return { status, line, fallback, states };
 }
 
-async function probeHttp(target) {
+export async function probeHttp(target) {
   try {
     const response = await fetch(target, { signal: AbortSignal.timeout(timeoutMs) });
-    // A service that answers 4xx is alive: it is refusing this route or asking for another protocol.
     if (response.status >= 500) return { state: "down", evidence: `HTTP ${response.status}` };
-    const note = response.status >= 400 ? ` (reachable; route or protocol only, not the root handler)` : "";
-    return { state: "up", evidence: `HTTP ${response.status}${note}` };
+    if (response.status >= 400) return { state: "unknown", evidence: `HTTP ${response.status} (reachable, protocol unproven)` };
+    return { state: "up", evidence: `HTTP ${response.status}` };
   } catch (error) {
     return { state: "down", evidence: error.name === "TimeoutError" || error.name === "AbortError" ? "timeout after 2s" : error.cause?.code ?? error.message };
   }
@@ -66,7 +74,7 @@ async function probeHttp(target) {
 
 // An MCP endpoint rejects a bare GET by design, so the probe performs the real JSON-RPC handshake
 // (initialize). It carries no credential and no session state of its own.
-async function probeMcp(target) {
+export async function probeMcp(target) {
   try {
     const response = await fetch(target, {
       method: "POST",
@@ -76,8 +84,10 @@ async function probeMcp(target) {
     });
     const body = await response.text();
     if (response.status >= 500) return { state: "down", evidence: `MCP HTTP ${response.status}` };
-    const speaksProtocol = /"jsonrpc"|"result"|serverInfo/.test(body);
-    return { state: "up", evidence: speaksProtocol ? `MCP HTTP ${response.status}, handshake answered` : `MCP HTTP ${response.status}, no JSON-RPC body` };
+    const speaksProtocol = /"jsonrpc"\s*:\s*"2\.0"/.test(body);
+    return speaksProtocol
+      ? { state: "up", evidence: `MCP HTTP ${response.status}, handshake answered` }
+      : { state: "unknown", evidence: `MCP HTTP ${response.status}, no JSON-RPC body` };
   } catch (error) {
     return { state: "down", evidence: error.name === "TimeoutError" || error.name === "AbortError" ? "timeout after 2s" : error.cause?.code ?? error.message };
   }
@@ -135,11 +145,13 @@ export async function runDoctor({ noNetwork = false } = {}) {
   }));
 
   const byId = Object.fromEntries(results.map((entry) => [entry.id, entry.state]));
+  const groupedState = (...states) => states.includes("up") ? "up" : states.includes("unknown") ? "unknown" : "down";
   const capabilities = {
-    firecrawl: byId["firecrawl-mcp"] === "up" || byId["firecrawl-api"] === "up" ? "up" : "down",
-    crawl: ["crawl4ai", "scrape01"].some((id) => byId[id] === "up") ? "up" : "down",
+    firecrawlApi: byId["firecrawl-api"],
+    firecrawlMcp: byId["firecrawl-mcp"],
+    crawl4ai: byId.crawl4ai,
     cdp: byId["lightpanda-cdp"],
-    browser: ["browseros-neo", "playwright-chromium"].some((id) => byId[id] === "up") ? "up" : "down",
+    browser: groupedState(byId["browseros-neo"], byId["playwright-chromium"]),
   };
   const verdict = noNetwork
     ? { status: "configuration", line: "Verdict: configuration only; probes skipped (--no-network).", fallback: "not evaluated" }

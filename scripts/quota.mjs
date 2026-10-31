@@ -59,7 +59,8 @@ export function checkOutputFloor(role, maxOut) {
   const required = FLOOR_ROLES.has(role);
   // NOTE: a role outside the floor set has no minimum here; model-fit still forbids sub-32K
   // output for any role that emits code once it is added to FLOOR_ROLES.
-  return { ok: !required || tokens === null || tokens >= FLOOR_TOKENS, required, tokens, min: FLOOR_TOKENS };
+  const unknown = required && tokens === null;
+  return { ok: unknown ? null : !required || tokens >= FLOOR_TOKENS, unknown, required, tokens, min: FLOOR_TOKENS };
 }
 
 export function allowanceFor(domain, model, allowances, plan) {
@@ -130,7 +131,10 @@ export function buildQuotaSnapshot({ allowances, plan = {}, ha = {}, inventory =
   }
   const roles = (inventory.roles ?? []).map((r) => {
     const { domain, basis } = attributeDomain(r.model);
-    const allowance = allowanceFor(domain, String(r.model).slice(String(r.model).indexOf("/") + 1), allowances, domains[domain]?.plan);
+    // A gateway route carries an extra prefix (cliproxyapi/go/<model>); the allowance table is
+    // keyed by the bare model id, so strip every prefix segment, not just the provider.
+    const modelId = String(r.model).split("/").at(-1);
+    const allowance = allowanceFor(domain, modelId, allowances, domains[domain]?.plan);
     return {
       role: r.role,
       model: r.model,
@@ -162,12 +166,12 @@ export function renderQuotaTable(snapshot) {
   lines.push("| Role | Route | Effort | Max out | Domain | Allowance | Floor | Flag |");
   lines.push("|---|---|---|---|---|---|---|---|");
   for (const r of snapshot.roles) {
-    const flag = [r.chokepoint ? "single-account chokepoint" : null, r.floor.ok ? null : `output < ${FLOOR_TOKENS}`]
+    const flag = [r.chokepoint ? "single-account chokepoint" : null, r.floor.ok === false ? `output < ${FLOOR_TOKENS}` : null]
       .filter(Boolean)
       .join(", ");
     lines.push(
       `| ${cell(r.role)} | \`${cell(r.model)}\` | ${cell(r.effort)} | ${cell(r.maxOut)} | ${cell(r.domain)} | ${cell(allowanceCell(r.allowance))} | ${
-        r.floor.required ? (r.floor.ok ? "ok" : "FAIL") : "n/a"
+        r.floor.required ? (r.floor.unknown ? "UNKNOWN" : r.floor.ok ? "ok" : "FAIL") : "n/a"
       } | ${flag ? cell(flag) : "—"} |`,
     );
   }
@@ -207,7 +211,8 @@ if (import.meta.main ?? process.argv[1]?.endsWith("quota.mjs")) {
     console.error(`quota: inventory failed: ${String(error.message).split("\n")[0]}`);
   }
   const plan = { openai: detectOpenAIPlan(piDir), anthropic: "unknown" };
-  if (process.argv.includes("--plan")) {
+  // Full plan detection is the documented behaviour; --no-plan keeps the command offline.
+  if (!process.argv.includes("--no-plan")) {
     try {
       const detected = JSON.parse(execFileSync("node", [join(here, "plan.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
       Object.assign(plan, detected);
@@ -223,11 +228,11 @@ if (import.meta.main ?? process.argv[1]?.endsWith("quota.mjs")) {
 }
 
 // ha.json carries OAuth refresh tokens and API keys; keep only shape and identifiers.
-function redact(ha) {
+export function redact(ha) {
   if (!ha) return {};
   return {
     activeGroup: ha.activeGroup,
-    groups: ha.groups,
+    groups: Object.fromEntries(Object.entries(ha.groups ?? {}).map(([name, group]) => [name, { name, entryIds: (group.entries ?? []).map(({ id }) => id) }])),
     credentials: Object.fromEntries(Object.entries(ha.credentials ?? {}).map(([k, v]) => [k, Object.keys(v ?? {})])),
   };
 }

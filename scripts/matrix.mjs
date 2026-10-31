@@ -47,7 +47,7 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
     const expired = /expired/i.test(String(allowances.domains?.[domain]?.localState ?? ""));
     const flags = [
       allowance.chokepoint === true ? "chokepoint" : null,
-      !floor.ok ? "floor" : null,
+      floor.ok === false ? "floor" : null,
       expired ? "dead account" : null,
       !observation ? "no speed evidence" : null,
       role.alias && !role.available ? "not listed" : null,
@@ -60,17 +60,17 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
       domain,
       plan: plan === "unknown" ? "UNKNOWN" : plan,
       window5h: allowance.kind === "dollar-metered" ? money(allowance.window5hUsd) : opaqueWindowLabel,
-      week: allowance.kind === "dollar-metered" ? money(allowance.weekUsd) : "not published",
-      month: allowance.kind === "dollar-metered" ? money(allowance.monthlyUsd) : "not published",
+      week: allowance.kind === "dollar-metered" ? money(allowance.weekUsd) : plan === "unknown" ? "UNKNOWN" : "not published",
+      month: allowance.kind === "dollar-metered" ? money(allowance.monthlyUsd) : plan === "unknown" ? "UNKNOWN" : "not published",
       price: priceCell(allowance.price),
       tps: observation?.decodeTps?.[role.effort] ?? "—",
       ttft: observation?.ttftAnswerSeconds?.[role.effort] ?? "—",
       coding: observation?.codingIndex ?? "—",
       floor: !floor.required
         ? "n/a"
-        : floor.tokens !== null && floor.tokens < floor.min
-          ? `${role.maxOut} FAIL`
-          : role.maxOut != null ? `${role.maxOut} ok` : "UNKNOWN",
+        : floor.unknown
+          ? "UNKNOWN"
+          : floor.ok ? `${role.maxOut} ok` : `${role.maxOut} FAIL`,
       flags,
     };
   });
