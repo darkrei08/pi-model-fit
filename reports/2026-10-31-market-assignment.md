@@ -45,16 +45,18 @@ Evaluates the operator fleet tooling against context/output floors, latency, and
 | Tool / Workload | Floor (Ctx / Out) | Needs Tools | Needs Strict Format | Cheapest Route Satisfying Floor | Cost-Insensitive Route | Justification & Latency Profile |
 |---|---|---|---|---|---|---|
 | **1. Pi Interactive** | 200k / 32k–64k | Yes | Yes | `opencode-go/deepseek-v4.1-flash:high` ($0.15/$0.60) | `cliproxyapi/gpt-6-luna:high` | Needs <5s TTFT to prevent developer blocking; Luna offers top-tier tooling adherence, DeepSeek provides cheapest 1M/384k window. |
-| **2. Workflow Children** | 128k–200k / 16k–32k | Yes | Yes | `opencode-go/beam-free:off` ($0) / `cliproxyapi/gemini-3.5-flash-lite:low` | `cliproxyapi/gemini-3.8-flash-high:medium` | High volume requires minimal per-token expense; Gemini Flash pool distributes load over 8 accounts. |
+| **2. Workflow Children** | 128k–200k / 16k–32k | Yes | Yes | `opencode-go/deepseek-v4.1-flash:high` ($0.15/$0.60) | `cliproxyapi/gemini-3.8-flash-high:medium` | High volume requires minimal per-token expense; DeepSeek carries the volume because the free tier is not assignable (see note below). |
 | **3. Code & Test Roles** | 200k / 32k–64k | Yes | Yes | `opencode-go/deepseek-v4.1-flash:high` ($0.15/$0.60) | `cliproxyapi/gpt-6-luna:high` | Code generation requires strict indentation, large diff output (≥32k), and high reasoning. |
 | **4. Review & Audit Roles** | 200k / 32k | Yes | Yes | `cliproxyapi/gemini-3.8-flash-high:medium` ($0 gw) | `cliproxyapi/gpt-6-luna:high` | In absence of Claude Opus, GPT-6 Luna is the premier reasoning model; Gemini Flash serves as free baseline. |
 | **5. Research & Strategy** | 200k–1M / 16k–32k | Yes | Yes | `cliproxyapi/gemini-3.8-flash-high:medium` ($0 gw) | `cliproxyapi/gemini-3.8-flash-high:high` | Ingests entire repositories/PDFs; 1M context is essential; cost-insensitive uses high reasoning effort. |
 | **6. Ops & Mapping** | 128k / 8k–16k | Yes | Yes | `cliproxyapi/gemini-3.8-flash-high:medium` ($0 gw) | `cliproxyapi/gpt-6-luna:high` | Fast tool-calling and low latency map repos quickly without stalling pipelines. |
-| **7. Summarizer** | 128k / 8k | No | Yes | `opencode-go/beam-free:off` ($0) | `cliproxyapi/gemini-3.5-flash-lite:low` | Compression needs zero tool use; free models or Flash-Lite prevent allowance drain on routine logs. |
+| **7. Summarizer** | 128k / 8k | No | Yes | `cliproxyapi/gemini-3.5-flash-lite:low` | `cliproxyapi/gemini-3.8-flash-high:medium` | Compression needs zero tool use; Flash-Lite prevents allowance drain on routine logs. |
 | **8. GGA Pre-commit Review**| 64k–128k / 4k–8k | No | Yes | `cliproxyapi/gemini-3.8-flash-high:medium` ($0 gw) | `cliproxyapi/gpt-6-luna:high` | Must emit exact `STATUS: PASSED/FAILED` line; latency must be minimal (<5s) to avoid git commit lag. |
-| **9. Research Stack** | 32k–64k / 4k–8k | No/Low | Yes | `opencode-go/beam-free:off` ($0) | `cliproxyapi/gemini-3.8-flash-high:low` | Extreme token volume from scrapers/crawlers (Firecrawl/BrowserOS); free tier mandatory to preserve capital. |
+| **9. Research Stack** | 32k–64k / 4k–8k | No/Low | Yes | `cliproxyapi/gemini-3.8-flash-high:low` | `cliproxyapi/gemini-3.8-flash-high:medium` | Extreme token volume from scrapers/crawlers (Firecrawl/BrowserOS) spreads over the 8 Antigravity accounts. |
 | **10. Wayfinder & Triage** | 128k–200k / 16k | Yes | Yes | `opencode-go/deepseek-v4.1-flash:high` ($0.15/$0.60) | `cliproxyapi/gpt-6-luna:high` | DAG planning and label classification; requires robust reasoning over complex dependency graphs. |
-| **11. SkillOpt Runs** | 32k–64k / 4k–8k | No | Yes | `opencode-go/beam-free:off` ($0) | `cliproxyapi/gemini-3.5-flash-lite:low` | High-volume automated iteration and replay; free/low-cost model prevents accidental budget blowout. |
+| **11. SkillOpt Runs** | 32k–64k / 4k–8k | No | Yes | `cliproxyapi/gemini-3.5-flash-lite:low` | `cliproxyapi/gemini-3.8-flash-high:medium` | High-volume automated iteration and replay; Flash-Lite prevents accidental budget blowout. |
+
+**`beam-free` is not assignable as a primary route.** The OpenCode Go free tier is time-limited (a promotional window) and region-limited, so a role bound to it fails as soon as the window closes or the request leaves the eligible region. Where it still appears it is a labelled last resort: model identifier `opencode-go/beam-free`, thinking level `off` (1,048,576 context / 131,072 output, verified). Never bind a role, a workflow child or a scheduled job to it; use it interactively when a paid route is exhausted and the work is disposable.
 
 ---
 
@@ -98,7 +100,8 @@ Evaluates the operator fleet tooling against context/output floors, latency, and
   - *Consequence*: Stores API key in private git repo; unlocks OpenCode Go routes via `http://127.0.0.1:8317/v1/go/*` across the entire host.
 
 ### Decision 3: Volume Workload Allocation (SkillOpt, Research Stack, Children)
-- **Option A**: Direct all high-volume tasks to OpenCode free models (`beam-free`, `cat-jam-free`).
+- **Resolved 2026-10-31 — Option B.** High-volume work runs on the Antigravity Flash pool (`gemini-3.8-flash-high`, `gemini-3.5-flash-lite`). Option A was rejected: the OpenCode Go free tier is time- and region-limited, so a workload bound to `beam-free` breaks silently when the window closes. It survives only as the labelled last resort defined in Section 2.
+- **Option A** (rejected): Direct all high-volume tasks to OpenCode free models (`beam-free`, `cat-jam-free`).
   - *Consequence*: $0 bill and zero risk to paid allowances, but potential training data sharing on "Contributor" models and unannounced upstream throttling.
 - **Option B**: Route high-volume tasks through Antigravity Flash pool (`gemini-3.8-flash-high`, `gemini-3.5-flash-lite`).
   - *Consequence*: Higher reliability and no training data leak, but risks exhausting daily/weekly Google AI plan quotas across the 8 accounts, which would trigger a total account lockdown (`429 RESOURCE_EXHAUSTED`) across all Gemini models.
@@ -127,7 +130,7 @@ The underlying operational plan relies heavily on **falling back to Codex Plus (
 
 ### 5.4 Recommendation
 1. Immediately re-point the primary routes in `pi-ext-roles/settings.json` as defined in Section 1 to prevent immediate 429 dispatch aborts.
-2. Direct high-volume batch workloads (SkillOpt, Research Stack) exclusively to `opencode-go/beam-free` to insulate both Google Antigravity and OpenAI Codex Plus accounts from quota exhaustion.
+2. Run high-volume batch workloads (SkillOpt, Research Stack) on the Antigravity Flash pool, not on `beam-free`: the free tier is time- and region-limited and is kept only as a labelled last resort (Section 2).
 3. Refresh the native Anthropic OAuth credential via `pi --auth anthropic` so that a genuine fallback exists when Antigravity resets.
 ---
 
