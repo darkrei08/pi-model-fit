@@ -9,6 +9,7 @@ import {
   buildQuotaSnapshot,
   checkOutputFloor,
   parseTokenCount,
+  redact,
   renderQuotaTable,
 } from "./quota.mjs";
 
@@ -39,6 +40,16 @@ test("checkOutputFloor enforces 32K only for code-producing roles", () => {
   assert.equal(checkOutputFloor("developer", "128K").ok, true);
   assert.equal(checkOutputFloor("scout", "16.4K").ok, true);
   assert.equal(checkOutputFloor("summarizer", "8K").ok, true);
+});
+
+test("unparseable output floors remain unknown and render UNKNOWN", () => {
+  for (const maxOut of [null, "n/a"]) {
+    const floor = checkOutputFloor("developer", maxOut);
+    assert.equal(floor.ok, null);
+    assert.equal(floor.unknown, true);
+    const table = renderQuotaTable({ roles: [{ role: "developer", model: "route/model", effort: "high", maxOut, domain: "unknown", allowance: { kind: "unknown" }, floor, chokepoint: false }], domains: {} });
+    assert.match(table, /\| UNKNOWN \|/);
+  }
 });
 
 test("allowanceFor reads the dollar-metered ceiling for a Go-plan model", () => {
@@ -86,6 +97,12 @@ test("buildQuotaSnapshot flags role routes that land on a single-account chokepo
   assert.equal(snapshot.domains["anthropic"].plan, "unknown");
 });
 
+test("redact projects high-availability groups to names and entry IDs only", () => {
+  assert.deepEqual(redact({ groups: { dev: { entries: [{ id: "route/model", token: "secret" }], arbitrary: "secret" } } }).groups, {
+    dev: { name: "dev", entryIds: ["route/model"] },
+  });
+});
+
 test("renderQuotaTable stays markdown and leaks no credential material", () => {
   const snapshot = buildQuotaSnapshot({
     allowances,
@@ -105,4 +122,17 @@ test("openaiPlanFromJwt reads the plan claim and never throws on junk", async ()
   assert.equal(openaiPlanFromJwt(`h.${payload}.s`), "plus");
   assert.equal(openaiPlanFromJwt("not-a-jwt"), "unknown");
   assert.equal(openaiPlanFromJwt(undefined), "unknown");
+});
+
+test("a gateway route resolves the allowance of its bare model id", () => {
+  const snapshot = buildQuotaSnapshot({
+    allowances,
+    plan: {},
+    ha: {},
+    inventory: { roles: [{ role: "developer", model: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", maxOut: "16.4K" }] },
+  });
+  const row = snapshot.roles[0];
+  assert.equal(row.domain, "opencode-go");
+  assert.equal(row.allowance.monthlyUsd, 100);
+  assert.equal(row.allowance.window5hUsd, 20);
 });
