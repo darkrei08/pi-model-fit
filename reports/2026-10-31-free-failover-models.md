@@ -2,23 +2,23 @@
 
 ## Decision
 
-Exactly one route joins the tracked failover matrix: `opencode-go/gpt-6-luna:high`, added as the first non-proxy slot in six of seven HA groups. Every other candidate in the two catalogs is rejected below. The change is a transport-independence change, not a capability change: it carries a model family already trusted inside each chain over a provider that does not share the local CLIProxyAPI process.
+Exactly one route joins the tracked failover matrix: `opencode-go/gpt-6-luna`, added as the first non-proxy slot in six of seven HA groups. It is written as a bare `provider/model` id with no `:effort` suffix, matching the form adopted in `darkrei08/dotenv#94`. A suffixed entry never resolves: `resolveGroupEntryModel` passes the remainder of the id verbatim to `registry.find`, which compares `model.id === id` exactly, so `provider/model:effort` is inert and silently drops out of the chain. Every other candidate in the two catalogs is rejected below. The change is a transport-independence change, not a capability change: it carries a model family already trusted inside each chain over a provider that does not share the local CLIProxyAPI process.
 
 Tracked matrix after the change (`pi/agent/ha-failover.example.json` in the dotenv repository):
 
 | Group | Entries (added entry in bold) |
 | --- | --- |
-| development | cliproxyapi/gpt-5.6-luna:high, cliproxyapi/gpt-6-luna:high, cliproxyapi/gemini-3.8-flash-high:medium, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high, cliproxyapi/claude-sonnet-4-6:off |
-| testing | cliproxyapi/gpt-5.6-luna:high, cliproxyapi/gpt-6-luna:high, cliproxyapi/gemini-3.8-flash-high:medium, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high, cliproxyapi/claude-sonnet-4-6:off |
-| reviewer | cliproxyapi/claude-opus-4-6-thinking:off, cliproxyapi/gpt-6-luna:high, cliproxyapi/gemini-3.8-flash-high:medium, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high, cliproxyapi/claude-sonnet-4-6:off |
-| fast | cliproxyapi/claude-sonnet-4-6:off, cliproxyapi/gpt-6-luna:high, cliproxyapi/gemini-3.8-flash-high:medium, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high |
-| research | cliproxyapi/gemini-3.8-flash-high:medium, cliproxyapi/gpt-6-luna:high, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high, cliproxyapi/claude-sonnet-4-6:off |
-| scout | cliproxyapi/gemini-3.8-flash-high:medium, cliproxyapi/gpt-6-luna:high, **opencode-go/gpt-6-luna:high**, opencode-go/deepseek-v4.1-flash:high |
-| summary | unchanged: cliproxyapi/gemini-3.5-flash-lite:low, cliproxyapi/gemini-3.8-flash-high:medium, cliproxyapi/gpt-6-luna:high, opencode-go/deepseek-v4.1-flash:high |
+| development | cliproxyapi/gpt-5.6-luna, cliproxyapi/gpt-6-luna, cliproxyapi/gemini-3.8-flash-high, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash, cliproxyapi/claude-sonnet-4-6 |
+| testing | cliproxyapi/gpt-5.6-luna, cliproxyapi/gpt-6-luna, cliproxyapi/gemini-3.8-flash-high, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash, cliproxyapi/claude-sonnet-4-6 |
+| reviewer | cliproxyapi/claude-opus-4-6-thinking, cliproxyapi/gpt-6-luna, cliproxyapi/gemini-3.8-flash-high, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash, cliproxyapi/claude-sonnet-4-6 |
+| fast | cliproxyapi/claude-sonnet-4-6, cliproxyapi/gpt-6-luna, cliproxyapi/gemini-3.8-flash-high, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash |
+| research | cliproxyapi/gemini-3.8-flash-high, cliproxyapi/gpt-6-luna, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash, cliproxyapi/claude-sonnet-4-6 |
+| scout | cliproxyapi/gemini-3.8-flash-high, cliproxyapi/gpt-6-luna, **opencode-go/gpt-6-luna**, opencode-go/deepseek-v4.1-flash |
+| summary | unchanged: cliproxyapi/gemini-3.5-flash-lite, cliproxyapi/gemini-3.8-flash-high, cliproxyapi/gpt-6-luna, opencode-go/deepseek-v4.1-flash |
 
 Placement rationale:
 
-- development, testing, fast, reviewer: inserted directly before the existing `opencode-go/deepseek-v4.1-flash:high` entry, so the non-proxy block stays contiguous and the gpt route is tried before the deepseek route.
+- development, testing, fast, reviewer: inserted directly before the existing `opencode-go/deepseek-v4.1-flash` entry, so the non-proxy block stays contiguous and the gpt route is tried before the deepseek route.
 - research, scout: inserted as the first non-proxy entry (position 3), because no proxy-independent Gemini route exists; the only redundancy available there is the gpt twin.
 - summary: rejected. It already survives proxy loss on a cheaper non-proxy route with 384K output; a 128K-output gpt twin adds allowance spend without adding summarizer capability.
 
@@ -66,8 +66,8 @@ Reachability in this report means an answer, not catalog presence. Catalog prese
 
 Consequences, verified against source and one runtime log:
 
-- All seven pre-existing tracked entries carry `:off|:medium|:high`, so the fallback chain as written does not resolve on lookup. Session `2026-10-24T14-17-48` records `[HA] Entry cliproxyapi/gpt-6-astra:medium: model not found in registry (even after credential switch)` followed by `all fallback options exhausted`.
-- The six insertions keep the file's current `:high` form so the tracked matrix stays internally consistent, and they are inert until entry-id resolution strips the effort suffix (applying it through the thinking level) or the matrix drops suffixes.
+- All seven pre-existing tracked entries originally carried `:off|:medium|:high`, so the fallback chain as written did not resolve on lookup. Session `2026-10-24T14-17-48` records `[HA] Entry cliproxyapi/gpt-6-astra:medium: model not found in registry (even after credential switch)` followed by `all fallback options exhausted`.
+- `darkrei08/dotenv#94` fixes this on the matrix side by dropping suffixes from every entry, so the six insertions are written bare and do resolve on lookup; the effort level is carried by the alias and effort map instead of the entry id. The resolver defect remains upstream, which is why the entry ids stay bare here rather than gaining a working suffix.
 
 `enabledModels` is not a gate: session validation checks model auth only, and `--list-models` reports credential-filtered availability, which is why 33 OpenCode Go ids are listed while the live settings enable two.
 
@@ -83,7 +83,7 @@ The preflight matrix's `state: reachable` is catalog visibility, and `chooseFall
 
 ## Open items
 
-1. Suffix resolution: strip `:level` before `registry.find` and apply it via the thinking level, or write entries without suffix. Until then the six insertions are inert.
+1. Suffix resolution: the matrix now writes entries without a suffix (`darkrei08/dotenv#94`), which is the adopted workaround. The upstream fix is still wanted so a suffix can carry the thinking level instead of a separate effort map; until it lands, a suffixed entry stays inert.
 2. `openai-codex/gpt-6-luna`: the highest-value future addition (independent provider, token valid to 2026-11-02) and the only rejection that is purely evidentiary. Reopen after a real `pi` login.
 3. reviewer still depends on the local proxy for its Opus primary; a second proxy-independent reviewer route needs capability data the catalogs do not contain.
 
@@ -94,4 +94,4 @@ The preflight matrix's `state: reachable` is catalog visibility, and `chooseFall
 
 ## Delivery state
 
-The dotenv side is applied and verified in `dotenv/.worktrees/model-alias-matrix-sync` (matrix test 4/4, `check-config.sh` passing) but its commit is blocked by the GGA pre-commit hook, which on the fourth review round objects to the matrix test's pre-existing provider allowlist and asks to restrict it to `cliproxyapi`. That restriction would reject the tracked `opencode-*` aliases this matrix depends on, so it was not applied. Nothing is pushed in either repository.
+The dotenv side is pushed and open as `darkrei08/dotenv#94` (`fix/model-alias-matrix-sync`), with the bare-id matrix in `pi/agent/ha-failover.example.json`; the matrix test and `check-config.sh` pass there. The GGA hub's fourth-round objection to the matrix test's provider allowlist still stands unapplied, because restricting it to `cliproxyapi` would reject the tracked `opencode-*` aliases this matrix depends on.
