@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  allowanceFor,
+  attributeDomain,
+  buildQuotaSnapshot,
+  checkOutputFloor,
+  parseTokenCount,
+  renderQuotaTable,
+} from "./quota.mjs";
+
+const allowances = JSON.parse(readFileSync(join(import.meta.dirname, "..", "references", "plan-allowances.json"), "utf8"));
+
+test("parseTokenCount accepts the shapes Pi prints", () => {
+  assert.equal(parseTokenCount("128K"), 131072);
+  assert.equal(parseTokenCount("16.4K"), 16794);
+  assert.equal(parseTokenCount("1.0M"), 1048576);
+  assert.equal(parseTokenCount("272K"), 278528);
+  assert.equal(parseTokenCount("0"), 0);
+});
+
+test("attributeDomain maps a route to the account that pays for it", () => {
+  assert.equal(attributeDomain("cliproxyapi/go/deepseek-v4.1-flash").domain, "opencode-go");
+  assert.equal(attributeDomain("opencode-go/deepseek-v4.1-flash").domain, "opencode-go");
+  assert.equal(attributeDomain("cliproxyapi/gpt-6-luna").domain, "openai-codex");
+  assert.equal(attributeDomain("openai-codex/gpt-5.6-luna").domain, "openai-codex");
+  assert.equal(attributeDomain("cliproxyapi/gemini-3.8-flash-high").domain, "google-antigravity");
+  assert.equal(attributeDomain("anthropic/claude-opus-4-6").domain, "anthropic");
+  assert.equal(attributeDomain("some-unknown-provider/model").domain, "unknown");
+});
+
+test("checkOutputFloor enforces 32K only for code-producing roles", () => {
+  assert.equal(checkOutputFloor("developer", "16.4K").ok, false);
+  assert.equal(checkOutputFloor("tests-expert", "16.4K").ok, false);
+  assert.equal(checkOutputFloor("reviewer", "31K").ok, false);
+  assert.equal(checkOutputFloor("developer", "128K").ok, true);
+  assert.equal(checkOutputFloor("scout", "16.4K").ok, true);
+  assert.equal(checkOutputFloor("summarizer", "8K").ok, true);
+});
+
+test("allowanceFor reads the dollar-metered ceiling for a Go-plan model", () => {
+  const a = allowanceFor("opencode-go", "deepseek-v4.1-flash", allowances, "go");
+  assert.equal(a.kind, "dollar-metered");
+  assert.equal(a.monthlyUsd, 100);
+  assert.equal(a.window5hUsd, 20);
+  assert.equal(a.weekUsd, 50);
+  assert.equal(a.estRequestsPerMonth, 216670);
+});
+
+test("allowanceFor reports an opaque plan instead of inventing a number", () => {
+  const a = allowanceFor("openai-codex", "gpt-6-luna", allowances, "plus");
+  assert.equal(a.kind, "opaque");
+  assert.equal(a.monthlyUsd, null);
+  assert.deepEqual(a.windows, ["5h", "week"]);
+  assert.equal(a.chokepoint, true);
+});
+
+test("buildQuotaSnapshot flags role routes that land on a single-account chokepoint or a floor violation", () => {
+  const snapshot = buildQuotaSnapshot({
+    allowances,
+    plan: { openai: "plus", anthropic: "unknown" },
+    ha: {
+      activeGroup: "development",
+      groups: {
+        development: { entries: [{ id: "cliproxyapi/gpt-6-luna" }, { id: "opencode-go/deepseek-v4.1-flash" }] },
+      },
+      credentials: { "openai-codex": ["primary"], anthropic: ["primary"], "opencode-go": ["primary"] },
+    },
+    inventory: {
+      roles: [
+        { role: "developer", model: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", maxOut: "16.4K" },
+        { role: "reviewer", model: "cliproxyapi/gpt-6-luna", effort: "high", maxOut: "128K" },
+      ],
+    },
+  });
+  const dev = snapshot.roles.find((r) => r.role === "developer");
+  const rev = snapshot.roles.find((r) => r.role === "reviewer");
+  assert.equal(dev.domain, "opencode-go");
+  assert.equal(dev.floor.ok, false);
+  assert.equal(rev.domain, "openai-codex");
+  assert.equal(rev.allowance.kind, "opaque");
+  assert.equal(rev.chokepoint, true);
+  assert.equal(snapshot.domains["anthropic"].plan, "unknown");
+});
+
+test("renderQuotaTable stays markdown and leaks no credential material", () => {
+  const snapshot = buildQuotaSnapshot({
+    allowances,
+    plan: { openai: "plus", anthropic: "unknown" },
+    ha: { groups: {}, credentials: {} },
+    inventory: { roles: [{ role: "developer", model: "opencode-go/gpt-6-luna", effort: "high", maxOut: "128K" }] },
+  });
+  const table = renderQuotaTable(snapshot);
+  assert.match(table, /^\| Role \| Route \|/m);
+  assert.match(table, /UNKNOWN/);
+  assert.doesNotMatch(table, /oc_sk_|cpa_|api-key/);
+});
+
+test("openaiPlanFromJwt reads the plan claim and never throws on junk", async () => {
+  const { openaiPlanFromJwt } = await import("./plan-status.mjs");
+  const payload = Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_plan_type: "plus" } })).toString("base64url");
+  assert.equal(openaiPlanFromJwt(`h.${payload}.s`), "plus");
+  assert.equal(openaiPlanFromJwt("not-a-jwt"), "unknown");
+  assert.equal(openaiPlanFromJwt(undefined), "unknown");
+});
