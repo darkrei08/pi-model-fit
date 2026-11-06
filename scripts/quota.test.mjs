@@ -110,8 +110,8 @@ test("renderQuotaTable stays markdown and leaks no credential material", () => {
     ha: { groups: {}, credentials: {} },
     inventory: { roles: [{ role: "developer", model: "opencode-go/gpt-6-luna", effort: "high", maxOut: "128K" }] },
   });
-  const table = renderQuotaTable(snapshot);
-  assert.match(table, /^\| Role \| Route \|/m);
+  const table = renderQuotaTable(snapshot, 200);
+  assert.match(table, /^\| Role +\| Route +\|/m);
   assert.match(table, /UNKNOWN/);
   assert.doesNotMatch(table, /oc_sk_|cpa_|api-key/);
 });

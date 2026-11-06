@@ -31,10 +31,13 @@ const observations = {
 };
 const plans = { "opencode-go": "go", "openai-codex": "plus", anthropic: "max-5x" };
 
-test("matrix header reports both evidence dates and the required table shape", () => {
-  const rendered = renderMatrix([], { allowances, observations });
+test("matrix header reports both evidence dates and fits the requested width", () => {
+  const rendered = renderMatrix([], { allowances, observations, width: 200 });
   assert.match(rendered, /Allowance evidence: 2026-10-31; speed evidence: 2026-10-31/);
-  assert.match(rendered, /^\| Role \| Route \| Effort \| Domain \| Plan \| 5h \| Week \| Month \| \$\/1M in-out \| t\/s \| TTFT answer \(s\) \| Coding \| Floor \| Flags \|$/m);
+  assert.match(rendered, /^\| Role +\| Route +\| Effort +\|/m);
+  for (const line of renderMatrix([], { allowances, observations, width: 60 }).split("\n")) {
+    assert.ok(line.length <= 60, `line longer than 60: ${line}`);
+  }
 });
 
 test("dollar-metered row shows USD allowance, published price, and matching effort speed", () => {

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { compareHistory, loadHistory } from "./history.mjs";
+import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
 
 export function parseTokenCount(value) {
   const match = String(value ?? "").trim().match(/^(\d+(?:\.\d+)?)\s*([KkMm])?$/);
@@ -78,11 +79,26 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
   };
 }
 
-export function renderBenchmarkMarkdown(snapshot) {
-  const rows = snapshot.routes.map((row) => `| \`${row.route}\` | ${row.evidence.piListed} | ${row.evidence.entitled} | ${row.evidence.inference} | ${row.evidence.quota} | ${row.context.status} |`).join("\n");
-  const checks = Object.entries(snapshot.benchmarks).map(([name, value]) => `| ${name} | ${value.status} | ${value.method ?? value.reason} |`).join("\n");
+export function renderBenchmarkMarkdown(snapshot, width = terminalWidth()) {
+  const routeRows = snapshot.routes.map((row) => [
+    `\`${row.route}\``, row.evidence.piListed, row.evidence.entitled, row.evidence.inference, row.evidence.quota, row.context.status,
+  ]);
+  const routes = fitTable([
+    { header: "Route", max: 34 },
+    { header: "Pi-listed", max: 11, priority: 3 },
+    { header: "Entitled", max: 11, priority: 4 },
+    { header: "Inference", max: 11, priority: 2 },
+    { header: "Quota", max: 11, priority: 1 },
+    { header: "Context safety", max: 14, priority: 5 },
+  ], routeRows, width).join("\n");
+  const checks = fitTable([
+    { header: "Dimension", max: 26 },
+    { header: "Status", max: 12, priority: 1 },
+    { header: "Method or reason", max: 60, priority: 2 },
+  ], Object.entries(snapshot.benchmarks).map(([name, value]) => [name, value.status, value.method ?? value.reason]), width).join("\n");
   const history = snapshot.history.previous.map((item) => `- ${item.date}`).join("\n") || "- None available";
-  return `# Pi Model Fit Benchmark Snapshot (${snapshot.generatedAt.slice(0, 10)})\n\nGenerated: \`${snapshot.generatedAt}\`\n\n${snapshot.methodology}\n\n## Route evidence\n\n| Route | Pi-listed | Entitled | Inference | Quota | Context safety |\n|---|---|---|---|---|---|\n${rows || "| None | - | - | - | - | - |"}\n\n## Benchmark dimensions\n\n| Dimension | Status | Method or reason |\n|---|---|---|\n${checks}\n\n## Historical comparison\n\nPrevious local versions:\n${history}\n\nMissing prior versions: ${snapshot.history.missingVersions}\n`;
+  const document = `# Pi Model Fit Benchmark Snapshot (${snapshot.generatedAt.slice(0, 10)})\n\nGenerated: \`${snapshot.generatedAt}\`\n\n${snapshot.methodology}\n\n## Route evidence\n\n${routes || "| None |"}\n\n## Benchmark dimensions\n\n${checks}\n\n## Historical comparison\n\nPrevious local versions:\n${history}\n\nMissing prior versions: ${snapshot.history.missingVersions}\n`;
+  return wrapBlock(document, width);
 }
 
 function cli() {
@@ -96,7 +112,7 @@ function cli() {
   const preflight = preflightPath ? JSON.parse(readFileSync(preflightPath, "utf8")) : JSON.parse(execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json"], { encoding: "utf8" }));
   const reportsDir = join(dirname(import.meta.dirname), "reports");
   const snapshot = buildBenchmarkSnapshot({ inventory, preflight, reportsDir });
-  const result = json ? JSON.stringify(snapshot, null, 1) : renderBenchmarkMarkdown(snapshot);
+  const result = json ? JSON.stringify(snapshot, null, 1) : renderBenchmarkMarkdown(snapshot, terminalWidth(args));
   if (out) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, `${result}\n`); }
   else process.stdout.write(`${result}\n`);
 }

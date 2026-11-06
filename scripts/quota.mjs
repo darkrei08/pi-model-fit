@@ -150,42 +150,61 @@ export function buildQuotaSnapshot({ allowances, plan = {}, ha = {}, inventory =
   return { capturedAt: allowances?.capturedAt ?? null, plan, activeGroup: ha?.activeGroup ?? null, groups: ha?.groups ?? {}, domains, roles };
 }
 
-const cell = (v) => String(v ?? "—").replace(/\|/g, "\\|");
+import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
+
+const cell = (v) => String(v ?? "—").replace(/\|/g, "/");
 
 function allowanceCell(a) {
   if (a.kind === "dollar-metered") {
     if (a.monthlyUsd === null) return "UNVERIFIED";
-    return `$${a.monthlyUsd}/mo (5h $${a.window5hUsd}, wk $${a.weekUsd})`;
+    return `$${a.monthlyUsd}/mo 5h$${a.window5hUsd} wk$${a.weekUsd}`;
   }
   if (a.kind === "opaque") return `opaque (${a.windows.join("+") || "UNKNOWN"})`;
   return "UNKNOWN";
 }
 
-export function renderQuotaTable(snapshot) {
-  const lines = [];
-  lines.push("| Role | Route | Effort | Max out | Domain | Allowance | Floor | Flag |");
-  lines.push("|---|---|---|---|---|---|---|---|");
-  for (const r of snapshot.roles) {
-    const flag = [r.chokepoint ? "single-account chokepoint" : null, r.floor.ok === false ? `output < ${FLOOR_TOKENS}` : null]
-      .filter(Boolean)
-      .join(", ");
-    lines.push(
-      `| ${cell(r.role)} | \`${cell(r.model)}\` | ${cell(r.effort)} | ${cell(r.maxOut)} | ${cell(r.domain)} | ${cell(allowanceCell(r.allowance))} | ${
-        r.floor.required ? (r.floor.unknown ? "UNKNOWN" : r.floor.ok ? "ok" : "FAIL") : "n/a"
-      } | ${flag ? cell(flag) : "—"} |`,
-    );
-  }
-  lines.push("");
-  lines.push("| Domain | Kind | Plan | Accounts | Allowance evidence | Note |");
-  lines.push("|---|---|---|---|---|---|");
-  for (const [name, d] of Object.entries(snapshot.domains)) {
-    const evidence = d.kind === "dollar-metered" ? "published monthly USD per model" : d.kind === "opaque" ? "no published token quota" : "UNKNOWN";
-    const note = d.localState ?? (d.chokepoint ? "single account: every route on this domain competes" : d.billingBoundary ?? d.source ?? "—");
-    lines.push(`| ${cell(name)} | ${cell(d.kind)} | ${cell(d.plan === "unknown" ? "UNKNOWN" : d.plan)} | ${cell(d.accounts ?? d.configuredCredentials ?? "—")} | ${cell(evidence)} | ${cell(note)} |`);
-  }
+const roleColumns = [
+  { header: "Role", max: 20 },
+  { header: "Route", max: 26 },
+  { header: "Effort", max: 6, priority: 3 },
+  { header: "Allowance", max: 24, priority: 1 },
+  { header: "Floor", max: 8, priority: 2 },
+  { header: "Max out", max: 8, priority: 4 },
+  { header: "Flag", max: 22, priority: 5 },
+  { header: "Domain", max: 18, priority: 6 },
+];
+
+const domainColumns = [
+  { header: "Domain", max: 18 },
+  { header: "Plan", max: 9, priority: 2 },
+  { header: "Kind", max: 14, priority: 3 },
+  { header: "Accounts", max: 8, priority: 1 },
+  { header: "Evidence", max: 28, priority: 4 },
+  { header: "Note", max: 40, priority: 5 },
+];
+
+export function renderQuotaTable(snapshot, width = terminalWidth()) {
+  const roleRows = snapshot.roles.map((r) => [
+    cell(r.role),
+    cell(r.model),
+    cell(r.effort),
+    cell(allowanceCell(r.allowance)),
+    r.floor.required ? (r.floor.unknown ? "UNKNOWN" : r.floor.ok ? "ok" : "FAIL") : "n/a",
+    cell(r.maxOut),
+    cell([r.chokepoint ? "single-account chokepoint" : null, r.floor.ok === false ? `output < ${FLOOR_TOKENS}` : null].filter(Boolean).join(", ") || "—"),
+    cell(r.domain),
+  ]);
+  const domainRows = Object.entries(snapshot.domains).map(([name, d]) => [
+    cell(name),
+    cell(d.plan === "unknown" ? "UNKNOWN" : d.plan),
+    cell(d.kind),
+    cell(d.accounts ?? d.configuredCredentials ?? "—"),
+    cell(d.kind === "dollar-metered" ? "published monthly USD per model" : d.kind === "opaque" ? "no published token quota" : "UNKNOWN"),
+    cell(d.localState ?? (d.chokepoint ? "single account: every route on this domain competes" : d.billingBoundary ?? d.source ?? "—")),
+  ]);
+  const lines = [...fitTable(roleColumns, roleRows, width), "", ...fitTable(domainColumns, domainRows, width)];
   if (snapshot.capturedAt) {
-    lines.push("");
-    lines.push(`Allowance evidence captured ${snapshot.capturedAt}. Dollar figures are vendor-published spending allowances, not token quotas.`);
+    lines.push("", ...wrapWords(`Allowance evidence captured ${snapshot.capturedAt}. Dollar figures are vendor-published spending allowances, not token quotas.`, width));
   }
   return lines.join("\n");
 }
@@ -224,7 +243,7 @@ if (import.meta.main ?? process.argv[1]?.endsWith("quota.mjs")) {
   const ha = existsSync(haPath) ? redact(readJson(haPath)) : {};
   const snapshot = buildQuotaSnapshot({ allowances, plan, ha: shapeHa(ha), inventory });
   if (process.argv.includes("--json")) console.log(JSON.stringify(snapshot, null, 1));
-  else console.log(renderQuotaTable(snapshot));
+  else console.log(renderQuotaTable(snapshot, terminalWidth(process.argv.slice(2))));
 }
 
 // ha.json carries OAuth refresh tokens and API keys; keep only shape and identifiers.
