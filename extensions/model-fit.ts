@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import { frame, layoutText } from "../scripts/lib/table.mjs";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "..");
@@ -20,38 +21,12 @@ const menu = [
   back,
 ];
 
-const PAGE = 18;
+const PAGE = 12;
 
-export function clip(text: string, width: number): string {
-  return text.length <= width ? text : `${text.slice(0, Math.max(width - 1, 0))}…`;
-}
 
-// Table rows are clipped, never wrapped: a wrapped row is what makes a pane look corrupted.
-// Prose wraps on word boundaries.
-export function layout(text: string, width: number): string[] {
-  return text.split("\n").flatMap((line) => {
-    if (line.startsWith("|") || line.length <= width) return [clip(line, width)];
-    const out: string[] = [];
-    let current = "";
-    for (const word of line.split(/\s+/).filter(Boolean)) {
-      // A word wider than the pane is cut; never let it overflow the row.
-      const pieces = word.length > width ? word.match(new RegExp(`.{1,${width}}`, "g")) ?? [word] : [word];
-      for (const piece of pieces) {
-        if (!current) current = piece;
-        else if (current.length + 1 + piece.length <= width) current += ` ${piece}`;
-        else {
-          out.push(current);
-          current = piece;
-        }
-      }
-    }
-    if (current) out.push(current);
-    return out;
-  });
-}
-
-async function runScript(script: string, args: string[] = []): Promise<string> {
-  const { stdout } = await exec("node", [`scripts/${script}.mjs`, ...args], {
+async function runScript(script: string, args: string[], width: number): Promise<string> {
+  // The table is fitted to the panel it lands in, using the width the viewer actually renders.
+  const { stdout } = await exec("node", [`scripts/${script}.mjs`, ...args, "--width", String(width)], {
     cwd: root,
     encoding: "utf8",
     timeout: 30_000,
@@ -61,9 +36,12 @@ async function runScript(script: string, args: string[] = []): Promise<string> {
 }
 
 function effortSummary(markdown: string): string {
-  const section = markdown.match(/^## 3\. Effort policy per domain\s*\n([\s\S]*?)(?=^## |\s*$)/m)?.[1] ?? "";
+  const heading = "## 3. Effort policy per domain";
+  const start = markdown.indexOf(heading);
+  const section = start < 0 ? "" : markdown.slice(start + heading.length).split("\n## ")[0];
   const rows = section.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("|---"));
   const policies = rows.slice(1).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
+  if (!policies.length) return "Effort policy: not readable from references/plan-quota-matrix.md";
   return [
     `Default: ${policies.map(([domain, value]) => `${domain}: ${value}`).join("; ")}`,
     `Raise to high: ${policies.map(([domain, , value]) => `${domain}: ${value}`).join("; ")}`,
@@ -93,11 +71,14 @@ async function requestReportDate(ctx: ExtensionCommandContext): Promise<string |
 
 async function latestReport(): Promise<{ path: string; excerpt: string } | undefined> {
   const reports = await readdir(join(root, "reports"));
-  const latest = reports.filter((name) => /^\d{4}-\d{2}-\d{2}.*\.md$/.test(name)).sort().at(-1);
+  // Prefer the dated update report; a suffixed comparison or snapshot is a fallback only.
+  const dated = reports.filter((name) => /^\d{4}-\d{2}-\d{2}\.md$/.test(name)).sort();
+  const any = reports.filter((name) => /^\d{4}-\d{2}-\d{2}.*\.md$/.test(name)).sort();
+  const latest = dated.at(-1) ?? any.at(-1);
   if (!latest) return undefined;
   const path = join("reports", latest);
   const content = await readFile(join(root, path), "utf8");
-  return { path, excerpt: content.split(/\r?\n/).slice(0, 15).join("\n") };
+  return { path, excerpt: content.trimEnd() };
 }
 
 export default function (pi: ExtensionAPI): void {
@@ -109,16 +90,28 @@ export default function (pi: ExtensionAPI): void {
         return;
       }
 
-      const showText = async (title: string, text: string): Promise<void> => {
+      // The panel width is known only when the viewer renders, so the content is loaded there:
+      // a table pre-rendered at a guessed width would be clipped by the box it lands in.
+      const showText = async (title: string, load: (width: number) => Promise<string>): Promise<void> => {
         await ctx.ui.custom<void>((tui, theme, keybindings, done) => {
           let offset = 0;
+          let body: string[] | null = null;
+          let requested = false;
           return {
             render(width) {
-              const lines = layout(text, width);
+              if (!body && !requested) {
+                requested = true;
+                load(Math.max(width - 4, 20))
+                  .then((text) => { body = layoutText(text, Math.max(width - 4, 16)); })
+                  .catch((error: unknown) => { body = [`Failed to load: ${error instanceof Error ? error.message : String(error)}`]; })
+                  .finally(() => tui.requestRender());
+                return frame(title, ["loading…"], "", width);
+              }
+              const lines = body ?? ["loading…"];
               const pages = Math.max(1, Math.ceil(lines.length / PAGE));
               offset = Math.min(offset, (pages - 1) * PAGE);
-              const footer = `page ${Math.floor(offset / PAGE) + 1}/${pages} · up/down or j/k · space/b page · Enter back`;
-              return [theme.fg("accent", clip(title, width)), ...lines.slice(offset, offset + PAGE), theme.fg("dim", clip(footer, width))];
+              const footer = `page ${Math.floor(offset / PAGE) + 1}/${pages} · ↑↓ or j/k · space/b page · Enter back`;
+              return frame(title, lines.slice(offset, offset + PAGE), footer, width);
             },
             handleInput(data) {
               if (keybindings.matches(data, "tui.select.cancel") || keybindings.matches(data, "tui.select.confirm")) {
@@ -143,19 +136,21 @@ export default function (pi: ExtensionAPI): void {
 
         try {
           if (choice === menu[0]) {
-            await showText(choice, await runScript("doctor"));
+            await showText(choice, (width) => runScript("doctor", [], width));
           } else if (choice === menu[1]) {
-            await showText(choice, await runScript("matrix", ["--table"]));
+            await showText(choice, (width) => runScript("matrix", ["--table"], width));
           } else if (choice === menu[2]) {
-            const [quota, policy] = await Promise.all([
-              runScript("quota", ["--table"]),
-              readFile(join(root, "references", "plan-quota-matrix.md"), "utf8").then(effortSummary),
-            ]);
-            await showText(choice, `Quota table\n${quota}\n\nEffort policy\n${policy}`);
+            await showText(choice, async (width) => {
+              const [quota, policy] = await Promise.all([
+                runScript("quota", ["--table"], width),
+                readFile(join(root, "references", "plan-quota-matrix.md"), "utf8").then(effortSummary),
+              ]);
+              return `Quota table\n${quota}\n\nEffort policy\n${policy}`;
+            });
           } else if (choice === menu[3]) {
-            await showText(choice, await runScript("usage", ["--table"]));
+            await showText(choice, (width) => runScript("usage", ["--table"], width));
           } else if (choice === menu[4]) {
-            await showText(choice, await runScript("prices"));
+            await showText(choice, (width) => runScript("prices", [], width));
           } else if (choice === menu[5]) {
             const date = await requestReportDate(ctx);
             if (!date) continue;
@@ -171,7 +166,7 @@ export default function (pi: ExtensionAPI): void {
               ctx.ui.notify("No dated Markdown reports found", "warning");
               continue;
             }
-            await showText(report.path, report.excerpt);
+            await showText(report.path, async () => report.excerpt);
           }
         } catch (error) {
           const message = error instanceof Error ? error.message.split("\n", 1)[0] : String(error);

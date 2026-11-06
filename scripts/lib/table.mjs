@@ -13,20 +13,27 @@ export function terminalWidth(args = [], fallback = 100) {
 }
 
 export function truncate(text, width) {
-  const value = String(text ?? "");
-  if (value.length <= width) return value;
-  if (width <= 1) return value.slice(0, width);
-  return `${value.slice(0, width - 1)}…`;
+  // Count code points, not UTF-16 units: slicing by unit can split a surrogate pair.
+  const chars = Array.from(String(text ?? ""));
+  if (chars.length <= width) return chars.join("");
+  if (width <= 1) return chars.slice(0, Math.max(width, 0)).join("");
+  return `${chars.slice(0, width - 1).join("")}…`;
 }
+
+const widthOf = (text) => Array.from(String(text)).length;
 
 export function wrapWords(text, width = terminalWidth()) {
   const lines = [];
   let current = "";
   for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    // A single word wider than the pane is cut, not allowed to overflow the line.
-    for (const piece of word.length > width ? word.match(new RegExp(`.{1,${width}}`, "g")) ?? [word] : [word]) {
+    // A single word wider than the pane is cut by code point, not allowed to overflow the line.
+    const chars = Array.from(word);
+    const pieces = chars.length > width
+      ? Array.from({ length: Math.ceil(chars.length / Math.max(width, 1)) }, (_, index) => chars.slice(index * width, (index + 1) * width).join(""))
+      : [word];
+    for (const piece of pieces) {
       if (!current) current = piece;
-      else if (current.length + 1 + piece.length <= width) current += ` ${piece}`;
+      else if (widthOf(current) + 1 + widthOf(piece) <= width) current += ` ${piece}`;
       else {
         lines.push(current);
         current = piece;
@@ -35,6 +42,30 @@ export function wrapWords(text, width = terminalWidth()) {
   }
   if (current) lines.push(current);
   return lines;
+}
+
+// Layout one block of text as a boxed panel: same width on every line, table rows clipped to
+// the panel interior, prose wrapped on word boundaries.
+export function layoutText(text, width = terminalWidth()) {
+  return String(text).split("\n").flatMap((line) => (line.startsWith("|") || line.length <= width ? [truncate(line, width)] : wrapWords(line, width)));
+}
+
+export function frame(title, body, footer, width) {
+  // Below 16 columns a border would cost more room than it frames: stay plain and stay in width.
+  const total = Math.max(Math.floor(width ?? 0), 0);
+  const plain = (text) => truncate(text, total);
+  if (total < 16) return [plain(title), ...body.map(plain), plain(footer)];
+  const inner = total - 4;
+  const heading = ` ${truncate(title, Math.max(inner - 4, 1))} `;
+  const fill = (length) => "─".repeat(Math.max(length, 0));
+  const row = (text) => `│ ${truncate(text, inner)}${" ".repeat(Math.max(inner - widthOf(truncate(text, inner)), 0))} │`;
+  return [
+    `╭─${heading}${fill(total - 3 - widthOf(heading))}╮`,
+    ...body.map(row),
+    `├${fill(total - 2)}┤`,
+    row(footer),
+    `╰${fill(total - 2)}╯`,
+  ];
 }
 
 // Wrap the prose of a rendered document while leaving table rows intact.
@@ -46,7 +77,7 @@ function measure(columns, rows) {
   // Columns keep their original row index after a drop, so measure by that index, not by position.
   return columns.map((column, position) => {
     const index = column.index ?? position;
-    const natural = Math.max(column.header.length, ...rows.map((row) => String(row[index] ?? "").length), MIN_COLUMN);
+    const natural = Math.max(Array.from(column.header).length, ...rows.map((row) => Array.from(String(row[index] ?? "")).length), MIN_COLUMN);
     return column.max ? Math.min(natural, Math.max(column.max, MIN_COLUMN)) : natural;
   });
 }
@@ -58,7 +89,9 @@ function totalWidth(widths) {
 
 function pad(text, width, align) {
   const value = truncate(text, width);
-  return align === "right" ? value.padStart(width) : value.padEnd(width);
+  const room = width - Array.from(value).length;
+  const fill = " ".repeat(Math.max(room, 0));
+  return align === "right" ? `${fill}${value}` : `${value}${fill}`;
 }
 
 // Exposed for the geometry test: a dropped column must not influence the widths of the columns
@@ -80,8 +113,17 @@ export function columnGeometry(columns, rows, width = terminalWidth()) {
 
   while (totalWidth(widths) > width) {
     const widest = widths.reduce((best, value, index) => (value > widths[best] ? index : best), 0);
-    if (widths[widest] <= MIN_COLUMN) break;
+    // Correctness first: narrowing may go below a readable column, but a line wider than the
+    // terminal is never acceptable.
+    if (widths[widest] <= 1) break;
     widths[widest] -= 1;
+  }
+
+  // A set of undroppable columns can still be too wide at one character each: give up the
+  // rightmost ones rather than print past the terminal.
+  while (totalWidth(widths) > width && kept.length > 1) {
+    kept = kept.slice(0, -1);
+    widths = widths.slice(0, -1);
   }
 
   return { headers: kept.map((column) => column.header), widths, kept };
