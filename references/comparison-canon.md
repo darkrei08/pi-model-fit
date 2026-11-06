@@ -45,8 +45,8 @@ One row per model, split across three tables so every parameter listed above app
 | Model | Pi route | Effort levels accepted | Domain / plan | Context | Max out | Decode t/s | TTFT answer (s) | Coding | Intel. |
 |---|---|---|---|---|---|---|---|---|---|
 | `deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | low, high, max | opencode-go / Go | 1M | 384K | 182 (high), 256 (off) | UNKNOWN (no measurement read) | 56.6 | UNKNOWN |
-| `gpt-6-luna` | `cliproxyapi/gpt-6-luna` | off, low, medium, high, xhigh, max | openai-codex / Plus | 272K | 128K | 121 | 11.6 (high), 73.5 (max) | 57.4 | UNKNOWN |
-| `gpt-6-sol` | `cliproxyapi/gpt-6-sol` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 272K | 128K | 99 (high), 114 (max) | 9.0 (high), 100.9 (max) | UNKNOWN | UNKNOWN |
+| `gpt-6-luna` | `cliproxyapi/gpt-6-luna` | off, low, medium, high, xhigh, max | openai-codex / Plus | 272K | 128K | 121 (high), 118 (max) | 11.6 (high), 97.7 (max) | TB4 13% | 28 |
+| `gpt-6-sol` | `cliproxyapi/gpt-6-sol` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 272K | 128K | 99 (high), 114 (max) | 9.0 (high), 100.9 (max) | TB4 44% | UNKNOWN |
 | `gpt-6.1-sol` | `cliproxyapi/gpt-6.1-sol` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 500K | 128K | 79 (max) | 315 (max) | UNKNOWN | 55 |
 | `gpt-5.6-luna` | `cliproxyapi/gpt-5.6-luna` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 272K | 128K | 125 | 120 (max) | 75 (older index) | 37 |
 | `gemini-3.8-flash-high` | `cliproxyapi/gemini-3.8-flash-high` | low, medium, high | google-antigravity / UNKNOWN (per-account) | 1M | 65.5K | 120 | UNKNOWN | UNKNOWN | 41 or 59 (disputed) |
@@ -60,7 +60,7 @@ One row per model, split across three tables so every parameter listed above app
 |---|---|---|---|---|---|---|
 | `deepseek-v4.1-flash` | $0.15/$0.60 | $0.003 / UNKNOWN | $0.30/$1.20, 01-04 and 06-10 UTC weekdays | $100 | 5h $20 / wk $50 / mo $100 | 216,670 |
 | `gpt-6-luna` | $0.10/$0.50 up to 272K | $0.01 / $0.125 | $0.20/$0.75 above 272K | $15 | 5h $3 / wk $7.50 | 21,130 |
-| `gpt-6-sol` | UNKNOWN (Codex plan, opaque) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
+| `gpt-6-sol` | API list $2.00/$10.00 (cache hit $0.20); Codex plan cost opaque | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
 | `gpt-6.1-sol` | UNKNOWN (Codex plan, opaque) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
 | `gpt-5.6-luna` | $0.20/$1.20 up to 272K | $0.02 / $0.25 | $0.40/$1.80 above 272K | $15 | 5h $3 / wk $7.50 | 10,250 |
 | `gemini-3.8-flash-high` | UNKNOWN (gateway catalog $0.75/$3.75; plan cost opaque) | $0.075 / UNKNOWN | none published | UNKNOWN | 5h + week (Pro/Ultra) | UNKNOWN |
@@ -73,8 +73,8 @@ One row per model, split across three tables so every parameter listed above app
 | Model | Retention / training use | Evidence state | Confidence |
 |---|---|---|---|
 | `deepseek-v4.1-flash` | 0 days, ZDR renewed monthly through 2026-11-30 | Pi-listed, inference-verified locally, quota priced not verified | measured |
-| `gpt-6-luna` | 30 days abuse-monitoring logs | Pi-listed, inference-verified locally, entitlement and quota UNVERIFIED | measured |
-| `gpt-6-sol` | 30 days abuse-monitoring (OpenAI policy) | Pi-listed, inference-verified locally, quota UNVERIFIED | speed measured, price unknown |
+| `gpt-6-luna` | 30 days abuse-monitoring logs | Pi-listed, inference-verified locally, entitlement and quota UNVERIFIED | measured; coding index 57.4 is from an older index, current Intelligence Index is 28 |
+| `gpt-6-sol` | 30 days abuse-monitoring (OpenAI policy) | Pi-listed, inference-verified locally, quota UNVERIFIED | measured speed and Terminal-Bench 4 |
 | `gpt-6.1-sol` | 30 days abuse-monitoring (OpenAI policy) | Pi-listed, no local dispatch recorded, quota UNVERIFIED | measured speed |
 | `gpt-5.6-luna` | 30 days abuse-monitoring | Pi-listed, inference-verified locally, quota UNVERIFIED | index version differs |
 | `gemini-3.8-flash-high` | 0 days (Antigravity terms) | Pi-listed, inference-verified locally, quota UNVERIFIED | disputed |
@@ -106,3 +106,13 @@ One line per assignment: what runs, why, what the evidence actually proves, and 
 The snapshot is a reading, not a source. Refresh it only through the research stack defined in [`research-toolchain.md`](research-toolchain.md), and only with the interactive comparison pages read in their real state: set the vendor's own filters, pick the same effort level on both sides, expand the same columns, then record the filter state next to the numbers. A comparison captured from a default page view is not comparable with one captured from a filtered view, and both must say which they were.
 
 Every refresh ends with: the dated table in this file (or a `reports/<date>-comparison.md` when the day's read matters more than the canon), `model-observations.json` updated, and `matrix --table` regenerated. A parameter that could not be read stays `UNKNOWN` and is listed in the report's open items.
+
+## 5. Research log
+
+Each entry records how a number was obtained, because the same page read two ways is not the same evidence.
+
+| Date | Source | Layer used | State captured | What changed |
+|---|---|---|---|---|
+| 2026-10-31 | Artificial Analysis, Sol vs Luna comparison | BrowserOS Neo (Firecrawl scrape failed on this page: internal error; `firecrawl_interact` unavailable without database auth) | Max effort on both sides, default page view, no filters changed | GPT-6 Luna: Intelligence Index **28**, Terminal-Bench 4.0 **13%**, TTFT-answer at Max **97.7 s**. GPT-6 Sol: Terminal-Bench 4.0 **44%**, HLE-Diamond 45%, list $2.00/$10.00. Luna's standalone coding score of 57.4 comes from an older index and is not comparable with 28. |
+
+The consequence is not cosmetic: on the only agentic benchmark both models share, Sol is more than three times Luna. Luna stays the cheap route; Sol is the route for review and terminal work when the Codex window allows it.
