@@ -13,11 +13,42 @@ const menu = [
   "Toolchain check (crawl, CDP, browser)",
   "Role matrix: plan, quota, cost, speed",
   "Subscriptions and quotas",
+  "Observed usage vs plan windows",
   "Cost sync: models.dev, LiteLLM, pi.dev",
   "Research for a date",
   "Latest report",
   back,
 ];
+
+const PAGE = 18;
+
+export function clip(text: string, width: number): string {
+  return text.length <= width ? text : `${text.slice(0, Math.max(width - 1, 0))}…`;
+}
+
+// Table rows are clipped, never wrapped: a wrapped row is what makes a pane look corrupted.
+// Prose wraps on word boundaries.
+export function layout(text: string, width: number): string[] {
+  return text.split("\n").flatMap((line) => {
+    if (line.startsWith("|") || line.length <= width) return [clip(line, width)];
+    const out: string[] = [];
+    let current = "";
+    for (const word of line.split(/\s+/).filter(Boolean)) {
+      // A word wider than the pane is cut; never let it overflow the row.
+      const pieces = word.length > width ? word.match(new RegExp(`.{1,${width}}`, "g")) ?? [word] : [word];
+      for (const piece of pieces) {
+        if (!current) current = piece;
+        else if (current.length + 1 + piece.length <= width) current += ` ${piece}`;
+        else {
+          out.push(current);
+          current = piece;
+        }
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  });
+}
 
 async function runScript(script: string, args: string[] = []): Promise<string> {
   const { stdout } = await exec("node", [`scripts/${script}.mjs`, ...args], {
@@ -81,25 +112,26 @@ export default function (pi: ExtensionAPI): void {
       const showText = async (title: string, text: string): Promise<void> => {
         await ctx.ui.custom<void>((tui, theme, keybindings, done) => {
           let offset = 0;
-          const wrap = (width: number): string[] => text.split("\n").flatMap((line) => {
-            const chunks = line.match(new RegExp(`.{1,${Math.max(width, 1)}}`, "g"));
-            return chunks?.length ? chunks : [""];
-          });
           return {
             render(width) {
-              const lines = wrap(width);
-              offset = Math.min(offset, Math.max(0, lines.length - 1));
-              return [theme.fg("accent", title), ...lines.slice(offset, offset + 20), theme.fg("dim", "up/down scroll, Enter/Escape/Ctrl-C: Back")];
+              const lines = layout(text, width);
+              const pages = Math.max(1, Math.ceil(lines.length / PAGE));
+              offset = Math.min(offset, (pages - 1) * PAGE);
+              const footer = `page ${Math.floor(offset / PAGE) + 1}/${pages} · up/down or j/k · space/b page · Enter back`;
+              return [theme.fg("accent", clip(title, width)), ...lines.slice(offset, offset + PAGE), theme.fg("dim", clip(footer, width))];
             },
             handleInput(data) {
               if (keybindings.matches(data, "tui.select.cancel") || keybindings.matches(data, "tui.select.confirm")) {
                 done();
                 return;
               }
-              if (keybindings.matches(data, "tui.select.up")) offset = Math.max(0, offset - 1);
-              else if (keybindings.matches(data, "tui.select.down")) offset += 1;
+              const before = offset;
+              if (keybindings.matches(data, "tui.select.up") || data === "k" || data === "\u001b[A") offset = Math.max(0, offset - 1);
+              else if (keybindings.matches(data, "tui.select.down") || data === "j" || data === "\u001b[B") offset += 1;
+              else if (data === " " || data === "n" || data === "\u001b[6~") offset += PAGE;
+              else if (data === "b" || data === "p") offset = Math.max(0, offset - PAGE);
               else return;
-              tui.requestRender();
+              if (offset !== before) tui.requestRender();
             },
           };
         });
@@ -121,8 +153,10 @@ export default function (pi: ExtensionAPI): void {
             ]);
             await showText(choice, `Quota table\n${quota}\n\nEffort policy\n${policy}`);
           } else if (choice === menu[3]) {
-            await showText(choice, await runScript("prices"));
+            await showText(choice, await runScript("usage", ["--table"]));
           } else if (choice === menu[4]) {
+            await showText(choice, await runScript("prices"));
+          } else if (choice === menu[5]) {
             const date = await requestReportDate(ctx);
             if (!date) continue;
             const prompt = (await readFile(join(root, "prompts", "model-fit-refresh.md"), "utf8"))
@@ -131,7 +165,7 @@ export default function (pi: ExtensionAPI): void {
               .trim();
             pi.sendUserMessage(`Report date: ${date}. If reports/${date}.md already exists, treat it as the baseline and record what changed since.\n\n${prompt}`);
             return;
-          } else if (choice === menu[5]) {
+          } else if (choice === menu[6]) {
             const report = await latestReport();
             if (!report) {
               ctx.ui.notify("No dated Markdown reports found", "warning");
