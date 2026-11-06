@@ -26,21 +26,27 @@
       "confidence": "measured"
     },
     "gpt-6-luna": {
-      "decodeTps": { "high": 121, "max": 121 },
-      "ttftAnswerSeconds": { "high": 11.57, "max": 73.47 },
+      "decodeTps": { "high": 121, "max": 118 },
+      "ttftAnswerSeconds": { "high": 11.57, "max": 97.69 },
       "codingIndex": 57.4,
-      "intelligenceIndex": null,
-      "benchmarks": { "terminalBench4": 13.6, "vibeCode": 81.7 },
+      "intelligenceIndex": 28,
+      "benchmarks": { "terminalBench4": 13, "vibeCode": 81.7, "aaBriefcase": 1337, "automationBench": 53, "frontierCode2": 25, "hleDiamond": 22, "terminalBenchScience": 9 },
+      "costPerTaskUsd": 0.15,
+      "timePerTaskSeconds": 631.02,
       "source": "artificial-analysis",
-      "confidence": "measured"
+      "comparedAt": "2026-10-31 comparison page, Max effort selected, default page view (no filters changed)",
+      "confidence": "measured; the 57.4 coding index is from an older index version and is not comparable with the current Intelligence Index of 28"
     },
     "gpt-6-sol": {
       "decodeTps": { "high": 99, "max": 114 },
       "ttftAnswerSeconds": { "high": 8.98, "max": 100.86 },
       "codingIndex": null,
       "intelligenceIndex": null,
+      "benchmarks": { "terminalBench4": 44, "aaBriefcase": 1476, "automationBench": 62, "hleDiamond": 45, "terminalBenchScience": 30, "gdpPdf": 25 },
+      "pricePerMillion": { "input": 2, "output": 10, "cacheHit": 0.2 },
       "source": "artificial-analysis",
-      "confidence": "measured"
+      "comparedAt": "2026-10-31 comparison page, Max effort selected, default page view (no filters changed)",
+      "confidence": "measured; Intelligence Index still N/A on the page"
     },
     "gpt-6.1-sol": {
       "decodeTps": { "max": 79 },
