@@ -107,11 +107,13 @@ export default function (pi: ExtensionAPI): void {
                   .finally(() => tui.requestRender());
                 return frame(title, ["loading…"], "", width);
               }
-              const lines = body ?? ["loading…"];
-              const pages = Math.max(1, Math.ceil(lines.length / PAGE));
+              const bodyLines = body ?? ["loading…"];
+              const pages = Math.max(1, Math.ceil(bodyLines.length / PAGE));
               offset = Math.min(offset, (pages - 1) * PAGE);
               const footer = `page ${Math.floor(offset / PAGE) + 1}/${pages} · ↑↓ or j/k · space/b page · Enter back`;
-              return frame(title, lines.slice(offset, offset + PAGE), footer, width);
+              const lines = frame(title, bodyLines.slice(offset, offset + PAGE), footer, width);
+              const footerIndex = lines.length - 2;
+              return lines.map((line, index) => (index === 0 ? theme.fg("accent", line) : index === footerIndex ? theme.fg("dim", line) : line));
             },
             handleInput(data) {
               if (keybindings.matches(data, "tui.select.cancel") || keybindings.matches(data, "tui.select.confirm")) {

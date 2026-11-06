@@ -47,7 +47,7 @@ export function wrapWords(text, width = terminalWidth()) {
 // Layout one block of text as a boxed panel: same width on every line, table rows clipped to
 // the panel interior, prose wrapped on word boundaries.
 export function layoutText(text, width = terminalWidth()) {
-  return String(text).split("\n").flatMap((line) => (line.startsWith("|") || line.length <= width ? [truncate(line, width)] : wrapWords(line, width)));
+  return String(text).split("\n").flatMap((line) => (line.startsWith("|") || widthOf(line) <= width ? [truncate(line, width)] : wrapWords(line, width)));
 }
 
 export function frame(title, body, footer, width) {
@@ -70,7 +70,7 @@ export function frame(title, body, footer, width) {
 
 // Wrap the prose of a rendered document while leaving table rows intact.
 export function wrapBlock(text, width = terminalWidth()) {
-  return text.split("\n").flatMap((line) => (line.startsWith("|") || !line.trim() ? [line] : wrapWords(line, width))).join("\n");
+  return text.split("\n").flatMap((line) => (line.startsWith("|") || !line.trim() || widthOf(line) <= width ? [line] : wrapWords(line, width))).join("\n");
 }
 
 function measure(columns, rows) {
