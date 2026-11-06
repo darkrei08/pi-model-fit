@@ -1,9 +1,20 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparePrices } from "./prices.mjs";
+import { comparePrices, renderPrices } from "./prices.mjs";
 
 const price = { input: 1, output: 2 };
+
+const row = { model: "opencode-go/deepseek-v4.1-flash", local: "$0.15/$0.60", modelsDev: "$0.15/$0.60", litellm: "$0.15/$0.60", piDev: "$0.15/$0.60", verdict: "DIFF" };
+
+test("renderPrices fits the width and never hides a blocked verdict silently", () => {
+  const wide = renderPrices([row], 200);
+  assert.match(wide.split("\n")[0], /Verdict/);
+  const narrow = renderPrices([row], 40);
+  for (const line of narrow.split("\n")) assert.ok(line.length <= 40, line);
+  assert.doesNotMatch(narrow, /\| Verdict/);
+  assert.match(narrow.replace(/\s+/g, " "), /Verdict column dropped by width; run with --json/);
+});
 
 test("price comparison requires three present catalog prices for a match", () => {
   const matches = Object.fromEntries(["modelsDev", "litellm", "piDev"].map((key) => [key, { inputPerMillion: 1, outputPerMillion: 2 }]));
