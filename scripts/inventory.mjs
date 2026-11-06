@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseModelList } from "./preflight.mjs";
+import { fitTable, terminalWidth } from "./lib/table.mjs";
 
 const dir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 const json = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
@@ -103,16 +104,21 @@ const payload = {
 };
 
 // `--table` prints the deterministic role view that `/model-fit-roles` shows verbatim.
-const cell = (v) => String(v ?? "—").replace(/\|/g, "\\|");
-function renderRoleTable(data) {
-  const lines = [
-    "| Role | Route | Effort | Context | Max out | Listed |",
-    "|---|---|---|---|---|---|",
-    ...data.roles.map((r) =>
-      `| ${cell(r.role)} | \`${cell(r.model)}\` | ${cell(r.effort)} | ${cell(r.context)} | ${cell(r.maxOut)} | ${r.available ? "yes" : "NO"} |`,
-    ),
-  ];
-  return lines.join("\n");
+const cell = (v) => String(v ?? "—").replace(/\|/g, "/");
+const roleColumns = [
+  { header: "Role", max: 20 },
+  { header: "Route", max: 26 },
+  { header: "Effort", max: 6, priority: 2 },
+  { header: "Context", max: 9, priority: 1 },
+  { header: "Max out", max: 8, priority: 3 },
+  { header: "Listed", max: 6, priority: 4 },
+];
+function renderRoleTable(data, width = terminalWidth()) {
+  return fitTable(
+    roleColumns,
+    data.roles.map((r) => [cell(r.role), cell(r.model), cell(r.effort), cell(r.context), cell(r.maxOut), r.available ? "yes" : "NO"]),
+    width,
+  ).join("\n");
 }
 
-console.log(process.argv.includes("--table") ? renderRoleTable(payload) : JSON.stringify(payload, null, 1));
+console.log(process.argv.includes("--table") ? renderRoleTable(payload, terminalWidth(process.argv.slice(2))) : JSON.stringify(payload, null, 1));

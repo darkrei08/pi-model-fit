@@ -21,10 +21,22 @@ function priceCell(price) {
   return `$${Number(price.input).toFixed(2)}/$${Number(price.output).toFixed(2)}`;
 }
 
+function effortValue(map, effort) {
+  if (!map) return "—";
+  const exact = map[effort];
+  if (exact != null) return exact;
+  const measured = Object.entries(map).filter(([, value]) => value != null);
+  // One measured level is still evidence; show it with its level so it cannot be read as the
+  // requested effort.
+  return measured.length === 1 ? `${measured[0][1]} (${measured[0][0]})` : "—";
+}
+
 function observationFor(model, effort, observations) {
   const entry = observations?.models?.[model];
   if (!entry || !effort) return null;
-  const hasEvidence = entry.decodeTps?.[effort] != null || entry.ttftAnswerSeconds?.[effort] != null || entry.codingIndex != null;
+  const measured = (map) => map != null && Object.values(map).some((value) => value != null);
+  // Evidence for a different effort still counts as evidence; effortValue labels it.
+  const hasEvidence = measured(entry.decodeTps) || measured(entry.ttftAnswerSeconds) || entry.codingIndex != null || entry.benchmarks?.terminalBench4 != null;
   return hasEvidence ? entry : null;
 }
 
@@ -63,9 +75,10 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
       week: allowance.kind === "dollar-metered" ? money(allowance.weekUsd) : plan === "unknown" ? "UNKNOWN" : "not published",
       month: allowance.kind === "dollar-metered" ? money(allowance.monthlyUsd) : plan === "unknown" ? "UNKNOWN" : "not published",
       price: priceCell(allowance.price),
-      tps: observation?.decodeTps?.[role.effort] ?? "—",
-      ttft: observation?.ttftAnswerSeconds?.[role.effort] ?? "—",
+      tps: effortValue(observation?.decodeTps, role.effort),
+      ttft: effortValue(observation?.ttftAnswerSeconds, role.effort),
       coding: observation?.codingIndex ?? "—",
+      tb4: observation?.benchmarks?.terminalBench4 != null ? `${observation.benchmarks.terminalBench4}%` : "—",
       floor: !floor.required
         ? "n/a"
         : floor.unknown
@@ -76,26 +89,35 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
   });
 }
 
-const columns = [
-  ["role", "Role"], ["route", "Route"], ["effort", "Effort"], ["domain", "Domain"],
-  ["plan", "Plan"], ["window5h", "5h"], ["week", "Week"], ["month", "Month"],
-  ["price", "$/1M in-out"], ["tps", "t/s"], ["ttft", "TTFT answer (s)"], ["coding", "Coding"],
-  ["floor", "Floor"], ["flags", "Flags"],
-];
-const cell = (value) => String(value ?? "—").replace(/\|/g, "\\|");
+import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
 
-export function renderMatrix(rows, { allowances = allowanceData, observations = observationData } = {}) {
-  const header = `Allowance evidence: ${allowances.capturedAt ?? "UNKNOWN"}; speed evidence: ${observations.capturedAt ?? "UNKNOWN"}`;
-  const table = [
-    `| ${columns.map(([, title]) => title).join(" | ")} |`,
-    `| ${columns.map(() => "---").join(" | ")} |`,
-    ...rows.map((row) => `| ${columns.map(([key]) => cell(row[key])).join(" | ")} |`),
-  ];
+const columns = [
+  { key: "role", header: "Role", max: 20 },
+  { key: "route", header: "Route", max: 26 },
+  { key: "effort", header: "Effort", max: 6, priority: 1 },
+  { key: "plan", header: "Plan", max: 8, priority: 2 },
+  { key: "window5h", header: "5h", max: 10, priority: 5 },
+  { key: "tb4", header: "TB4", max: 5, priority: 3 },
+  { key: "floor", header: "Floor", max: 9, priority: 4 },
+  { key: "domain", header: "Domain", max: 18, priority: 6 },
+  { key: "price", header: "$/1M", max: 12, priority: 7 },
+  { key: "tps", header: "t/s", max: 6, priority: 9 },
+  { key: "ttft", header: "TTFT (s)", max: 9, priority: 10 },
+  { key: "coding", header: "Coding", max: 7, priority: 11 },
+  { key: "flags", header: "Flags", max: 24, priority: 12 },
+  { key: "week", header: "Week", max: 8, priority: 13 },
+  { key: "month", header: "Month", max: 8, priority: 14 },
+];
+const clean = (value) => String(value ?? "—").replace(/\|/g, "/");
+
+export function renderMatrix(rows, { allowances = allowanceData, observations = observationData, width = terminalWidth() } = {}) {
+  const header = wrapWords(`Allowance evidence: ${allowances.capturedAt ?? "UNKNOWN"}; speed evidence: ${observations.capturedAt ?? "UNKNOWN"}`, width).join("\n");
+  const table = fitTable(columns, rows.map((row) => columns.map((column) => clean(row[column.key]))), width);
   return `${header}\n${table.join("\n")}`;
 }
 
 function parseArgs(argv) {
-  const options = { json: argv.includes("--json"), table: argv.includes("--table"), aliases: argv.includes("--aliases"), role: null };
+  const options = { json: argv.includes("--json"), table: argv.includes("--table"), aliases: argv.includes("--aliases"), role: null, width: terminalWidth(argv) };
   const roleIndex = argv.indexOf("--role");
   if (roleIndex >= 0) options.role = argv[roleIndex + 1] ?? "";
   return options;
@@ -115,7 +137,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let rows = buildMatrixRows({ inventory, plans, includeAliases: options.aliases });
     if (options.role) rows = rows.filter((row) => row.role === options.role || row.role === `alias:${options.role}`);
     if (options.json) process.stdout.write(`${JSON.stringify({ evidence: `Allowance evidence: ${allowanceData.capturedAt ?? "UNKNOWN"}; speed evidence: ${observationData.capturedAt ?? "UNKNOWN"}`, capturedAt: allowanceData.capturedAt, speedCapturedAt: observationData.capturedAt, rows }, null, 2)}\n`);
-    else process.stdout.write(`${renderMatrix(rows)}\n`);
+    else process.stdout.write(`${renderMatrix(rows, { width: options.width })}\n`);
   } catch (error) {
     console.error(`matrix: ${String(error.message).split("\n", 1)[0]}`);
     process.exitCode = 1;

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowanceFor, attributeDomain } from "./quota.mjs";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
+import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const allowanceData = JSON.parse(readFileSync(join(root, "../references/plan-allowances.json"), "utf8"));
@@ -66,9 +67,24 @@ export function buildPriceRows({ inventory, allowances = allowanceData, catalogs
   });
 }
 
-export function renderPrices(rows) {
-  return [`| ${columns.join(" | ")} |`, `| ${columns.map(() => "---").join(" | ")} |`,
-    ...rows.map((row) => `| ${[row.model, row.local, row.modelsDev, row.litellm, row.piDev, row.verdict].map(cell).join(" | ")} |`)].join("\n");
+export function renderPrices(rows, width = terminalWidth()) {
+  const blocked = rows.some((row) => /DIFF/.test(row.verdict));
+  const render = (useVerdict) => fitTable(
+    [
+      { header: "Model", max: 34 },
+      { header: "Local $ in/out", max: 18 },
+      { header: "models.dev", max: 18, priority: 1 },
+      { header: "pi.dev", max: 18, priority: 2 },
+      { header: "LiteLLM", max: 18, priority: 3 },
+      ...(useVerdict ? [{ header: "Verdict", max: 26, priority: 4 }] : []),
+    ],
+    rows.map((row) => [cell(row.model), cell(row.local), cell(row.modelsDev), cell(row.piDev), cell(row.litellm), ...(useVerdict ? [cell(row.verdict)] : [])]),
+    width,
+  );
+  const lines = render(true);
+  // A blocked verdict is the reason to read this table; if fitting dropped it, say so.
+  if (blocked && !lines[0].includes("Verdict")) lines.push(...wrapWords("Verdict column dropped by width; run with --json for the per-route verdict.", width));
+  return lines.join("\n");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -88,7 +104,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const rows = buildPriceRows({ inventory, catalogs });
     const sources = [catalogs.modelsDev, catalogs.litellm, ...catalogs.piDev.providers].map(({ name, status, error }) => ({ name, status: status === "ok" ? "ok" : "skipped", ...(error ? { error } : {}) }));
     if (process.argv.includes("--json")) process.stdout.write(`${JSON.stringify({ accessedAt: catalogs.accessedAt, sources, rows }, null, 2)}\n`);
-    else process.stdout.write(`Catalog status: ${sources.map(({ name, status }) => `${name}=${status}`).join(", ")}\n${renderPrices(rows)}\n`);
+    else {
+      const width = terminalWidth(process.argv.slice(2));
+      const status = wrapWords(`Catalog status: ${sources.map(({ name, status }) => `${name}=${status}`).join(", ")}`, width).join("\n");
+      process.stdout.write(`${status}\n${renderPrices(rows, width)}\n`);
+    }
   } catch (error) {
     console.error(`prices: ${String(error.message).split("\n", 1)[0]}`);
     process.exitCode = 1;

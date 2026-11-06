@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import net from "node:net";
 import { promisify } from "node:util";
+import { truncate, wrapWords, terminalWidth } from "./lib/table.mjs";
 
 const exec = promisify(execFile);
 const timeoutMs = 2_000;
@@ -160,10 +161,11 @@ export async function runDoctor({ noNetwork = false } = {}) {
 }
 
 function parseArgs(args) {
-  const options = { json: false, noNetwork: false, layer: undefined };
+  const options = { json: false, noNetwork: false, layer: undefined, width: terminalWidth(args) };
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === "--json") options.json = true;
     else if (args[index] === "--no-network") options.noNetwork = true;
+    else if (args[index] === "--width") index += 1;
     else if (args[index] === "--layer") options.layer = args[++index];
     else throw new Error(`Unknown argument: ${args[index]}`);
   }
@@ -178,10 +180,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const selected = options.layer ? results.filter((entry) => entry.id === options.layer || entry.layer === options.layer) : results;
     if (options.json) process.stdout.write(`${JSON.stringify({ results: selected, verdict }, null, 2)}\n`);
     else {
+      const width = options.width;
       for (const { id, layer, state, target, evidence, consequence } of selected) {
-        process.stdout.write(`${state.toUpperCase().padEnd(7)} ${id} [${layer}] ${target}: ${evidence}. ${consequence}\n`);
+        // One probe, one physical line: a wrapped detail is what makes a narrow pane unreadable.
+        process.stdout.write(`${truncate(`${state.toUpperCase().padEnd(7)} ${id} [${layer}] ${target}: ${evidence}. ${consequence}`, width)}\n`);
       }
-      process.stdout.write(`${verdict.line}\n`);
+      for (const line of wrapWords(verdict.line, width)) process.stdout.write(`${line}\n`);
     }
     process.exitCode = verdict.status === "blocked" ? 1 : 0;
   } catch (error) {
