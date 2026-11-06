@@ -37,7 +37,7 @@ The `/model-fit` menu:
 4. **Observed usage vs plan windows** — `usage.mjs --table`: what each route actually drew in the last 5h, day, week and month, and how that sits against the published window.
 5. **Cost sync: models.dev, LiteLLM, pi.dev** — `prices.mjs`: local price against the three public catalogs.
 6. **Research for a date** — asks for `YYYY-MM-DD`, then injects the refresh brief with that report date and the previous report of that date as baseline.
-7. **Latest report** — newest `reports/YYYY-MM-DD*.md`, path and first lines.
+7. **Latest report** — the newest dated `reports/YYYY-MM-DD.md`, shown in full and paged in the panel.
 
 ## Install
 

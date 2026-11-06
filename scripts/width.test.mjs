@@ -8,6 +8,7 @@ import { renderBenchmarkMarkdown } from "./benchmark.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const widths = [120, 100, 80, 60, 45, 30];
+const w = (line) => Array.from(String(line)).length;
 
 // These run the real renderers with real data: a unit test on synthetic rows cannot catch a
 // column measured against the wrong cell after a priority drop.
@@ -24,7 +25,7 @@ for (const [name, args] of [
 ]) {  test(`${name} renders every line within the requested width`, () => {
     for (const width of widths) {
       for (const line of rendered([...args, "--width", String(width)]).split("\n")) {
-        assert.ok(line.length <= width, `${name} --width ${width}: ${line.length} > ${width}: ${line}`);
+        assert.ok(w(line) <= width, `${name} --width ${width}: ${w(line)} > ${width}: ${line}`);
       }
     }
   });
@@ -42,7 +43,7 @@ test("benchmark renders every line within the requested width", () => {
   };
   for (const width of widths) {
     for (const line of renderBenchmarkMarkdown(snapshot, width).split("\n")) {
-      assert.ok(line.length <= width, `benchmark --width ${width}: ${line.length} > ${width}: ${line}`);
+      assert.ok(w(line) <= width, `benchmark --width ${width}: ${w(line)} > ${width}: ${line}`);
     }
   }
 });
