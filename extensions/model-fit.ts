@@ -187,8 +187,7 @@ export default function (pi: ExtensionAPI): void {
       };
 
       for (;;) {
-        const choice = await ctx.ui.select("Model fit", menu);
-        if (!choice || choice === back) return;
+        const choice = await ctx.ui.select("Model fit", menu);        if (!choice || choice === back) return;
 
         try {
           if (choice === menu[0]) {
@@ -226,7 +225,13 @@ export default function (pi: ExtensionAPI): void {
           }
         } catch (error) {
           const message = error instanceof Error ? error.message.split("\n", 1)[0] : String(error);
-          ctx.ui.notify(`${choice} failed: ${message}`, "error");
+          // A reload replaces the command ctx: the menu loop must end instead of touching it.
+          if (/stale after session replacement or reload/i.test(message)) return;
+          try {
+            ctx.ui.notify(`${choice} failed: ${message}`, "error");
+          } catch {
+            return;
+          }
         }
       }
     },
