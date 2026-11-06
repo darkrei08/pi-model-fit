@@ -1,5 +1,5 @@
 ---
-description: Show which subscription pays for each route, its published allowance, and the effort policy
+description: Who pays each route and what its plan publishes
 argument-hint: "[domain, e.g. opencode-go|openai-codex|google-antigravity|anthropic]"
 ---
 Work in the pi-model-fit skill root: `/root/git/personale/pi.dev/pi-model-fit`.

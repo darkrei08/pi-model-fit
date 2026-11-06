@@ -1,5 +1,5 @@
 ---
-description: Refresh the model-fit market research and write today's dated report
+description: "Refresh research and write today's report"
 argument-hint: "[scope, e.g. cliproxyapi|opencode-go|all]"
 ---
 Work in the pi-model-fit skill root: `/root/git/personale/pi.dev/pi-model-fit`.
