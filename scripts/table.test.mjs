@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { columnGeometry, fitTable, terminalWidth, truncate, wrapBlock, wrapWords } from "./lib/table.mjs";
+import { columnGeometry, fitTable, frame, layoutText, terminalWidth, truncate, wrapBlock, wrapWords } from "./lib/table.mjs";
 
 const columns = [
   { header: "Role", max: 10 },
@@ -50,6 +50,38 @@ test("a dropped column never influences the width of the columns that stay", () 
   // Role is exactly its own cell, Flag is the minimum column: neither is measured from the
   // dropped Note cell, which is what a positional measure after a drop would do.
   assert.deepEqual(widths, [9, 6]);
+});
+
+test("frame keeps every line exactly the requested width and closes the box", () => {
+  for (const width of [80, 60, 40, 24, 20, 16]) {
+    const body = layoutText("| a | b |\na cell of prose that is much longer than the panel interior", Math.max(width - 4, 16));
+    const lines = frame("Role matrix: plan, quota, cost, speed", body, "page 1/1 · Enter back", width);
+    assert.ok(lines.every((line) => line.length <= width), lines.join("\n"));
+    assert.ok(lines[0].startsWith("╭") && lines[0].endsWith("╮"));
+    assert.ok(lines.at(-1).startsWith("╰") && lines.at(-1).endsWith("╯"));
+    assert.ok(lines.some((line) => line.includes("page 1/1")));
+  }
+});
+
+test("a pane too narrow for a border still never exceeds its width", () => {
+  const lines = frame("title", ["body"], "footer", 12);
+  assert.ok(lines.every((line) => line.length <= 12), lines.join("\n"));
+  assert.ok(!lines[0].startsWith("╭"));
+});
+
+test("three undroppable columns still fit the requested width", () => {
+  const columns = [{ header: "Alpha" }, { header: "Beta" }, { header: "Gamma" }];
+  const rows = [["a very long value here", "another long value", "third long value"]];
+  for (const width of [40, 30, 20]) {
+    for (const line of fitTable(columns, rows, width)) assert.ok(line.length <= width, line);
+  }
+});
+
+test("layoutText clips table rows and wraps prose to the panel interior", () => {
+  const lines = layoutText("| developer | cliproxyapi/gpt-6-luna | high |\nprose that must wrap across lines", 30);
+  assert.equal(lines[0], "| developer | cliproxyapi/gpt…");
+  assert.ok(lines.slice(1).every((line) => line.length <= 30));
+  assert.ok(lines.length > 2);
 });
 
 test("table wraps an over-long word by cutting it, never by overflowing the line", () => {
