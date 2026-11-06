@@ -5,7 +5,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { frame, layoutText } from "../scripts/lib/table.mjs";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "..");
@@ -22,6 +21,61 @@ const menu = [
 ];
 
 const PAGE = 12;
+
+// Scale-free rendering lives here on purpose: Pi loads this file through the symlink in
+// ~/.pi/agent/extensions/, so a relative import of scripts/lib would resolve against that
+// directory and the whole extension would fail to load. scripts/lib/table.mjs holds the same
+// two functions for the scripts; scripts/extension.test.mjs proves the copies stay identical.
+const widthOf = (text: string): number => Array.from(String(text)).length;
+
+function clip(text: string, width: number): string {
+  const chars = Array.from(String(text ?? ""));
+  if (chars.length <= width) return chars.join("");
+  if (width <= 1) return chars.slice(0, Math.max(width, 0)).join("");
+  return `${chars.slice(0, width - 1).join("")}…`;
+}
+
+function wrap(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const chars = Array.from(word);
+    const pieces = chars.length > width
+      ? Array.from({ length: Math.ceil(chars.length / Math.max(width, 1)) }, (_, index) => chars.slice(index * width, (index + 1) * width).join(""))
+      : [word];
+    for (const piece of pieces) {
+      if (!current) current = piece;
+      else if (widthOf(current) + 1 + widthOf(piece) <= width) current += ` ${piece}`;
+      else {
+        lines.push(current);
+        current = piece;
+      }
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+// Table rows are clipped, never wrapped: a wrapped row is what makes a pane look corrupted.
+export function layoutText(text: string, width: number): string[] {
+  return String(text).split("\n").flatMap((line) => (line.startsWith("|") || widthOf(line) <= width ? [clip(line, width)] : wrap(line, width)));
+}
+
+export function frame(title: string, body: string[], footer: string, width: number): string[] {
+  const total = Math.max(Math.floor(width ?? 0), 0);
+  if (total < 16) return [clip(title, total), ...body.map((line) => clip(line, total)), clip(footer, total)];
+  const inner = total - 4;
+  const heading = ` ${clip(title, Math.max(inner - 4, 1))} `;
+  const fill = (length: number) => "─".repeat(Math.max(length, 0));
+  const row = (text: string) => `│ ${clip(text, inner)}${" ".repeat(Math.max(inner - widthOf(clip(text, inner)), 0))} │`;
+  return [
+    `╭─${heading}${fill(total - 3 - widthOf(heading))}╮`,
+    ...body.map(row),
+    `├${fill(total - 2)}┤`,
+    row(footer),
+    `╰${fill(total - 2)}╯`,
+  ];
+}
 
 
 async function runScript(script: string, args: string[], width: number): Promise<string> {
