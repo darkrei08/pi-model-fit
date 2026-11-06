@@ -1,5 +1,5 @@
 ---
-description: Show the model-fit role matrix (route, effort, context, output floor, allowance)
+description: "Role matrix: route, effort, context, allowance"
 ---
 Work in the pi-model-fit skill root: `/root/git/personale/pi.dev/pi-model-fit` (the directory holding `SKILL.md` and `scripts/`).
 
