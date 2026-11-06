@@ -2,8 +2,13 @@
 
 Agent skill that evaluates AI models across native providers and CLIProxyAPI, analyzes context budgets and compaction thresholds under vekexasia engineering practices, and recommends optimal models and reasoning efforts for Pi workflow roles, aliases, and Guardian Angel (GGA) code reviews.
 
-- `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths.
-- `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata (prints plan names only).
+- `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths. `--table` prints the same view as markdown.
+- `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata, reading `auth.json` and the high-availability `ha.json` (prints plan names only).
+- `scripts/quota.mjs` attributes every configured role route to the billing domain and plan that pays for it, and prints the allowance that plan publishes. `--table` (default), `--json`, `--no-plan` to stay offline. A plan it cannot detect is `UNKNOWN`, never guessed.
+- `scripts/usage.mjs` reads the local Pi session logs and reports what each route actually drew: requests, output, cache ratio, API-equivalent cost, and total tokens in the last 5h, day, week and month. `--table`, `--json`, `--days N`. It then compares each billing domain against the window its vendor publishes: dollars for `opencode-go`, opaque for a plan that publishes no token quota. Effort is not recorded in those logs and is never inferred.
+- `scripts/matrix.mjs` joins roles, aliases, billing domains, quotas, prices and measured speed into one table. `--table`, `--aliases`, `--json`, `--role <name>`.
+- `scripts/prices.mjs` compares the local price of every routed model against models.dev, LiteLLM and pi.dev, and reports a catalog quoting the peak price as `match (catalog lists peak)` instead of drift.
+- `scripts/doctor.mjs` probes the research stack (Firecrawl MCP and API, Crawl4AI, Lightpanda CDP, BrowserOS, Playwright, containers, host binaries) and states whether a refresh is possible in full, in part, or blocked. Three states: `up`, `down`, `unknown`. Exit 0 for full or partial, 1 for blocked. `--json`, `--layer <id>`, `--no-network`.
 - `scripts/catalog.mjs` lists models, prices and accepted thinking levels from pi.dev (openai-codex, anthropic, google, opencode-go) and flags new ones (`--update` records a baseline).
 - `scripts/drift.mjs <models.json>` compares a local Pi `models.json` with pi.dev and exits 1 on price, context or level drift.
 - `scripts/sources.mjs` fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
@@ -12,6 +17,27 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
 - `scripts/opencode-go-fit.mjs` reads a configured, authenticated CLIProxyAPI `/v1/models` endpoint, filters free OpenCode Go entries, and scores them against the Pi role rubric without changing consumer defaults.
+
+## Commands
+
+`/model-fit` is a Pi extension command with a submenu; the three templates below work without it, including in a headless run. Neither ever edits `pi-ext-roles`, `ha.json` or provider configuration: they report, then ask.
+
+| Command | What it does | Writes anything? |
+|---|---|---|
+| `/model-fit` | Opens the menu (see below) | no |
+| `/model-fit-roles` | Role → route → effort → context/output → floor table, plus the subscription/allowance table | no |
+| `/model-fit-plan [domain]` | Which subscription pays for each route, what it publishes, which effort is allowed there, and what stays `UNKNOWN` | no |
+| `/model-fit-refresh [scope]` | Full refresh: toolchain doctor, preflight, catalogs, plan/quota, bounded market research through the documented source stack, then a dated report | writes `reports/<date>.md` and refreshes the reference JSON only where a real measurement was read |
+
+The `/model-fit` menu:
+
+1. **Toolchain check (crawl, CDP, browser)** — `doctor.mjs`: can research run right now, and through which path.
+2. **Role matrix: plan, quota, cost, speed** — `matrix.mjs --table`: one row per role and alias.
+3. **Subscriptions and quotas** — `quota.mjs --table` plus the effort policy from `references/plan-quota-matrix.md`.
+4. **Observed usage vs plan windows** — `usage.mjs --table`: what each route actually drew in the last 5h, day, week and month, and how that sits against the published window.
+5. **Cost sync: models.dev, LiteLLM, pi.dev** — `prices.mjs`: local price against the three public catalogs.
+6. **Research for a date** — asks for `YYYY-MM-DD`, then injects the refresh brief with that report date and the previous report of that date as baseline.
+7. **Latest report** — newest `reports/YYYY-MM-DD*.md`, path and first lines.
 
 ## Install
 
@@ -26,7 +52,7 @@ npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
   --agent codex claude-code antigravity antigravity-cli pi --global
 ```
 
-From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no external npm dependencies:
+From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
 
 ```bash
 node scripts/inventory.mjs   # installed and logged-in providers, usable models, alias/role resolution
@@ -36,6 +62,12 @@ node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
 node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
+node scripts/quota.mjs --table               # billing domain, plan and published allowance per route
+node scripts/usage.mjs --table --days 30     # observed tokens per 5h/day/week/month vs the published window
+node scripts/matrix.mjs --table --aliases    # role and alias matrix: plan, quota, cost, speed, floor
+node scripts/prices.mjs                      # local price vs models.dev, LiteLLM and pi.dev
+node scripts/doctor.mjs                      # research stack availability and verdict
+node scripts/inventory.mjs --table           # role view without a model in the loop
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 ```

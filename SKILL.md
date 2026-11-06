@@ -93,6 +93,14 @@ These prompt templates ship in [`prompts/`](prompts) and are linked into the act
 | `/model-fit-roles` | role → route → effort → context/output → floor table | pure script output |
 | `/model-fit-plan` | plan/allowance matrix for the configured routes | pure script output + reference doc |
 
+## Terminal rendering contract
+
+Every table this skill prints must fit the terminal. Render through `scripts/lib/table.mjs`: a column that does not fit is dropped by priority or truncated with `…`, never wrapped; prose wraps on word boundaries and an over-long word is cut. Every script that prints a table (`matrix`, `quota`, `usage`, `prices`, `inventory`, `doctor`, `benchmark`) accepts `--width N` and otherwise uses `process.stdout.columns`, with a floor of 20 columns, so a narrow Herdr pane stays readable and the output can be pasted into a Markdown report unchanged. A value that a column drop removed stays available in `--json`. Width is measured in characters, not bytes: `…` and currency symbols are one column each. `scripts/width.test.mjs` runs the real renderers at 120/100/80/60/45/30 and fails on any line that exceeds the request.
+
+## Observed usage versus the published window
+
+`node scripts/usage.mjs --table` reads the local Pi session logs (`~/.pi/agent/sessions/**/*.jsonl`) and reports, per route, the tokens and API-equivalent cost drawn in the last 5 hours, day, week and month, then compares each billing domain against the window its vendor publishes: dollars against `opencode-go`'s 20/50/100 windows, and `opaque` for a plan that publishes no token quota. Effort is not recorded in those logs, so it is reported as absent rather than inferred. Use it before assigning a role to a route on a shared plan: the domain column shows where two roles compete for the same window.
+
 ## Research and scraping tool hierarchy
 
 Use `references/research-toolchain.md` for the reusable source-routing design. Follow this order: HTTP fetch for APIs, RSS, JSON, and static pages; Firecrawl or Crawl4AI for Markdown/structured extraction and PDFs; Lightpanda for lightweight JavaScript/CDP pages; then an explicitly authorized BrowserOS or Chromium/Playwright session when real page interaction is required. Name why whenever a tool is skipped. Respect robots, rate limits, terms, authentication boundaries, and side-effect controls.
