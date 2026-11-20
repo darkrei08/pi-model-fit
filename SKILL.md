@@ -83,6 +83,26 @@ A route is `provider/model:effort`, served by exactly one billing domain. Read [
 5. **Respect published price windows.** When a model has peak and off-peak prices, batch roles (SkillOpt, research stacks, backfills) belong in the off-peak window; note the window in the recommendation.
 6. **Keep the output floor.** `cliproxyapi/go/*` exposes 16.4K max output while native `opencode-go/*` exposes 384K: a code-emitting role that must clear 32K can use the native route only.
 
+## Canonical matrix application
+
+A refresh that is authorized to apply the matrix must update exactly these surfaces, discovered again from live state before editing:
+
+1. `/root/.pi/agent/settings.json`;
+2. the matching Pi settings file under `/root/git/personale/dotenv`;
+3. the active workflow alias source reported by `inventory.mjs` (currently `pi-ext-roles/settings.json`), plus any registered workflow that actually hardcodes a `model:` option. If the workflow package has no hardcoded model options, report that fact and do not invent edits.
+
+Before writing, create a dated sibling backup for every target. Keep the settings blocks identical between local and dotenv. Do not edit credentials, `auth.json`, `ha.json`, provider configuration, or workflow ownership.
+
+For every applied alias or role route, enforce all of these gates:
+
+- The route is exactly `provider/model:thinking`; for CLIProxyAPI the provider is `cliproxyapi`, never `kilo`.
+- The model ID is present in the current Pi catalog and, for CLIProxyAPI, in `enabledModels`; the chosen thinking level is supported by the catalog map and `modelThinkingLevels`.
+- The route is visible to `pi --list-models`, passes the role context/output floor, and has a named billing domain and plan. Catalog presence alone is not entitlement or inference proof.
+- Compare candidates against current provider release status, context/output limits, prices, effort levels, deprecations, and subscription windows. Prefer the cheapest/fastest route that clears the role, use the lowest sufficient effort, and keep high-frequency roles off opaque shared quotas when a documented OpenCode Go route fits.
+- Respect explicit exclusions from the directive or human, including models that would consume the shared quota disproportionately. Never enable or assign an excluded model; keep a compatibility alias only when it resolves to an approved, catalog-listed fallback.
+
+After editing, run JSON parsing, `preflight`, `inventory`, `matrix --table --aliases`, and an alias-resolution check. Run one bounded smoke call per distinct selected model only when the directive authorizes inference, and report state, latency/cost evidence, and every remaining UNKNOWN. Never infer quota or entitlement from a successful smoke call.
+
 ## Commands
 
 These prompt templates ship in [`prompts/`](prompts) and are linked into the active harness prompt directory. They are deterministic entry points over the scripts above; they never mutate aliases, roles or credentials.
