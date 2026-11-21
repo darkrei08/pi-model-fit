@@ -8,6 +8,8 @@ Scope: ${1:-all}.
 
 **1. Evidence scripts** (keep output bounded: counts, the table itself, `--stat`):
 
+Read `references/source-index.json` first. It is the fixed source registry for this and every later price/model refresh. Preserve each record's provider, scope, evidence type, URL or deployment template, access method, verification status, access date, refresh cadence, and caveat. Follow the registry's fallbackOrder, each source's primary/fallback access fields, and the detailed hierarchy in step 2; use the data-search stack and Agent Reach when available. Never commit a deployment hostname or token.
+
 ```
 node scripts/doctor.mjs
 node scripts/preflight.mjs --json --refresh
@@ -30,6 +32,7 @@ Cover every candidate: each model already used by a role or alias, plus every `N
 
 - every material cell goes into the canonical parameter table in `references/comparison-canon.md`, all parameters filled or `UNKNOWN` with the reason; ambiguous vendor claims stay disputed with both values;
 - `references/model-observations.json` gains a row only where a real measurement was read, with its source and access date;
+- update `references/source-index.json` only when a fixed source URL, endpoint template, verification state, or caveat changes; retain unavailable and deployment-specific states instead of deleting them;
 - `references/plan-allowances.json` gains prices, allowances or retention only from the vendor's own page;
 - rerun `node scripts/matrix.mjs --table --aliases` after those edits and confirm the rows changed as expected.
 

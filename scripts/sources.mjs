@@ -1,10 +1,25 @@
 #!/usr/bin/env node
 // Fetch and normalize the public model catalogs used by the report.
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = dirname(fileURLToPath(import.meta.url));
+export const SOURCE_INDEX = JSON.parse(readFileSync(join(root, "../references/source-index.json"), "utf8"));
+
+function indexedUrl(id, provider = "") {
+  const source = SOURCE_INDEX.sources.find((item) => item.id === id);
+  if (!source) throw new Error(`source-index: missing source ${id}`);
+  if (source.urlTemplate) return source.url.replace("{provider}", provider);
+  if (source.url) return source.url;
+  throw new Error(`source-index: source ${id} has no public URL`);
+}
+
 export const SOURCE_URLS = {
-  modelsDev: "https://models.dev/api.json",
-  litellm: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
-  piDevBase: "https://pi.dev/api/models/providers/",
+  modelsDev: indexedUrl("models-dev-api"),
+  litellm: indexedUrl("litellm-model-price-map"),
+  piDevBase: indexedUrl("pi-dev-provider-catalog-template", ""),
 };
 
 const SOURCE_TIMEOUT_MS = 20_000;
