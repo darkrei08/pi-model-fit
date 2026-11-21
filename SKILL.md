@@ -105,6 +105,10 @@ For every applied alias or role route, enforce all of these gates:
 
 After editing, run JSON parsing, `preflight`, `inventory`, `matrix --table --aliases`, and an alias-resolution check. Run one bounded smoke call per distinct selected model only when the directive authorizes inference, and report state, latency/cost evidence, and every remaining UNKNOWN. Never infer quota or entitlement from a successful smoke call.
 
+## Directives
+
+Durable task directives live in [`directives/`](directives). This repository had no dedicated directive folder, so that folder is the declared home for new directives. [`directives/cliproxyapi-live-sync.md`](directives/cliproxyapi-live-sync.md) defines live CLIProxyAPI detection and the price/model sync; run `node scripts/cliproxyapi-sync.mjs` before changing a route, and keep its dated output under `references/gateway-sync/`. Cost, benchmark and quota criteria stay in the Prompt System references (`prompts/model-fit-refresh.md`, `references/comparison-canon.md`, `references/plan-quota-matrix.md`).
+
 ## Commands
 
 These prompt templates ship in [`prompts/`](prompts) and are linked into the active harness prompt directory. They are deterministic entry points over the scripts above; they never mutate aliases, roles or credentials.

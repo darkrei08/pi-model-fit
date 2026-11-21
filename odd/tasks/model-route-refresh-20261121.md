@@ -1,0 +1,71 @@
+# Feature: CLIProxyAPI route refresh and live catalog sync
+Branch: main (local work-unit commits only; no push or PR requested)
+Delivery strategy: local work-unit commits per logical step; no publishing in scope
+Test runners: dotenv `bash check-config.sh` plus dotenv test suite; pi-model-fit `node --test scripts/*.test.mjs`
+
+## Specs
+
+S1. Baseline classification, quoting the user: "Ricostruisci con esattezza quali modelli sono deprecati e quali sono aggiornati." Known facts to preserve verbatim: "`opencode-go/glm-5.2` è deprecato (410, usare `glm-5.3`)"; "`mimo-v2.5` e `mimo-v2.5-pro` sono deprecati"; "`opencode-go/step-5-preview` passa in 6,1 s in sequenza"; "`hy4-flash-free` risponde e il preflight è un avviso non bloccante". Check: every route classified active, deprecated or blocked with the probe or source that proves it.
+
+S2. Source index, quoting the user: "Crea `references/source-index.md` con una riga per sorgente: URL, data di consultazione, tipo, modello interessato, livello di confidenza." Allowed types: "repo JSON ufficiale, LLM Arena, benchmark, Reddit, X, account ufficiale". Coverage: "Copri canali ufficiali, repo JSON di deprecazione, LLM Arena, benchmark, Reddit e X. Includi gli account ufficiali di OpenCode, Claude, DeepSeek, OpenAI e Google." Confirmation rule: "Conferma ogni deprecazione e ogni nuovo modello con almeno due sorgenti indipendenti. Se non ci riesci, marca il dato come non confermato."
+
+S3. Directive, quoting the user: "Individua dove `pi-model-fit` tiene le direttive e aggiungila lì. Se non esiste una cartella dedicata, usa `directives/` e dichiaralo." It must "rileva CLIProxyAPI, sincronizza i prezzi e la lista dei modelli, poi scrive i dati risultanti." Criteria source: "Per criteri di stima e scelta (benchmark, costo, quota) segui le direttive del Prompt System del repo."
+
+S4. Real sync, quoting the user: "Esegui la sincronizzazione vera contro il gateway CLIProxyAPI con le credenziali presenti in config. Salva i dati grezzi e la data della sincronizzazione."
+
+S5. Route rewrite, quoting the user: "Riscrivi i 20 alias e ruoli che oggi finiscono sul dominio `antigravity` saturo. Instradali alle rotte CLIProxyAPI: gli account Google servono i modelli Gemini, gli account Claude servono i modelli Claude. Sul piano OpenCode da 10 dollari preferisci le rotte gratuite e `deepseek-v4.1-flash` o `deepseek-v4.1-pro`." Surface: "Aggiorna alias in P Workflow Extensible, `settings.json`, i gruppi di failover in `ha.json` e i mirror nel repo dotenv (`.gga`, `README.md`, `REVIEW_RULES.md`, `check-config.sh`, `docs`, test)."
+
+S6. Commits, quoting the user: "Fai un commit per ogni step logico, in ogni repo toccato. Il messaggio dice cosa cambia e perché."
+
+S7. Constraints, quoting the user: "La sincronizzazione reale e le modifiche ai tuoi repo, fork, settings e dotenv sono autorizzate."; "Lascia intatti `*.bak`, `reports/**` e `odd/tasks/**`: sono evidenze storiche."; "Classifica i timeout solo dopo una conferma sequenziale: la concorrenza produce falsi timeout."; "Per le rotte `cliproxyapi/*` usa la probe con `-e /root/.pi/agent/npm/node_modules/@router-for-me/pi-cliproxyapi-provider/extensions/index.ts`; la forma semplice `--no-extensions` nasconde quelle rotte."; "Il preflight richiede che un modello sia legato a un failover group in `ha.json`: sostituisci l'id anche dentro le voci del gruppo, non solo negli alias."; "`check-config.sh` confronta `.gga` con il gruppo HA del reviewer: muovi `.gga` insieme alla matrice."; "Nei test cerca la route sia in forma semplice sia con punto escapato (`gemini-3\\.8-flash-high`)."
+
+S8. Verification, quoting the user: "Esegui `check-config.sh` e i test di dotenv e `pi-model-fit`. Verifica ogni alias ri-istradato con una `pi -p` reale. Controlla che `git status` sia pulito dopo i commit." Deliverable: "Un report in Markdown con: tabella dei modelli deprecati, aggiornati e nuovi con le fonti; indice dei sorgenti; dettaglio della sincronizzazione (prezzi, modelli, timestamp); tabella dei 20 alias con vecchia rotta, nuova rotta ed esito; elenco dei commit per repo; risultati di test e verifiche; problemi aperti."
+
+## Tasks
+
+T1 | S1,S7 | parent inline | in_progress | baseline evidence and feature ledger; no commit
+T2 | S2 | delegated researcher | pending | references/source-index.md with two-source confirmation
+T3 | S3,S4 | parent inline | pending | sync directive plus real gateway sync raw data
+T4 | S5,S7 | parent inline | pending | aliases, ha.json, dotenv mirrors and tests
+T5 | S6,S8 | parent inline | pending | checks, 21 real alias probes, commits, final report
+
+## Log
+
+L1. User request verbatim:
+
+## Obiettivo
+Agisci come senior platform engineer in `pi-model-fit`, con accesso a file, shell e tool. Ricostruisci con esattezza quali modelli sono deprecati e quali aggiornati. Aggiungi a `pi-model-fit` una direttiva che verifichi CLIProxyAPI ed esegua una sincronizzazione reale di catalogo prezzi e lista modelli. Correggi di conseguenza alias, rotte e HA group. Chiudi con i commit e un report.
+
+Fuori perimetro: rifare da zero il probe massivo, modificare le evidenze storiche, inventare dati o sorgenti.
+
+## Materiale (leggi prima, è la base di evidenza)
+- `/tmp/mf-mass-test-report.md`, `/tmp/mf-probe-results.json`, `/tmp/mf-reprobe-results.json`, `/tmp/mf-confirm-results.json`
+- `/root/.pi/agent/settings.json`, `/root/.pi/agent/pi-ext-roles/settings.json`, `/root/.pi/agent/pi-ext-roles/roles/*.md`, `/root/.pi/agent/ha.json`
+- in `pi-model-fit`: `references/comparison-canon.md`, `references/plan-quota-matrix.md`, `scripts/quota.test.mjs`, `scripts/report.test.mjs`
+- nel repo dotenv: `.gga`, `README.md`, `REVIEW_RULES.md`, `check-config.sh`, `docs/gentle-ai-gga.md`, `docs/pi-configuration.md`, `pi/agent/*`, `tests/*`
+
+Se un file in `/tmp` non esiste più, ricostruisci il dato con una probe vincolata e segnalalo nel report.
+
+## Fasi
+1. **Baseline.** Classifica ogni route come attiva, deprecata o bloccata, con la prova che lo dimostra. Fatti noti: `opencode-go/glm-5.2` è deprecato (410, usare `glm-5.3`); `mimo-v2.5` e `mimo-v2.5-pro` sono deprecati; `opencode-go/step-5-preview` passa in 6,1 s in sequenza; `hy4-flash-free` risponde; il preflight è un avviso non bloccante.
+2. **Indice dei sorgenti.** Crea `references/source-index.md` con una riga per sorgente: URL, data di consultazione, tipo, modello interessato, livello di confidenza. Tipi ammessi: repo JSON ufficiale, LLM Arena, benchmark, Reddit, X, account ufficiale. Copri canali ufficiali, repo JSON di deprecazione, LLM Arena, benchmark, Reddit e X. Includi gli account ufficiali di OpenCode, Claude, DeepSeek, OpenAI e Google. Conferma ogni deprecazione e ogni nuovo modello con almeno due sorgenti indipendenti. Se non ci riesci, marca il dato come non confermato.
+3. **Nuova direttiva.** Individua dove `pi-model-fit` tiene le direttive e aggiungila lì. Se non esiste una cartella dedicata, usa `directives/` e dichiaralo. La direttiva rileva CLIProxyAPI, sincronizza i prezzi e la lista dei modelli, poi scrive i dati risultanti. Per criteri di stima e scelta (benchmark, costo, quota) segui le direttive del Prompt System del repo.
+4. **Sincronizzazione reale.** Esegui la sincronizzazione vera contro il gateway CLIProxyAPI con le credenziali presenti in config. Salva i dati grezzi e la data della sincronizzazione.
+5. **Rotte.** Riscrivi i 20 alias e ruoli che oggi finiscono sul dominio `antigravity` saturo. Instradali alle rotte CLIProxyAPI: gli account Google servono i modelli Gemini, gli account Claude servono i modelli Claude. Sul piano OpenCode da 10 dollari preferisci le rotte gratuite e `deepseek-v4.1-flash` o `deepseek-v4.1-pro`. Aggiorna alias in P Workflow Extensible, `settings.json`, i gruppi di failover in `ha.json` e i mirror nel repo dotenv (`.gga`, `README.md`, `REVIEW_RULES.md`, `check-config.sh`, `docs`, test).
+6. **Commit.** Fai un commit per ogni step logico, in ogni repo toccato. Il messaggio dice cosa cambia e perché.
+
+## Vincoli
+- La sincronizzazione reale e le modifiche ai tuoi repo, fork, settings e dotenv sono autorizzate.
+- Lascia intatti `*.bak`, `reports/**` e `odd/tasks/**`: sono evidenze storiche.
+- Classifica i timeout solo dopo una conferma sequenziale: la concorrenza produce falsi timeout.
+- Per le rotte `cliproxyapi/*` usa la probe con `-e /root/.pi/agent/npm/node_modules/@router-for-me/pi-cliproxyapi-provider/extensions/index.ts`. La forma `--no-extensions` nasconde quelle rotte.
+- Il preflight richiede che un modello sia legato a un failover group in `ha.json`: sostituisci l'id anche dentro le voci del gruppo, non solo negli alias.
+- `check-config.sh` confronta `.gga` con il gruppo HA del reviewer. Muovi `.gga` insieme alla matrice.
+- Nei test cerca la route sia in forma semplice sia con punto escapato (`gemini-3\\.8-flash-high`).
+
+## Verifica e output
+Esegui `check-config.sh` e i test di dotenv e `pi-model-fit`. Verifica ogni alias ri-istradato con una `pi -p` reale. Controlla che `git status` sia pulito dopo i commit.
+
+Consegna un report in Markdown con: tabella dei modelli deprecati, aggiornati e nuovi con le fonti; indice dei sorgenti; dettaglio della sincronizzazione (prezzi, modelli, timestamp); tabella dei 20 alias con vecchia rotta, nuova rotta ed esito; elenco dei commit per repo; risultati di test e verifiche; problemi aperti e ciò che non hai potuto verificare, con la causa.
+
+L2. 2026-11-21: feature document created before any source write; visible `todo` rebuilt from T1-T5. Two read-only explorers launched for source evidence and edit-surface mapping. Historical `reports/**`, `odd/tasks/**` and `*.bak` remain untouched.
