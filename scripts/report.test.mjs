@@ -17,7 +17,7 @@ test("report derives role and matrix recommendations from current runtime routes
     const report = readFileSync(output, "utf8");
     const routingSections = report.slice(report.indexOf("## 5."), report.indexOf("## 8."));
     assert.ok(routingSections.includes("cliproxyapi/go/deepseek-v4.1-flash"));
-    assert.ok(routingSections.includes("cliproxyapi/go/deepseek-v4-pro"));
+    assert.ok(routingSections.includes("cliproxyapi/gpt-6-sol"));
     assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
     assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4-pro/);
     assert.match(routingSections, /cliproxyapi\/deepseek-v4\.1-flash/);
