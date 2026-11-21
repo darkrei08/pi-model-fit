@@ -26,8 +26,8 @@ S8. Verification, quoting the user: "Esegui `check-config.sh` e i test di dotenv
 T1 | S1,S7 | parent inline | done | baseline evidence and feature ledger; committed with the sync unit
 T2 | S2 | delegated researcher + parent | done | references/source-index.md with two-source verdicts and explicit UNCONFIRMED rows
 T3 | S3,S4 | parent inline | done | directive, sync script, 3 tests and dated raw/normalized data; commit 7b25714
-T4 | S5,S7 | parent inline + delegated writer | in_progress | live aliases/settings/ha.json rewritten; dotenv mirror worker running
-T5 | S6,S8 | parent inline | pending | checks, 21 real alias probes, remaining commits, final report
+T4 | S5,S7 | parent inline + delegated writer | done | live aliases/settings/ha.json and dotenv mirrors rewritten; GGA pre-commit corrections applied
+T5 | S6,S8 | parent inline | in_progress | final checks, per-work-unit commits, native review and final report
 
 ## Log
 
@@ -75,3 +75,5 @@ L3. Real sync completed at 2026-11-21T17:46:28.667Z: gateway HTTP 200 on `http:/
 L4. Live route rewrite applied to `/root/.pi/agent/pi-ext-roles/settings.json`, `/root/.pi/agent/settings.json` and `/root/.pi/agent/ha.json`: 20 aliases moved to `cliproxyapi/go/deepseek-v4.1-flash` or `cliproxyapi/go/deepseek-v4-pro`; all antigravity/Gemini/Claude entries removed from active HA groups; `.gga` and dotenv mirrors delegated to a bounded writer. First 21-alias probe under two-way concurrency produced 19 PASS plus two empty replies on `deepseek-v4-pro`; both aliases passed 2/2 in a sequential recheck. Recorded as a reliability caveat, not a dead route.
 
 L5. Canonical decision table and live-availability note updated to the new matrix; `scripts/report.test.mjs` now checks both plain and escaped-dot route forms and rejects the old antigravity routes. `node --test scripts/report.test.mjs` PASS 2/2.
+
+L6. GGA review of the first dotenv candidate failed on SRE/verifier mismatch and one stale historical line; both were corrected and the commit passed on retry with GGA reviewer route `cliproxyapi/go/deepseek-v4-pro:high`. Native RDD review then returned high risk, two reviewer runs were explicitly authorized, `review-risk` and `review-reliability` both returned approved, and the acknowledgement burned that authority. A later reliability measurement showed `cliproxyapi/go/deepseek-v4-pro:high` answered only 2/5 bounded probes while `cliproxyapi/gpt-6-sol:high` answered 5/5. Reviewer, oracle and security aliases, `.gga`, reviewer HA primary, checker, mirrors and tests were therefore moved to GPT-6 Sol at high effort; `check-config.sh` PASS and dotenv tests 4/4 after the change. This substitution is justified by observed reliability and keeps the control domain distinct from the authoring Go routes; it remains a candidate for re-review if the Codex quota changes.
