@@ -13,6 +13,7 @@ Read `references/source-index.json` first. It is the fixed source registry for t
 ```
 node scripts/doctor.mjs
 node scripts/preflight.mjs --json --refresh
+node scripts/cliproxyapi-catalog.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/plan.mjs
 node scripts/quota.mjs --table
 node scripts/inventory.mjs
@@ -31,8 +32,8 @@ Cover every candidate: each model already used by a role or alias, plus every `N
 **3. Update the data, not just the prose:**
 
 - every material cell goes into the canonical parameter table in `references/comparison-canon.md`, all parameters filled or `UNKNOWN` with the reason; ambiguous vendor claims stay disputed with both values;
-- `references/model-observations.json` gains a row only where a real measurement was read, with its source and access date;
 - update `references/source-index.json` only when a fixed source URL, endpoint template, verification state, or caveat changes; retain unavailable and deployment-specific states instead of deleting them;
+- `references/model-observations.json` gains a row only where a real measurement was read, with its source and access date;
 - `references/plan-allowances.json` gains prices, allowances or retention only from the vendor's own page;
 - rerun `node scripts/matrix.mjs --table --aliases` after those edits and confirm the rows changed as expected.
 

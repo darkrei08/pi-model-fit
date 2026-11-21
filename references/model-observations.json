@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-10-31",
+  "capturedAt": "2026-11-19",
   "note": "Observed speed and capability per model, keyed by Pi model id. Numbers are third-party measurements at the stated effort; time-to-first-answer-token includes hidden reasoning and is the number that governs agent-loop latency. Never compare rows from different index versions without saying so.",
   "sources": [
     {
@@ -13,24 +13,56 @@
       "url": "https://llmbenchmark.ai/compare/deepseek-v4-1-flash-vs-gpt-6-luna",
       "accessed": "2026-10-31",
       "states": "agentic coding comparison: coding index, Terminal-Bench 4, Vibe Code Bench"
+    },
+    {
+      "id": "artificial-analysis-2026-11-19",
+      "url": "https://artificialanalysis.ai/models",
+      "accessed": "2026-11-19",
+      "states": "default-view intelligence/latency rows; effort rows where exposed; no common cross-vendor filter"
+    },
+    {
+      "id": "llmbenchmark-2026-11-19",
+      "url": "https://llmbenchmark.ai",
+      "accessed": "2026-11-19",
+      "states": "default Overall/Vibe Coding comparison pages; effort filter unavailable"
     }
   ],
   "models": {
     "deepseek-v4.1-flash": {
-      "decodeTps": { "high": 182.1, "off": 256 },
+      "decodeTps": {
+        "high": 182.1,
+        "off": 256
+      },
       "ttftAnswerSeconds": null,
       "codingIndex": 56.6,
       "intelligenceIndex": null,
-      "benchmarks": { "terminalBench4": 19.7, "vibeCode": 84.7 },
+      "benchmarks": {
+        "terminalBench4": 19.7,
+        "vibeCode": 84.7
+      },
       "source": "artificial-analysis",
       "confidence": "measured"
     },
     "gpt-6-luna": {
-      "decodeTps": { "high": 121, "max": 118 },
-      "ttftAnswerSeconds": { "high": 11.57, "max": 97.69 },
+      "decodeTps": {
+        "high": 121,
+        "max": 118
+      },
+      "ttftAnswerSeconds": {
+        "high": 11.57,
+        "max": 97.69
+      },
       "codingIndex": 57.4,
       "intelligenceIndex": 28,
-      "benchmarks": { "terminalBench4": 13, "vibeCode": 81.7, "aaBriefcase": 1337, "automationBench": 53, "frontierCode2": 25, "hleDiamond": 22, "terminalBenchScience": 9 },
+      "benchmarks": {
+        "terminalBench4": 13,
+        "vibeCode": 81.7,
+        "aaBriefcase": 1337,
+        "automationBench": 53,
+        "frontierCode2": 25,
+        "hleDiamond": 22,
+        "terminalBenchScience": 9
+      },
       "costPerTaskUsd": 0.15,
       "timePerTaskSeconds": 631.02,
       "source": "artificial-analysis",
@@ -38,27 +70,52 @@
       "confidence": "measured; the 57.4 coding index is from an older index version and is not comparable with the current Intelligence Index of 28"
     },
     "gpt-6-sol": {
-      "decodeTps": { "high": 99, "max": 114 },
-      "ttftAnswerSeconds": { "high": 8.98, "max": 100.86 },
+      "decodeTps": {
+        "high": 99,
+        "max": 114
+      },
+      "ttftAnswerSeconds": {
+        "high": 8.98,
+        "max": 100.86
+      },
       "codingIndex": null,
       "intelligenceIndex": null,
-      "benchmarks": { "terminalBench4": 44, "aaBriefcase": 1476, "automationBench": 62, "hleDiamond": 45, "terminalBenchScience": 30, "gdpPdf": 25 },
-      "pricePerMillion": { "input": 2, "output": 10, "cacheHit": 0.2 },
+      "benchmarks": {
+        "terminalBench4": 44,
+        "aaBriefcase": 1476,
+        "automationBench": 62,
+        "hleDiamond": 45,
+        "terminalBenchScience": 30,
+        "gdpPdf": 25
+      },
+      "pricePerMillion": {
+        "input": 2,
+        "output": 10,
+        "cacheHit": 0.2
+      },
       "source": "artificial-analysis",
       "comparedAt": "2026-10-31 comparison page, Max effort selected, default page view (no filters changed)",
       "confidence": "measured; Intelligence Index still N/A on the page"
     },
     "gpt-6.1-sol": {
-      "decodeTps": { "max": 79 },
-      "ttftAnswerSeconds": { "max": 315.06 },
+      "decodeTps": {
+        "max": 79
+      },
+      "ttftAnswerSeconds": {
+        "max": 315.06
+      },
       "codingIndex": null,
       "intelligenceIndex": 55,
       "source": "artificial-analysis",
       "confidence": "measured"
     },
     "gpt-5.6-luna": {
-      "decodeTps": { "max": 125.1 },
-      "ttftAnswerSeconds": { "max": 120.29 },
+      "decodeTps": {
+        "max": 125.1
+      },
+      "ttftAnswerSeconds": {
+        "max": 120.29
+      },
       "codingIndex": 75,
       "intelligenceIndex": 37,
       "note": "coding index 75 is from the pre-October 2026 index; not comparable with current scores",
@@ -66,7 +123,9 @@
       "confidence": "measured, index version differs"
     },
     "gemini-3.8-flash-high": {
-      "decodeTps": { "high": 120.3 },
+      "decodeTps": {
+        "high": 120.3
+      },
       "ttftAnswerSeconds": null,
       "codingIndex": null,
       "intelligenceIndex": 41,
@@ -83,7 +142,9 @@
       "confidence": "measured"
     },
     "kimi-k3.1-pro": {
-      "decodeTps": { "high": 30.9 },
+      "decodeTps": {
+        "high": 30.9
+      },
       "ttftAnswerSeconds": 3.27,
       "codingIndex": null,
       "intelligenceIndex": 46,
@@ -91,12 +152,178 @@
       "confidence": "measured"
     },
     "grok-4.7": {
-      "decodeTps": { "high": 78.5 },
+      "decodeTps": {
+        "high": 78.5
+      },
       "ttftAnswerSeconds": 32.59,
       "codingIndex": null,
       "intelligenceIndex": 35,
       "source": "artificial-analysis",
       "confidence": "measured"
+    },
+    "gpt-5.6-sol": {
+      "benchmarks": {
+        "overallVibeCoding": 70.6
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 comparison page, default Overall/Vibe Coding view; no effort filter",
+      "confidence": "measured, cross-model default view"
+    },
+    "gpt-6-astra": {
+      "benchmarks": {
+        "overallVibeCoding": 83.8
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 comparison page, default Overall/Vibe Coding view; no effort filter",
+      "confidence": "measured, cross-model default view"
+    },
+    "gpt-6.1-terra": {
+      "benchmarks": {
+        "overallVibeCoding": 76.5
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 comparison page, default Overall/Vibe Coding view; no effort filter",
+      "confidence": "measured, cross-model default view"
+    },
+    "gpt-6.2-astra": {
+      "benchmarks": {
+        "overallVibeCoding": 87.3
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 comparison page, default Overall/Vibe Coding view; no effort filter",
+      "confidence": "measured, cross-model default view"
+    },
+    "gpt-6.2-sol": {
+      "benchmarks": {
+        "overallVibeCoding": 83.2
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 comparison page, default Overall/Vibe Coding view; no effort filter",
+      "confidence": "measured, cross-model default view"
+    },
+    "claude-fable-5-1": {
+      "intelligenceByEffort": {
+        "max": 49,
+        "xhigh": 50,
+        "high": 47,
+        "medium": 43,
+        "low": 39
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "claude-fable-5-2": {
+      "intelligenceByEffort": {
+        "max": 65,
+        "xhigh": 62,
+        "high": 62,
+        "medium": 56,
+        "low": 54
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "claude-haiku-5-5": {
+      "intelligenceByEffort": {
+        "max": 36,
+        "xhigh": 35,
+        "high": 30,
+        "medium": 25,
+        "low": 19
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "claude-opus-5-5": {
+      "intelligenceByEffort": {
+        "max": 59,
+        "xhigh": 57,
+        "high": 52,
+        "medium": 48,
+        "low": 35
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "claude-sonnet-5-5": {
+      "intelligenceByEffort": {
+        "max": 55,
+        "xhigh": 50,
+        "high": 42,
+        "medium": 31,
+        "low": 26
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "gemini-3.1-pro-preview": {
+      "intelligenceIndex": 57,
+      "benchmarks": {
+        "terminalBenchHard": 54
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 release analysis; effort/filter state not exposed",
+      "confidence": "measured, release analysis"
+    },
+    "gemini-4-argon": {
+      "intelligenceByEffort": {
+        "high": 50,
+        "medium": 48
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default model page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "gemini-4-carbon": {
+      "intelligenceByEffort": {
+        "high": 59
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default model page; high effort row",
+      "confidence": "measured, vendor-independent"
+    },
+    "gemini-4-hydrogen": {
+      "intelligenceByEffort": {
+        "xhigh": 54,
+        "high": 51,
+        "medium": 41,
+        "low": 27
+      },
+      "source": "artificial-analysis-2026-11-19",
+      "comparedAt": "2026-11-19 default provider page; effort rows shown",
+      "confidence": "measured, vendor-independent"
+    },
+    "gemini-robotics-er-2-preview": {
+      "benchmarks": {
+        "homeloopBalanced": 51.4,
+        "tasksPassed": 11
+      },
+      "source": "homeloop-2026-11-19",
+      "comparedAt": "2026-11-19 paper seed/balanced result",
+      "confidence": "measured, specialized robotics task not coding"
+    },
+    "gemma-4-26b-a4b-it": {
+      "benchmarks": {
+        "codingIndex": 39.3,
+        "terminalBenchHard": 25
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 default model page",
+      "confidence": "measured, open-weight benchmark"
+    },
+    "gemma-4-31b-it": {
+      "benchmarks": {
+        "codingIndex": 21.9,
+        "overall": 35.7
+      },
+      "source": "llmbenchmark-2026-11-19",
+      "comparedAt": "2026-11-19 default model page",
+      "confidence": "measured, disputed against AA intelligence 4"
     }
   }
 }

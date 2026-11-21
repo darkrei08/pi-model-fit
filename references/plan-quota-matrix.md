@@ -2,6 +2,8 @@
 
 Which subscription pays for a route, what ceiling that subscription publishes, and which effort level to spend there. Evidence date: **2026-10-31**. Machine-readable copy: [`plan-allowances.json`](plan-allowances.json). Route attribution and floor checks: `node scripts/quota.mjs --table`.
 
+> **Active policy:** this evidence matrix ranks billing and quota constraints, but the current role assignment is CLIProxyAPI-only. Native provider routes remain candidates/manual overrides and are not silently substituted into active aliases.
+
 ## 1. The four billing domains on this host
 
 | Domain | Serves | Kind | Published ceiling | Local accounts | Failure shape |
@@ -12,6 +14,8 @@ Which subscription pays for a route, what ceiling that subscription publishes, a
 | `anthropic` | `anthropic/*`, `cliproxyapi/claude-*` | opaque | 5-hour session + weekly across all models | dead (OAuth expired) | total unavailability until re-login |
 
 Never treat a domain as one pool. `opencode-go` meters per model: DeepSeek V4.1 Flash carries $100/month while Kimi K3.1 Pro carries $15.
+
+> **Live availability, 2026-11-21 (measured, not vendor):** `cliproxyapi/gpt-6.2-sol` returned `429 model_cooldown` with `usage_limit_reached`, so every Codex-backed route is currently exhausted on this host. `cliproxyapi/gemini-3.8-flash-high`, `gemini-3.8-flash-tiered`, `gemini-3-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `cliproxyapi/claude-sonnet-4-6` and `cliproxyapi/deepseek-v4.1-flash` all answered `200`; the gateway exposes no rate-limit headers. A working route is availability evidence only: entitlement and quota stay UNKNOWN.
 
 ## 2. Published allowances worth knowing (Go plan, $10/month)
 
@@ -38,16 +42,16 @@ Effort is the only dial that moves opaque allowances. Reasoning tokens are bille
 | Domain | Default effort | Raise to high when | Never |
 |---|---|---|---|
 | `opencode-go` | `high` for code and test roles (DeepSeek is cheap at high) | a diff keeps failing review | `max` on the $15 models (Kimi, GPT Luna) |
-| `openai-codex` | `medium` for the interactive loop | a single contested review, a security call, an architecture decision | `high` on a high-frequency role: it consumes the shared 5-hour window |
+| `openai-codex` | `medium` for the interactive loop | a single contested review, a security call, an architecture decision | treat `high` on a high-frequency role as a reported drain on the shared 5-hour window; the active matrix keeps its configured effort until an authorized change. Currently exhausted on this host, so no active role uses it as a primary |
 | `google-antigravity` | `medium` | research synthesis that genuinely needs it | `high` on batch or high-volume roles: work units, not tokens, trip the account cap |
-| `anthropic` | n/a while expired | after re-login, `high` for reviewer only | assume capacity before `pi --auth anthropic` succeeds |
+| `anthropic` | `off` through the gateway (no thinking level exposed) | only if the gateway account reports a thinking-capable model | assume capacity from a successful probe; the native OAuth login is expired while the gateway account answered `200` on 2026-11-21 |
 
 ## 4. Route selection order
 
-1. **Publishable ceiling** — prefer the domain that can state its own limit (`opencode-go`) for anything high-frequency.
-2. **Output floor** — developer, tests-expert and reviewer need ≥ 32K output tokens. `cliproxyapi/go/*` exposes only 16.4K, so those roles must use native `opencode-go` (384K) rather than the gateway mirror.
-3. **Chokepoint** — a route on `openai-codex` competes with every other Codex route. At most one role family may depend on it.
-4. **Independence** — the writer and the reviewer must not share a domain when the allowance, not the model, is the scarce resource.
+1. **Publishable ceiling** — record the domain that can state its own limit (`opencode-go`) as evidence, but do not replace an active CLIProxyAPI role without an authorized matrix change.
+2. **Output floor** — developer, tests-expert and reviewer need ≥ 32K output tokens. Reject any active route that fails the floor; native `opencode-go` is a manual candidate rather than an automatic replacement.
+3. **Chokepoint** — a route on `openai-codex` competes with every other Codex route. Report how many role families depend on it; the active matrix's concentration is a decision, not a reason to reroute silently.
+4. **Independence** — note when the writer and the reviewer share a domain, because the allowance, not the model, would be the scarce resource under load.
 5. **Latency** — time-to-first-*answer*-token is the number that matters for agent loops; decode speed rarely is.
 
 ## 5. Unknowns, kept unknown

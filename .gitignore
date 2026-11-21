@@ -1,0 +1,5 @@
+# Local AI runtime state
+.atl/
+
+# Dated sibling backups
+*.bak
