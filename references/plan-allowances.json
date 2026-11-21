@@ -1,12 +1,12 @@
 {
-  "capturedAt": "2026-10-31",
+  "capturedAt": "2026-11-20",
   "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate.",
   "sources": [
     {
       "id": "opencode-go",
-      "url": "https://dev.opencode.ai/v2/docs/console/go",
-      "accessed": "2026-10-31",
-      "states": "monthly dollar allowance per model, 5h = 20%, week = 50%, month = 100%, per-model prices, estimated requests, peak hours"
+      "url": "https://opencode.ai/docs/console/go/",
+      "accessed": "2026-11-20",
+      "states": "monthly dollar allowance per model, 5h = 20%, week = 50%, month = 100%, per-model prices, estimated requests, peak hours, session-header requirement, privacy and retention"
     },
     {
       "id": "openai-codex",
@@ -31,73 +31,191 @@
     "opencode-go": {
       "kind": "dollar-metered",
       "plans": {
-        "go": { "priceUsdPerMonth": 10 },
-        "go-plus": { "priceUsdPerMonth": 40 },
-        "go-teams": { "priceUsdPerMonthPerMember": 20 }
+        "go": {
+          "priceUsdPerMonth": 10
+        },
+        "go-plus": {
+          "priceUsdPerMonth": 40
+        },
+        "go-teams": {
+          "priceUsdPerMonthPerMember": 20
+        }
       },
-      "windows": { "5h": 0.2, "week": 0.5, "month": 1 },
+      "windows": {
+        "5h": 0.2,
+        "week": 0.5,
+        "month": 1
+      },
       "windowsSource": "opencode-go",
       "localAccountCount": 1,
       "billingBoundary": "pi native provider `opencode-go` and CLIProxyAPI prefix `go` share one API key",
       "models": {
         "deepseek-v4.1-flash": {
           "monthlyUsd": 100,
-          "price": { "input": 0.15, "output": 0.6, "cachedRead": 0.003 },
-          "peakPrice": { "input": 0.3, "output": 1.2, "cachedRead": 0.006 },
+          "price": {
+            "input": 0.15,
+            "output": 0.6,
+            "cachedRead": 0.003
+          },
+          "peakPrice": {
+            "input": 0.3,
+            "output": 1.2,
+            "cachedRead": 0.006
+          },
           "peakWindowUtc": "01:00-04:00 and 06:00-10:00 Mon-Fri; all other hours and weekends are off-peak",
-          "estRequests": { "5h": 43330, "week": 108330, "month": 216670 },
-          "estTokensPerRequest": { "input": 410, "cached": 71300, "output": 310 }
+          "estRequests": {
+            "5h": 43330,
+            "week": 108330,
+            "month": 216670
+          },
+          "estTokensPerRequest": {
+            "input": 410,
+            "cached": 71300,
+            "output": 310
+          }
         },
         "deepseek-v4-pro": {
           "monthlyUsd": 15,
-          "price": { "input": 0.66, "output": 1.98, "cachedRead": 0.022 },
-          "peakPrice": { "input": 1.32, "output": 3.96, "cachedRead": 0.044 },
-          "estRequests": { "5h": 1050, "week": 2600, "month": 5200 }
+          "price": {
+            "input": 0.66,
+            "output": 1.98,
+            "cachedRead": 0.022
+          },
+          "peakPrice": {
+            "input": 1.32,
+            "output": 3.96,
+            "cachedRead": 0.044
+          },
+          "estRequests": {
+            "5h": 1050,
+            "week": 2600,
+            "month": 5200
+          }
         },
         "gpt-6-luna": {
           "monthlyUsd": 15,
-          "price": { "input": 0.1, "output": 0.5, "cachedRead": 0.01, "cachedWrite": 0.125 },
-          "longContextPrice": { "input": 0.2, "output": 0.75, "threshold": "272K" },
-          "estRequests": { "5h": 4230, "week": 10560, "month": 21130 },
-          "estTokensPerRequest": { "input": 1000, "cached": 50000, "output": 220 }
+          "price": {
+            "input": 0.1,
+            "output": 0.5,
+            "cachedRead": 0.01,
+            "cachedWrite": 0.125
+          },
+          "longContextPrice": {
+            "input": 0.2,
+            "output": 0.75,
+            "threshold": "272K"
+          },
+          "estRequests": {
+            "5h": 4230,
+            "week": 10560,
+            "month": 21130
+          },
+          "estTokensPerRequest": {
+            "input": 1000,
+            "cached": 50000,
+            "output": 220
+          }
         },
         "gpt-5.6-luna": {
           "monthlyUsd": 15,
-          "price": { "input": 0.2, "output": 1.2, "cachedRead": 0.02, "cachedWrite": 0.25 },
-          "longContextPrice": { "input": 0.4, "output": 1.8, "threshold": "272K" },
-          "estRequests": { "5h": 2050, "week": 5100, "month": 10250 }
+          "price": {
+            "input": 0.2,
+            "output": 1.2,
+            "cachedRead": 0.02,
+            "cachedWrite": 0.25
+          },
+          "longContextPrice": {
+            "input": 0.4,
+            "output": 1.8,
+            "threshold": "272K"
+          },
+          "estRequests": {
+            "5h": 2050,
+            "week": 5100,
+            "month": 10250
+          }
         },
         "kimi-k3.1-pro": {
           "monthlyUsd": 15,
-          "price": { "input": 2, "output": 10, "cachedRead": 0.2, "cachedWrite": 2 },
-          "estRequests": { "5h": 147, "week": 368, "month": 735 }
+          "price": {
+            "input": 2,
+            "output": 10,
+            "cachedRead": 0.2,
+            "cachedWrite": 2
+          },
+          "estRequests": {
+            "5h": 147,
+            "week": 368,
+            "month": 735
+          }
         },
         "minimax-m3.1-flash": {
           "monthlyUsd": 20,
-          "price": { "input": 0.15, "output": 0.6, "cachedRead": 0.015 },
-          "estRequests": { "5h": 3880, "week": 9690, "month": 19380 }
+          "price": {
+            "input": 0.15,
+            "output": 0.6,
+            "cachedRead": 0.015
+          },
+          "estRequests": {
+            "5h": 3880,
+            "week": 9690,
+            "month": 19380
+          }
         },
         "qwen3.8-flash": {
           "monthlyUsd": 30,
-          "price": { "input": 0.15, "output": 0.47, "cachedRead": 0.016, "cachedWrite": 0.2 },
-          "estRequests": { "5h": 5400, "week": 13500, "month": 27000 }
+          "price": {
+            "input": 0.15,
+            "output": 0.47,
+            "cachedRead": 0.016,
+            "cachedWrite": 0.2
+          },
+          "estRequests": {
+            "5h": 5400,
+            "week": 13500,
+            "month": 27000
+          }
         },
         "claude-haiku-5-5": {
           "monthlyUsd": 15,
-          "price": { "input": 0.1, "output": 0.5, "cachedRead": 0.01, "cachedWrite": 0.125 },
-          "longContextPrice": { "input": 0.5, "output": 2.5, "threshold": "100K" },
-          "estRequests": { "5h": 3850, "week": 9620, "month": 19230 }
+          "price": {
+            "input": 0.1,
+            "output": 0.5,
+            "cachedRead": 0.01,
+            "cachedWrite": 0.125
+          },
+          "longContextPrice": {
+            "input": 0.5,
+            "output": 2.5,
+            "threshold": "100K"
+          },
+          "estRequests": {
+            "5h": 3850,
+            "week": 9620,
+            "month": 19230
+          }
         },
         "beam-free": {
           "monthlyUsd": null,
-          "price": { "input": 0, "output": 0 },
+          "price": {
+            "input": 0,
+            "output": 0
+          },
           "restriction": "time-limited promotional window and region-limited; not assignable to a role or scheduled job"
         },
         "gemini-4-argon": {
           "monthlyUsd": 30,
-          "price": { "input": 2, "output": 10, "cachedRead": 0.1 },
+          "price": {
+            "input": 2,
+            "output": 10,
+            "cachedRead": 0.1
+          },
           "note": "50% discount through 2026-11-30; list price $4.00/$20.00/$0.20",
-          "estRequests": { "5h": 440, "week": 1080, "month": 2120 }
+          "estRequests": {
+            "5h": 440,
+            "week": 1080,
+            "month": 2120
+          }
         }
       },
       "retention": {
@@ -113,7 +231,7 @@
         "beam-free": "30 days",
         "iceman-contributor-free": "prompts and completions used for training"
       },
-      "retentionSource": "vendor privacy table on the same plan page, read 2026-10-31",
+      "retentionSource": "vendor privacy table on the same plan page, read 2026-11-20",
       "unverified": []
     },
     "openai-codex": {
@@ -121,13 +239,18 @@
       "planDetectedBy": "scripts/plan.mjs (JWT chatgpt_plan_type)",
       "plans": {
         "plus": {
-          "windows": ["5h", "week"],
+          "windows": [
+            "5h",
+            "week"
+          ],
           "publishedTokens": null,
           "note": "Codex, ChatGPT Work and other agentic features share one allowance; consumption depends on model, context, reasoning and tools",
           "source": "openai-codex"
         },
         "pro": {
-          "windows": ["week"],
+          "windows": [
+            "week"
+          ],
           "publishedTokens": null,
           "note": "Pro tiers ($100/$200/$500) currently publish no 5-hour Codex limit; the weekly allowance is account and model dependent and shown in Settings > Usage",
           "source": "openai-codex"
@@ -136,19 +259,45 @@
       "localAccountCount": 1,
       "chokepoint": true,
       "models": {
-        "gpt-5.6-luna": { "role": "default Luna route when the Codex gateway route is listed" },
-        "gpt-6-luna": { "role": "deep-work candidate; slow time-to-answer at high/max effort" },
-        "gpt-6-sol": { "role": "faster first answer token than 6-luna at high effort" },
-        "gpt-6.1-sol": { "role": "highest intelligence, ~315s time-to-answer at max: batch only" },
-        "gpt-6-astra": { "role": "frontier tier, $10/$50 list price" },
-        "gpt-6.1-terra": { "role": "lower-cost high-throughput tier, near-Astra claims; price UNVERIFIED locally" }
+        "gpt-5.6-luna": {
+          "role": "default Luna route when the Codex gateway route is listed"
+        },
+        "gpt-6-luna": {
+          "role": "deep-work candidate; slow time-to-answer at high/max effort"
+        },
+        "gpt-6-sol": {
+          "role": "faster first answer token than 6-luna at high effort"
+        },
+        "gpt-6.1-sol": {
+          "role": "highest intelligence, ~315s time-to-answer at max: batch only"
+        },
+        "gpt-6-astra": {
+          "role": "frontier tier, $10/$50 list price"
+        },
+        "gpt-6.1-terra": {
+          "role": "lower-cost high-throughput tier, near-Astra claims; price UNVERIFIED locally"
+        }
       }
     },
     "anthropic": {
       "kind": "opaque",
       "plans": {
-        "max-5x": { "priceUsdPerMonth": 100, "windows": ["5h", "week"], "publishedTokens": null },
-        "max-20x": { "priceUsdPerMonth": 200, "windows": ["5h", "week"], "publishedTokens": null }
+        "max-5x": {
+          "priceUsdPerMonth": 100,
+          "windows": [
+            "5h",
+            "week"
+          ],
+          "publishedTokens": null
+        },
+        "max-20x": {
+          "priceUsdPerMonth": 200,
+          "windows": [
+            "5h",
+            "week"
+          ],
+          "publishedTokens": null
+        }
       },
       "note": "5-hour session limit plus a weekly limit covering all models; Opus consumes capacity substantially faster than Sonnet; usage credits continue past the plan at API rates",
       "source": "anthropic-max",
@@ -157,13 +306,57 @@
     "google-antigravity": {
       "kind": "opaque",
       "plans": {
-        "free": { "windows": ["week"], "publishedTokens": null },
-        "ai-pro": { "windows": ["5h", "week"], "publishedTokens": null },
-        "ai-ultra": { "windows": ["5h", "week"], "publishedTokens": null }
+        "free": {
+          "windows": [
+            "week"
+          ],
+          "publishedTokens": null
+        },
+        "ai-pro": {
+          "windows": [
+            "5h",
+            "week"
+          ],
+          "publishedTokens": null
+        },
+        "ai-ultra": {
+          "windows": [
+            "5h",
+            "week"
+          ],
+          "publishedTokens": null
+        }
       },
       "source": "antigravity",
       "localAccountCount": 8,
       "billingBoundary": "gateway-managed projectId per account; a tripped daily or weekly cap blocks the whole account, not one model"
     }
-  }
+  },
+  "previousCapturedAt": "2026-10-31",
+  "refreshes": [
+    {
+      "accessed": "2026-11-20",
+      "officialSources": {
+        "openai": "https://help.openai.com/en/articles/20001498-how-resets-work-in-codex",
+        "anthropic": "https://support.anthropic.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan",
+        "google": "https://www.antigravity.google/docs/plans",
+        "opencodeGo": "https://opencode.ai/docs/console/go/",
+        "opencodeGoModels": "https://opencode.ai/inference/go/v1/models",
+        "cliProxyApiUser": "https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md"
+      },
+      "publishedCells": [
+        "OpenCode Go DeepSeek V4.1 Flash: $100/month; 5h $20; week $50; vendor estimate 216,670 requests/month",
+        "OpenCode Go DeepSeek V4 Pro: $15/month; 5h $3; week $7.50; vendor estimate 5,200 requests/month",
+        "OpenAI Plus: 5-hour and weekly limits remain opaque; no token quota recorded",
+        "Anthropic Max: 5-hour and weekly limits remain opaque; no token quota recorded",
+        "Google Antigravity: 5-hour/weekly work-based limits remain opaque"
+      ],
+      "unresolved": [
+        "Current remaining allowance per account",
+        "GLM model-specific OpenCode Go allowance and retention",
+        "User term PSIC model identity",
+        "Any conversion from dollar allowance to tokens"
+      ]
+    }
+  ]
 }
