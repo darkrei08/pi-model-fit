@@ -9,7 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Pi loads the extension through a symlink in ~/.pi/agent/extensions, so the extension cannot
 // import scripts/lib and has its own copy of frame/layoutText. This proves the copies agree.
 const probe = `
-const ext = await import("./extensions/model-fit.ts");
+const ext = await import("./extensions/pi-model-fit.ts");
 const lib = await import("./scripts/lib/table.mjs");
 const cases = [];
 for (const width of [80, 60, 40, 24, 20, 16, 12]) {
@@ -38,7 +38,7 @@ test("the extension's frame and layoutText agree with scripts/lib/table.mjs", ()
 
 test("the extension loads without importing anything from outside its own directory", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(resolve(root, "extensions/model-fit.ts"), "utf8");
+  const source = await readFile(resolve(root, "extensions/pi-model-fit.ts"), "utf8");
   // A symlink-loaded extension cannot resolve a relative path that escapes its own directory.
   assert.doesNotMatch(source, /from\s+"\.\.\//, "relative import outside the extension directory");
 });

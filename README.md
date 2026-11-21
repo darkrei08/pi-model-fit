@@ -22,16 +22,16 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 
 ## Commands
 
-`/model-fit` is a Pi extension command with a submenu; the three templates below work without it, including in a headless run. Neither ever edits `pi-ext-roles`, `ha.json` or provider configuration: they report, then ask.
+`/pi-model-fit` is a Pi extension command with a submenu; the three templates below work without it, including in a headless run. Neither ever edits `pi-ext-roles`, `ha.json` or provider configuration: they report, then ask.
 
 | Command | What it does | Writes anything? |
 |---|---|---|
-| `/model-fit` | Opens the menu (see below) | no |
+| `/pi-model-fit` | Opens the menu (see below) | no |
 | `/model-fit-roles` | Role → route → effort → context/output → floor table, plus the subscription/allowance table | no |
 | `/model-fit-plan [domain]` | Which subscription pays for each route, what it publishes, which effort is allowed there, and what stays `UNKNOWN` | no |
 | `/model-fit-refresh [scope]` | Full refresh: toolchain doctor, preflight, catalogs, plan/quota, bounded market research through the documented source stack, then a dated report | writes `reports/<date>.md` and refreshes the reference JSON only where a real measurement was read |
 
-The `/model-fit` menu:
+The `/pi-model-fit` menu:
 
 1. **Toolchain check (crawl, CDP, browser)** — `doctor.mjs`: can research run right now, and through which path.
 2. **Role matrix: plan, quota, cost, speed** — `matrix.mjs --table`: one row per role and alias.
