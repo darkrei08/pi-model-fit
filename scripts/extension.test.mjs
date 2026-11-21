@@ -42,3 +42,10 @@ test("the extension loads without importing anything from outside its own direct
   // A symlink-loaded extension cannot resolve a relative path that escapes its own directory.
   assert.doesNotMatch(source, /from\s+"\.\.\//, "relative import outside the extension directory");
 });
+
+test("the extension registers the pi-model-fit command", async () => {
+  const { default: register } = await import("../extensions/pi-model-fit.ts");
+  const commands = [];
+  register({ registerCommand: (name) => { commands.push(name); } });
+  assert.deepEqual(commands, ["pi-model-fit"]);
+});
