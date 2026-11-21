@@ -15,7 +15,7 @@ Which subscription pays for a route, what ceiling that subscription publishes, a
 
 Never treat a domain as one pool. `opencode-go` meters per model: DeepSeek V4.1 Flash carries $100/month while Kimi K3.1 Pro carries $15.
 
-> **Live availability, 2026-11-21 (measured, not vendor):** `cliproxyapi/gpt-6.2-sol` returned `429 model_cooldown` with `usage_limit_reached`, so every Codex-backed route is currently exhausted on this host. `cliproxyapi/gemini-3.8-flash-tiered`, `gemini-3.8-flash-tiered`, `gemini-3-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `cliproxyapi/claude-sonnet-4-6` and `cliproxyapi/deepseek-v4.1-flash` all answered `200`; the gateway exposes no rate-limit headers. A working route is availability evidence only: entitlement and quota stay UNKNOWN.
+> **Live availability, 2026-11-21 (measured, not vendor):** the 82-probe matrix and sequential confirmations found 49 of 61 Pi-listed routes answering. All 20 active aliases that had used the antigravity domain were blocked: Gemini 3.8/3.5 returned `429 RESOURCE_EXHAUSTED` or `403 VALIDATION_REQUIRED / Verify your account`, and gateway Claude Sonnet returned `429` from the same `antigravity` provider slot. Codex-backed GPT routes and OpenCode Go DeepSeek routes answered in the same run. The active matrix therefore uses `cliproxyapi/go/deepseek-v4.1-flash` and `cliproxyapi/go/deepseek-v4-pro` from the published $10 Go allowance. Gateway visibility and one-line inference remain separate from entitlement and quota; the gateway exposes no rate-limit headers.
 
 ## 2. Published allowances worth knowing (Go plan, $10/month)
 
