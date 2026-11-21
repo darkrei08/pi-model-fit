@@ -17,7 +17,7 @@ Status: proposal only. This repository does not change host permissions, trust d
 Use one explicit trust decision for the current process:
 
 ```bash
-cd /root/git/personale/pi-model-fit
+cd /root/git/personale/pi.dev/pi-model-fit
 pi --approve
 ```
 
