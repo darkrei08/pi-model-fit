@@ -10,10 +10,11 @@ One row per consulted source. `verification` describes whether the URL was actua
 | https://docs.opencode.ai/docs/go/ | 2026-11-21 | account ufficiale | GLM-5.3, GLM-5.3-Flash, MiMo-V2.6-Pro, MiMo-V2.6-Flash, DeepSeek V4.1 | Official Go plan page lists GLM-5.3, GLM-5.3-Flash and MiMo V2.6 models, and no GLM-5.2 or MiMo V2.5 row; GLM-5.3 has elevated usage limits through 2026-11-22 | opened via HTTP 200 after redirect | high for current availability; absence is not a formal deprecation notice |
 | https://mimo.mi.com/docs/en-US/updates/deprecate | 2026-11-21 | account ufficiale | mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, mimo-v2.6-pro | "Deprecated model on 2026.10.21"; mimo-v2.5-pro replaced by mimo-v2.6-pro, mimo-v2.5 by mimo-v2.6-flash, at 10:00 October 21 2026 UTC+8 | opened via HTTP 200, exact table read | high |
 | https://mimo.mi.com/deprecate | 2026-11-21 | account ufficiale | mimo-v2.6-pro | Official MiMo home page advertises the V2.6 series and flagship mimo-v2.6-pro | opened via HTTP 200 | high |
-| https://arena.ai/leaderboard/chat/text?license=open-source | 2026-11-21 | LLM Arena | NOT OPENED: no claim used | The page returned a bot challenge; no Arena score is used as evidence in this index | HTTP 403 via HTTP client and Firecrawl; NOT OPENED | UNCONFIRMED, excluded |
+| https://arena.ai/leaderboard/chat/text?license=open-source | 2026-11-21 | LLM Arena | Gemini 4 Carbon/Argon/Neon, Claude Opus 5.5, Claude Fable 5.2, Claude Opus 4.6, Gemini 3.8 Flash | Rendered Text Arena rows include Gemini 4 Carbon 1,527 and Gemini 3.8 Flash 1,497; the `license=open-source` filter state is not confirmed because proprietary rows are present | HTTP 403 via HTTP client and Firecrawl; HTTP 200 via BrowserOS Chromium | high for rendered rows, UNCONFIRMED for filter |
 | https://www.reddit.com/r/opencode/comments/1vo9j8l/opencode_go_15_is_now_the_standard/ | 2026-11-21 | Reddit | NOT READ: no claim used | Only title/metadata was returned; the comment body was blocked and is not used as evidence | Firecrawl metadata only, direct client HTTP 403; BODY NOT READ | UNCONFIRMED, excluded |
-| https://artificialanalysis.ai/models | 2026-10-31 | benchmark | deepseek-v4.1-flash, gpt-6-luna, gpt-6-sol | Decode speed, TTFT and benchmark scores used by `references/comparison-canon.md` | previously opened and recorded in the canon research log; not re-read today | medium, dated |
-| https://llmbenchmark.ai | 2026-11-19 | benchmark | gpt-5.6-sol, gpt-6.2-sol, deepseek-v4.1-flash | Default Overall/Vibe Coding comparison page; no effort filter available | opened via HTTP 200 during this task; values already recorded in `references/model-observations.json` | low for ranking, no effort control |
+| https://artificialanalysis.ai/models | 2026-11-21 | benchmark | index methodology, gpt-6-sol, gpt-6-luna, deepseek-v4.1-flash | Intelligence Index v5.0.1 uses 9 evaluations; FAQ reports Claude Fable 5.2 at 65 across 126 models; speed rows average each endpoint over the past 5 days and benchmark every 6 hours | opened via HTTP 200 in this pass; stored canon numbers predate v5.0.1 | high for methodology, stale for old numeric cells |
+| https://llmbenchmark.ai | 2026-11-21 | benchmark | Claude Fable 5.2, Gemini 4 Neon/Carbon, GPT-6.2 Sol, GPT-6.1 Sol, DeepSeek V4.1 Flash | Board refreshed daily from 32 public sources, data dated 2026-11-21; Fable 5.2 leads at 89.5, GPT-6.2 Sol 79.9, DeepSeek V4.1 Flash 70.1 | opened via HTTP 200 in this pass and again in parent | high for board date and rows shown |
+| https://llmbenchmark.ai/data/dataset.json | 2026-11-21 | repo JSON ufficiale | machine-readable benchmark dataset | Payload begins with `{"models":[...]}` and includes `pricing.inputPerM`, `outputPerM`, `contextLength` and `releasedAt` | HTTP 200, 28,866,041 bytes; range read confirmed shape; full parse not performed | medium, shape only |
 | https://platform.claude.com/docs/en/models/overview | 2026-11-21 | account ufficiale | Claude Sonnet 4.6, Claude Opus 4.6 Thinking | Official Claude model overview; gateway Claude routes remain a separate entitlement question | opened via HTTP 200 | high for documentation, none for local quota |
 | https://api-docs.deepseek.com/ | 2026-11-21 | account ufficiale | deepseek-v4.1-flash, deepseek-v4-pro | Official DeepSeek API documentation | opened via HTTP 200 | high for documentation |
 | https://developers.openai.com/api/docs/models | 2026-11-21 | account ufficiale | gpt-6-luna, gpt-6-sol, gpt-6.2-sol | Official OpenAI API model list | opened via HTTP 200 | high for documentation |
@@ -36,9 +37,18 @@ Per the human instruction, the saved sources below are the canonical inputs for 
 
 - Official JSON catalogs: `https://models.dev/api.json`, `https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json`, `https://opencode.ai/inference/go/v1/models`, Pi.dev provider endpoints.
 - Official vendor docs: OpenAI models/pricing, Anthropic models/pricing, Google Gemini models/pricing, OpenCode Go docs.
-- Benchmark operators: `https://artificialanalysis.ai/leaderboards/models`, `https://www.tbench.ai/leaderboard`, `https://llmbenchmark.ai`.
+- Benchmark operators: `https://artificialanalysis.ai/models`, `https://www.tbench.ai/leaderboard`, `https://llmbenchmark.ai`, `https://llmbenchmark.ai/data/dataset.json`, and `https://arena.ai/leaderboard/chat/text?license=open-source` via BrowserOS.
 - Local measurement: `references/benchmarks/2026-11-21/` raw and summary files, with the fixed rules in `matching-types.md`.
 - Community channels (Reddit/X) remain low-confidence inputs and never override the official and measured sources above.
+
+## Reconciliation required before canonical matrix updates
+
+- D1: canon context/output for GPT-6 Sol, GPT-6.1 Sol and Claude Sonnet/Opus disagree with vendor docs. Treat canon cells as Pi/CLIProxyAPI route metadata until a bounded long-context probe settles the real API limit.
+- D2: OpenAI Luna price tier is unresolved: model page says $0.10/$0.50, one pricing table says $0.05/$0.25.
+- D3: Artificial Analysis stored scores predate Index v5.0.1 and are not comparable with today's board.
+- D4: llmbenchmark numbers moved; every copied number must carry the board date.
+- D5: Arena is reachable via BrowserOS; the 403 is a client-capability result, not site policy.
+- D6: `dev.opencode.ai`, `docs.opencode.ai` and `opencode.ai/docs/console/go` are aliases of the same OpenCode Go page, not separate sources.
 
 ## Open items
 
