@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+
+test("report derives role and matrix recommendations from current runtime routes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-report-"));
+  const output = join(dir, "report.md");
+  try {
+    const result = spawnSync(process.execPath, ["scripts/report.mjs", "--out", output], {
+      encoding: "utf8",
+      timeout: 180_000,
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const report = readFileSync(output, "utf8");
+    const routingSections = report.slice(report.indexOf("## 5."), report.indexOf("## 8."));
+    assert.match(routingSections, /cliproxyapi\/claude-sonnet-4-6/);
+    assert.match(routingSections, /cliproxyapi\/gemini-3\.8-flash-high/);
+    assert.match(routingSections, /cliproxyapi\/deepseek-v4\.1-flash/);
+    assert.doesNotMatch(routingSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
+    assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
+    assert.doesNotMatch(report, /All configured groups are reachable/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("report follows the runtime role binding and normalizes suffixed role routes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-fixture-"));
+  const agentDir = join(dir, "agent");
+  const rolesDir = join(agentDir, "pi-ext-roles", "roles");
+  const binDir = join(dir, "bin");
+  const output = join(dir, "report.md");
+  try {
+    mkdirSync(rolesDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(join(rolesDir, "reviewer.md"), "---\nmodel: cliproxyapi/gpt-6.2-sol:high\n---\n");
+    writeFileSync(join(rolesDir, "architect.md"), "---\nmodel: cliproxyapi/gpt-6.1-sol:medium\n---\n");
+    writeFileSync(join(agentDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: {} }));
+    writeFileSync(join(agentDir, "pi-ha-role-groups.json"), JSON.stringify({ roleGroups: { reviewer: "reviewer", architect: "custom" } }));
+    const haPath = join(dir, "ha.json");
+    writeFileSync(haPath, JSON.stringify({
+      groups: {
+        reviewer: { entries: [{ id: "cliproxyapi/gpt-6.2-sol:medium" }, { id: "cliproxyapi/review-fb" }] },
+        custom: { entries: [{ id: "cliproxyapi/gpt-6.1-sol" }, { id: "cliproxyapi/custom-fb" }] },
+      },
+    }));
+    writeFileSync(join(binDir, "pi"), [
+      "#!/usr/bin/env bash",
+      "cat <<'OUT'",
+      "provider model context max-out thinking images",
+      "cliproxyapi gpt-6.2-sol 1050000 128000 yes no",
+      "cliproxyapi gpt-6.1-sol 1050000 128000 yes no",
+      "cliproxyapi review-fb 400000 64000 yes no",
+      "cliproxyapi custom-fb 400000 64000 yes no",
+      "OUT",
+    ].join("\n"));
+    chmodSync(join(binDir, "pi"), 0o755);
+    const result = spawnSync(process.execPath, ["scripts/report.mjs", "--out", output], {
+      encoding: "utf8",
+      timeout: 180_000,
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH}`,
+        PI_CODING_AGENT_DIR: agentDir,
+        PI_MODEL_PREFLIGHT_HA_CONFIG: haPath,
+        PI_MODEL_PREFLIGHT_CACHE: join(dir, "preflight.json"),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const report = readFileSync(output, "utf8");
+    assert.match(report, /\| \*\*architect\*\* \| `cliproxyapi\/gpt-6\.1-sol:medium` \| `custom` \| cliproxyapi\/custom-fb/);
+    assert.match(report, /\| \*\*reviewer\*\* \| `cliproxyapi\/gpt-6\.2-sol:high` \| `reviewer` \| cliproxyapi\/review-fb/);
+    assert.match(report, /\| \*\*reviewer\*\* \| `cliproxyapi\/gpt-6\.2-sol` \| Pi-listed;/);
+    assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
+
+    const jsonOutput = join(dir, "report.json");
+    const jsonResult = spawnSync(process.execPath, ["scripts/report.mjs", "--json", "--out", jsonOutput], {
+      encoding: "utf8",
+      timeout: 180_000,
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH}`,
+        PI_CODING_AGENT_DIR: agentDir,
+        PI_MODEL_PREFLIGHT_HA_CONFIG: haPath,
+        PI_MODEL_PREFLIGHT_CACHE: join(dir, "preflight.json"),
+      },
+    });
+    assert.equal(jsonResult.status, 0, jsonResult.stderr || jsonResult.stdout);
+    const snapshot = JSON.parse(readFileSync(jsonOutput, "utf8"));
+    const reviewerRoute = snapshot.benchmark.routes.find((row) => row.source === "role:reviewer");
+    assert.equal(reviewerRoute.route, "cliproxyapi/gpt-6.2-sol:high");
+    assert.equal(reviewerRoute.model, "cliproxyapi/gpt-6.2-sol");
+    assert.equal(reviewerRoute.effort, "high");
+    assert.equal(reviewerRoute.evidence.piListed, "PASS");
+    const inventoryRole = snapshot.inventory.roles.find((role) => role.role === "reviewer");
+    assert.equal(inventoryRole.available, true);
+    assert.equal(inventoryRole.context, "1050000");
+    assert.equal(inventoryRole.effort, "high");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
