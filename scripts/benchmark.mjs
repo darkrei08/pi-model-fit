@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { compareHistory, loadHistory } from "./history.mjs";
+import { normalizeRoleRoutes } from "./role-routes.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
 
 export function parseTokenCount(value) {
@@ -29,7 +30,7 @@ function routeFromModel(model, effort) {
 function routeRows(inventory, preflight) {
   const listed = new Set((preflight?.models ?? []).map((row) => row.id));
   const aliases = Object.entries(inventory.aliases ?? {}).map(([alias, value]) => ({ source: `alias:${alias}`, model: value.model, effort: value.effort }));
-  const roles = (inventory.roles ?? []).map((role) => ({ source: `role:${role.role}`, model: role.model, effort: null }));
+  const roles = normalizeRoleRoutes(inventory.roles ?? []).map((role) => ({ source: `role:${role.role}`, model: role.model, effort: role.effort ?? null }));
   const all = [...aliases, ...roles].filter((row) => row.model);
   const unique = new Map();
   for (const row of all) {
@@ -60,7 +61,7 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
     };
   });
   const staticChecks = routes.every((row) => row.route && row.model && row.context.status !== "FAIL");
-  const current = { date: now.slice(0, 10), roles: Object.fromEntries((inventory.roles ?? []).filter((role) => role.model).map((role) => [role.role, role.model])) };
+  const current = { date: now.slice(0, 10), roles: Object.fromEntries(normalizeRoleRoutes(inventory.roles ?? []).filter((role) => role.model).map((role) => [role.role, role.model])) };
   const historical = history ?? (reportsDir ? loadHistory({ reportsDir, currentDate: current.date }) : { files: [], missingVersions: 2 });
   return {
     schemaVersion: 1,
@@ -109,7 +110,7 @@ function cli() {
   const inventoryPath = args.includes("--inventory") ? resolve(args[args.indexOf("--inventory") + 1]) : null;
   const preflightPath = args.includes("--preflight") ? resolve(args[args.indexOf("--preflight") + 1]) : null;
   const inventory = inventoryPath ? JSON.parse(readFileSync(inventoryPath, "utf8")) : JSON.parse(execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" }));
-  const preflight = preflightPath ? JSON.parse(readFileSync(preflightPath, "utf8")) : JSON.parse(execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json"], { encoding: "utf8" }));
+  const preflight = preflightPath ? JSON.parse(readFileSync(preflightPath, "utf8")) : JSON.parse(execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json", "--refresh"], { encoding: "utf8" }));
   const reportsDir = join(dirname(import.meta.dirname), "reports");
   const snapshot = buildBenchmarkSnapshot({ inventory, preflight, reportsDir });
   const result = json ? JSON.stringify(snapshot, null, 1) : renderBenchmarkMarkdown(snapshot, terminalWidth(args));
