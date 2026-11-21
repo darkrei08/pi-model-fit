@@ -290,6 +290,32 @@
       "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
       "refresh": "every-report",
       "caveat": "Default view has no effort filter; use only for cross-model default-view comparison, never as effort-matched evidence."
+    },
+    {
+      "id": "llmbenchmark-dataset",
+      "provider": "llmbenchmark",
+      "purpose": "Machine-readable benchmark dataset for dated model, price and context cross-checks.",
+      "scope": ["benchmark", "pricing", "limits"],
+      "evidenceType": "benchmark",
+      "benchmark": "llmbenchmark dataset",
+      "url": "https://llmbenchmark.ai/data/dataset.json",
+      "access": {"primary": "http-json-stream", "fallback": [], "auth": "none"},
+      "verification": {"status": "verified-shape", "checkedAt": "2026-11-21", "method": "bounded HTTP range read", "httpStatus": 200, "bytes": 28866041},
+      "refresh": "every-report",
+      "caveat": "28.6 MB payload; use a streaming HTTP client. Shape confirmed, full parse not performed."
+    },
+    {
+      "id": "llm-arena-text",
+      "provider": "LLM Arena",
+      "purpose": "Rendered Text Arena scores for model association checks.",
+      "scope": ["benchmark"],
+      "evidenceType": "benchmark",
+      "benchmark": "Text Arena",
+      "url": "https://arena.ai/leaderboard/chat/text?license=open-source",
+      "access": {"primary": "browseros-authorized", "fallback": [], "auth": "browser-profile"},
+      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "BrowserOS Chromium page read", "httpStatus": 200},
+      "refresh": "every-report",
+      "caveat": "Anonymous HTTP/Firecrawl returns 403; BrowserOS can render. Record whether the license filter actually applied because proprietary rows were present."
     }
   ],
   "canonicalInputs": [
@@ -306,6 +332,8 @@
     "artificial-analysis-model-leaderboard",
     "artificial-analysis-methodology",
     "terminal-bench-leaderboard",
-    "llmbenchmark-home"
+    "llmbenchmark-home",
+    "llmbenchmark-dataset",
+    "llm-arena-text"
   ]
 }
