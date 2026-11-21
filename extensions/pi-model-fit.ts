@@ -136,11 +136,11 @@ async function latestReport(): Promise<{ path: string; excerpt: string } | undef
 }
 
 export default function (pi: ExtensionAPI): void {
-  pi.registerCommand("model-fit", {
-    description: "Open model-fit tools",
+  pi.registerCommand("pi-model-fit", {
+    description: "Open pi-model-fit tools",
     handler: async (_args, ctx) => {
       if (ctx.mode !== "tui") {
-        ctx.ui.notify("/model-fit requires interactive mode", "error");
+        ctx.ui.notify("/pi-model-fit requires interactive mode", "error");
         return;
       }
 
