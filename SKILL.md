@@ -49,6 +49,7 @@ For CLIProxyAPI, treat the gateway's exact model listing and registered context/
    - Enforce output constraints: never recommend models with $\text{maxTokens} < 32\text{K}$ (e.g. 8.2K on Claude 3.5 Haiku / 3.7 Sonnet) for code generation, test authoring, or review roles (`developer`, `tests-expert`, `reviewer`).
 7. CLIProxyAPI Discovery and Analysis:
    - Inspect models registered via CLIProxyAPI using `pi --list-models cliproxyapi` and `scripts/inventory.mjs`.
+   - For an authenticated gateway catalog, run `node scripts/cliproxyapi-catalog.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json`. It normalizes every returned model and upstream provider family without printing credentials. Use `--input` for a redacted fixture or captured catalog.
    - Treat gateway model catalog and registered context/output limits as authoritative over upstream marketing claims.
    - Classify models by speed tier (Flash / High Throughput vs Balanced vs Deep Reasoning / Frontier).
    - Evaluate quota burn vs native provider OAuth, especially when native accounts suffer from token refresh expiration.
@@ -64,8 +65,8 @@ For CLIProxyAPI, treat the gateway's exact model listing and registered context/
    - **operational cost**: token price only when it maps to the user's billing boundary, otherwise quota burn UNKNOWN;
    - **context economics**: compaction reserve, expected tool-heavy turn length, cache reuse, and output headroom;
    - **independence**: for review or failover, avoid selecting the same failure domain as the writer unless explicitly intended.
-   - Re-read `references/source-index.json`, record each source status (`verified`, `partially_verified`, `unavailable`, or `deployment_specific`), and preserve the access date and caveat in the report.
 10. Generate and save the local dated update report:
+   - Re-read `references/source-index.json`, record each source status (`verified`, `partially_verified`, `unavailable`, or `deployment_specific`), and preserve the access date and caveat in the report.
    - Run `node scripts/report.mjs` to produce a date-stamped markdown report in `reports/YYYY-MM-DD.md` (e.g. `reports/2026-10-08.md`).
    - The report captures the environment snapshot, provider availability, source access status and URLs, full CLIProxyAPI and native catalog analysis, context budget calculations, alias/role cross-checks, role-by-role recommendations, and GGA reviewer fit for future reference.
    - Run `node scripts/benchmark.mjs --json` for credentials-free static route/context evidence and comparison with up to two prior dated reports. It must mark inference and latency `NOT RUN` without an authorized probe and quota `UNKNOWN` when billing evidence is absent.
@@ -79,10 +80,10 @@ A route is `provider/model:effort`, served by exactly one billing domain. Read [
 
 1. **Attribute the route.** Native `opencode-go/*` and gateway `cliproxyapi/go/*` both spend the OpenCode Go key; `cliproxyapi/gpt-*` spends the Codex account; `cliproxyapi/gemini-*` spends one of the Antigravity accounts; `cliproxyapi/claude-*` and `anthropic/*` spend Anthropic. Keep the prefix because it is evidence of the paying account, not cosmetic.
 2. **Separate ceiling from quota.** A vendor-published monthly USD allowance is a ceiling, not a token quota. Convert it only with the vendor's own published per-request estimate, and label the result an estimate. A plan that publishes nothing is `UNKNOWN`; never derive a token number for it from API prices.
-3. **Prefer the domain that can state its limit** for high-frequency roles, and never let an opaque single-account domain (Codex Plus here) serve more than one role family: a burst on one role starves the others.
-4. **Effort follows the allowance, not the model's maximum.** Raising effort multiplies reasoning tokens, which bill as output on every provider. Default to the lowest effort that passes the role's own check: `medium` on the shared Codex 5-hour window and on Antigravity work-based caps, `high` only where a dollar allowance (DeepSeek under OpenCode Go) makes it affordable.
-5. **Respect published price windows.** When a model has peak and off-peak prices, batch roles (SkillOpt, research stacks, backfills) belong in the off-peak window; note the window in the recommendation.
-6. **Keep the output floor.** `cliproxyapi/go/*` exposes 16.4K max output while native `opencode-go/*` exposes 384K: a code-emitting role that must clear 32K can use the native route only.
+3. **Use the billing domain as evidence, not an automatic routing override.** The active policy is CLIProxyAPI-only role assignment; never silently switch a role to a native provider because its allowance is easier to state. Record the billing chokepoint and keep unknown quota unknown.
+4. **Effort follows the authorized role matrix and its evidence.** Raising effort multiplies reasoning tokens, which bill as output on every provider. Keep the configured effort until a user-authorized matrix refresh proves a replacement; do not infer a cheaper route from a public price.
+5. **Respect published price windows.** When a model has peak and off-peak prices, batch roles (SkillOpt, research stacks, backfills) belong in the off-peak window; note the window in the recommendation without changing active aliases automatically.
+6. **Keep the output floor.** Active developer, tests-expert, and reviewer routes must meet the 32K output floor. Native OpenCode Go may be recorded as a candidate or manual override, but is not an active role assignment in the CLIProxyAPI-only matrix.
 
 ## Canonical matrix application
 
@@ -99,7 +100,7 @@ For every applied alias or role route, enforce all of these gates:
 - The route is exactly `provider/model:thinking`; for CLIProxyAPI the provider is `cliproxyapi`, never `kilo`.
 - The model ID is present in the current Pi catalog and, for CLIProxyAPI, in `enabledModels`; the chosen thinking level is supported by the catalog map and `modelThinkingLevels`.
 - The route is visible to `pi --list-models`, passes the role context/output floor, and has a named billing domain and plan. Catalog presence alone is not entitlement or inference proof.
-- Compare candidates against current provider release status, context/output limits, prices, effort levels, deprecations, and subscription windows. Prefer the cheapest/fastest route that clears the role, use the lowest sufficient effort, and keep high-frequency roles off opaque shared quotas when a documented OpenCode Go route fits.
+- Compare candidates against current provider release status, context/output limits, prices, effort levels, deprecations, and subscription windows. Prefer the cheapest/fastest route that clears the role and use the lowest sufficient effort, but do not replace an active CLIProxyAPI assignment with a native provider on allowance grounds alone; note a native route as a manual candidate instead.
 - Respect explicit exclusions from the directive or human, including models that would consume the shared quota disproportionately. Never enable or assign an excluded model; keep a compatibility alias only when it resolves to an approved, catalog-listed fallback.
 
 After editing, run JSON parsing, `preflight`, `inventory`, `matrix --table --aliases`, and an alias-resolution check. Run one bounded smoke call per distinct selected model only when the directive authorizes inference, and report state, latency/cost evidence, and every remaining UNKNOWN. Never infer quota or entitlement from a successful smoke call.
@@ -138,12 +139,12 @@ When comparing model generations in one family, never rank by version number alo
 - For Pi aliases and roles, recommend only models that `inventory.mjs` lists as available. For GGA, verify availability through its effective bridge/provider; do not infer it from Pi inventory.
 - Never label a route `compatible` solely because it appears in a public catalog, a CLIProxyAPI template, or a direct-provider listing. Use `Pi-listed`, `entitled`, `inference-verified`, and `quota-verified` as separate evidence fields.
 - If plan or quota status is UNKNOWN, retain the current route and mark the recommendation provisional; do not convert a cheaper-looking model into a default.
-- GGA recommendations must be a native or CLIProxyAPI model at the effort recommended for the matching workflow role (for example the `reviewer` role); in a repository that routes GGA through CLIProxyAPI, propose the `cliproxyapi/` mirror of that role, never an unrelated model.
+- GGA recommendations must use the CLIProxyAPI model assigned to the matching workflow role (for example the `reviewer` role); do not introduce a native-provider GGA route or an unrelated model.
 - Context budget compliance: never recommend a model with $\text{maxTokens} < 32\text{K}$ for `developer`, `tests-expert`, or `reviewer`.
 - Never substitute a model or model version, provider, bridge, or route because the configured choice is unavailable, rate-limited, or inconvenient without the user's explicit authorization for that specific change. Without authorization, report the limitation and retain the configured choice.
-- Keep alias families that mirror each other (for example gateway mirrors of native aliases) consistent. The `native-luna` and `cliproxy-luna` family must point to the same model generation and effort; current policy is 5.6 Luna at high effort.
-- Change only alias targets and role `model:` values; never restructure roles or workflows. A report/schema enhancement may add evidence fields and checks, but it must not rewrite provider credentials, live auth, HA state, or workflow ownership.
+- Keep active aliases role-named and direct: `<role>-model` (or the established role name such as `tests-expert`) resolves to one `cliproxyapi/...` route. Keep ordered account/model failover in HA groups, not in native-, provider-, or model-family alias duplicates.
+- Change role alias targets, role `model:` values, and credentials-free HA example entries only when the user authorizes the matrix change. Never rewrite provider credentials, live auth, `ha.json`, or workflow ownership.
 - Missing or stale evidence means keep the current choice. A failed public catalog fetch is reported as `UNVERIFIED`; it never authorizes a model substitution.
 - Never state a token quota a vendor does not publish. Dollar allowances, request estimates and API prices are three different numbers; converting one into another without an explicit vendor formula is fabrication.
-- Never recommend a route without naming the billing domain and its plan. A route on a single-account domain may serve one role family at a time, and that restriction is reported in the recommendation.
+- Never recommend a route without naming the billing domain and its plan. Report the concentration risk when several role families share a single-account domain, but do not reroute them on that basis alone: the active matrix stands until the user authorizes a change.
 - Keep `prompts/` and the harness prompt directory in sync with one physical copy per template; a template deleted from the repository must not keep answering the slash command.
