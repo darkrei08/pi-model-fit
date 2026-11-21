@@ -23,11 +23,11 @@ S8. Verification, quoting the user: "Esegui `check-config.sh` e i test di dotenv
 
 ## Tasks
 
-T1 | S1,S7 | parent inline | in_progress | baseline evidence and feature ledger; no commit
-T2 | S2 | delegated researcher | pending | references/source-index.md with two-source confirmation
-T3 | S3,S4 | parent inline | pending | sync directive plus real gateway sync raw data
-T4 | S5,S7 | parent inline | pending | aliases, ha.json, dotenv mirrors and tests
-T5 | S6,S8 | parent inline | pending | checks, 21 real alias probes, commits, final report
+T1 | S1,S7 | parent inline | done | baseline evidence and feature ledger; committed with the sync unit
+T2 | S2 | delegated researcher + parent | done | references/source-index.md with two-source verdicts and explicit UNCONFIRMED rows
+T3 | S3,S4 | parent inline | done | directive, sync script, 3 tests and dated raw/normalized data; commit 7b25714
+T4 | S5,S7 | parent inline + delegated writer | in_progress | live aliases/settings/ha.json rewritten; dotenv mirror worker running
+T5 | S6,S8 | parent inline | pending | checks, 21 real alias probes, remaining commits, final report
 
 ## Log
 
@@ -69,3 +69,9 @@ Esegui `check-config.sh` e i test di dotenv e `pi-model-fit`. Verifica ogni alia
 Consegna un report in Markdown con: tabella dei modelli deprecati, aggiornati e nuovi con le fonti; indice dei sorgenti; dettaglio della sincronizzazione (prezzi, modelli, timestamp); tabella dei 20 alias con vecchia rotta, nuova rotta ed esito; elenco dei commit per repo; risultati di test e verifiche; problemi aperti e ciò che non hai potuto verificare, con la causa.
 
 L2. 2026-11-21: feature document created before any source write; visible `todo` rebuilt from T1-T5. Two read-only explorers launched for source evidence and edit-surface mapping. Historical `reports/**`, `odd/tasks/**` and `*.bak` remain untouched.
+
+L3. Real sync completed at 2026-11-21T17:46:28.667Z: gateway HTTP 200 on `http://127.0.0.1:8317` with 37 models, models.dev HTTP 200 with 27 matched price rows; raw and normalized files under `references/gateway-sync/2026-11-21/`. Committed as `7b25714` (`feat(model-fit): sync live CLIProxyAPI models and prices`); GGA pre-commit PASSED and native assess returned medium / reviewDue false / under_budget. No native review started.
+
+L4. Live route rewrite applied to `/root/.pi/agent/pi-ext-roles/settings.json`, `/root/.pi/agent/settings.json` and `/root/.pi/agent/ha.json`: 20 aliases moved to `cliproxyapi/go/deepseek-v4.1-flash` or `cliproxyapi/go/deepseek-v4-pro`; all antigravity/Gemini/Claude entries removed from active HA groups; `.gga` and dotenv mirrors delegated to a bounded writer. First 21-alias probe under two-way concurrency produced 19 PASS plus two empty replies on `deepseek-v4-pro`; both aliases passed 2/2 in a sequential recheck. Recorded as a reliability caveat, not a dead route.
+
+L5. Canonical decision table and live-availability note updated to the new matrix; `scripts/report.test.mjs` now checks both plain and escaped-dot route forms and rejects the old antigravity routes. `node --test scripts/report.test.mjs` PASS 2/2.

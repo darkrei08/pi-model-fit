@@ -16,9 +16,12 @@ test("report derives role and matrix recommendations from current runtime routes
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const report = readFileSync(output, "utf8");
     const routingSections = report.slice(report.indexOf("## 5."), report.indexOf("## 8."));
-    assert.match(routingSections, /cliproxyapi\/claude-sonnet-4-6/);
-    assert.match(routingSections, /cliproxyapi\/gemini-3\.8-flash-tiered/);
+    assert.ok(routingSections.includes("cliproxyapi/go/deepseek-v4.1-flash"));
+    assert.ok(routingSections.includes("cliproxyapi/go/deepseek-v4-pro"));
+    assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
+    assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4-pro/);
     assert.match(routingSections, /cliproxyapi\/deepseek-v4\.1-flash/);
+    assert.doesNotMatch(routingSections, /cliproxyapi\/(?:claude-sonnet-4-6|gemini-3\.8-flash-tiered|gemini-3\.5-flash-lite)/);
     assert.doesNotMatch(routingSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
     assert.doesNotMatch(report, /All configured groups are reachable/);
