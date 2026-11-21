@@ -1,0 +1,5 @@
+T1 [S1,S4,S6,S10,S11] Inventory authenticated CLIProxyAPI discovery, Pi preflight, catalogs, aliases, roles, modes, HA, and report surfaces. Status: done.
+T2 [S2,S3,S6,S8,S11] Research and normalize every supported provider/model candidate in scope using official sources, task-matched benchmarks, and bounded user evidence. Status: done; official 31-model catalog, AA comparisons, and bounded user evidence recorded in comparison-canon.md.
+T3 [S1,S2,S4,S5,S10,S11] Apply only evidence-backed model/alias/role/report updates, preserving existing behavior and credentials. Status: done; work complete, not committed.
+T4 [S5,S7,S10] Verify focused behavior, static invariants, preflight/inventory, and repository tests; record unavailable external probes without retry loops. Status: done; checks recorded in the feature log.
+T5 [S7,S8] Write the dated report with changed files, providers/models, evidence quality, checks, and remaining unknowns. Status: done; reports/2026-11-21.md and reports/2026-11-21-comparison.md written.

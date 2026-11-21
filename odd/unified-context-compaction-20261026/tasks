@@ -1,0 +1,19 @@
+Feature: unified context compaction, prompt cache optimization, and token budgeting
+Owner: pi-model-fit + dotenv
+
+Tasks:
+- Inventory actual runtime ownership and workflow alias consumers.
+- Research pi-cached-compaction and proxy cache semantics.
+- Benchmark native and installed mechanisms.
+- Simplify duplicate aliases only when consumers are proven; preserve model IDs and native entries.
+- Implement one verified compaction authority with rollback and tests.
+
+Decision constraint: native Gemini and other native-provider model entries remain visible; no model substitution during alias cleanup.
+
+Decision: pi-vcc is the sole compaction owner; disable only the unreferenced workflow-model-router selector; preserve starter role aliases, pi-ext-roles static aliases, native-provider entries, and canonical model IDs.
+
+Verification: fresh Pi model listing has no `workflow/*` models; gateway GPT-5.6 Luna remains listed; all 12 roles remain discoverable; config and diff checks pass. Reload/resume/failover were not exercised without an active restarted session or provider inference call.
+
+Delivery: rollback is restoring `**/workflow-model-router.ts` in `/root/.pi/agent/pi/agent/pi-extensible-workflows/settings.json`. No commit, push, PR, or provider inference was performed; the current in-process catalog is stale until a new Pi process starts.
+
+Follow-up verification: fresh Pi reload passed with no `workflow/*` models, 12 roles, and `cliproxyapi/gpt-5.6-luna` at 272K/128K. Isolated runtime refresh/session-start and synthetic HA fallback passed. Provider inference attempts were blocked by the CLIProxyAPI ChatGPT usage limit and Anthropic OAuth `invalid_grant`; no successful inference result or live HA mutation.
