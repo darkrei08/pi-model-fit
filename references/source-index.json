@@ -277,6 +277,35 @@
       "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
       "refresh": "targeted-only",
       "caveat": "Self-selected and uncontrolled. Use as a hypothesis source only; corroborate with benchmark methodology or an authorized local probe."
+    },
+    {
+      "id": "llmbenchmark-home",
+      "provider": "llmbenchmark",
+      "purpose": "Default Overall/Vibe Coding cross-model comparison pages.",
+      "scope": ["benchmark"],
+      "evidenceType": "benchmark",
+      "benchmark": "Overall/Vibe Coding",
+      "url": "https://llmbenchmark.ai",
+      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
+      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "refresh": "every-report",
+      "caveat": "Default view has no effort filter; use only for cross-model default-view comparison, never as effort-matched evidence."
     }
+  ],
+  "canonicalInputs": [
+    "models-dev-api",
+    "litellm-model-price-map",
+    "pi-dev-provider-catalog-template",
+    "opencode-go-models",
+    "openai-models",
+    "openai-pricing",
+    "google-gemini-models",
+    "google-gemini-pricing",
+    "anthropic-models",
+    "anthropic-pricing",
+    "artificial-analysis-model-leaderboard",
+    "artificial-analysis-methodology",
+    "terminal-bench-leaderboard",
+    "llmbenchmark-home"
   ]
 }
