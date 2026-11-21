@@ -62,7 +62,9 @@ if (extRolesSettings) {
 
 const aliases = settings.modelAliases ?? {};
 const resolve = (name) => {
-  let ref = name, effort;
+  const suffixed = /^(.*):(off|minimal|low|medium|high|xhigh|max)$/.exec(String(name ?? ""));
+  let ref = suffixed ? suffixed[1] : String(name ?? "");
+  let effort = suffixed ? suffixed[2] : undefined;
   for (let i = 0; i < 10 && ref in aliases; i++) {
     const [target, e] = String(aliases[ref]).split(/:(?=[^:/]*$)/);
     ref = target; effort ??= e; // outermost effort wins

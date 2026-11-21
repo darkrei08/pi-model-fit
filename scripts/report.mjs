@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
+import { loadRoleGroupMap, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 
 function parseTokenString(str) {
@@ -76,8 +77,10 @@ function computeContextBudget(contextStr, maxOutStr) {
 
 // 1. Run inventory to get live environment
 const inventoryRaw = execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" });
-const inventory = JSON.parse(inventoryRaw);
-const preflightRaw = execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json"], { encoding: "utf8" });
+const parsedInventory = JSON.parse(inventoryRaw);
+const normalizedRoles = normalizeRoleRoutes(parsedInventory.roles ?? []);
+const inventory = { ...parsedInventory, roles: normalizedRoles };
+const preflightRaw = execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json", "--refresh"], { encoding: "utf8" });
 const preflight = JSON.parse(preflightRaw);
 const planRaw = execFileSync("node", [join(import.meta.dirname, "plan.mjs")], { encoding: "utf8" });
 const plan = JSON.parse(planRaw);
@@ -150,49 +153,35 @@ const roleRationales = {
   summarizer: "Low-cost text compression.",
   "tests-expert": "Test authoring and edge-case analysis.",
 };
-const roleRecommendations = inventory.roles.map((current) => ({
+const roleRecommendations = normalizedRoles.map((current) => ({
   role: current.role,
   current,
   recommended: current.model ?? "unassigned",
   effort: current.effort ?? "UNKNOWN",
   nativeAlt: null,
-  rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the current Pi-listed route until entitlement, inference, and quota are verified.`,
+  rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
 }));
 
-const roleGroupMap = {
-  developer: "development",
-  oracle: "reviewer",
-  researcher: "research",
-  reviewer: "reviewer",
-  scout: "scout",
-  summarizer: "summary",
-  "tests-expert": "testing",
-  architect: "reviewer",
-  security: "reviewer",
-  debugger: "development",
-  verifier: "testing",
-  "market-researcher": "research",
-  "marketing-strategist": "research",
-  qa: "development",
-  release: "development",
-  sre: "development",
-};
+const roleGroupMap = loadRoleGroupMap(inventory.piDir);
 const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
-const matrixRows = inventory.roles.map((role) => {
+const normalizeRoute = (value) => String(value ?? "").replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
+const matrixRows = normalizedRoles.map((role) => {
   const groupId = roleGroupMap[role.role];
   const group = preflight.matrix[groupId];
-  const selected = group?.selected ?? null;
   const entries = group?.entries ?? [];
-  const primary = selected?.route ?? `${role.model ?? "unassigned"}:${role.effort ?? "UNKNOWN"}`;
-  const failovers = entries.filter((entry) => entry.route !== selected?.route).map((entry) => `${entry.route} [${entry.state}]`).join(", ") || "none";
+  const primary = `${role.model ?? "unassigned"}:${role.effort ?? "UNKNOWN"}`;
+  const primaryIndex = entries.findIndex((entry) => normalizeRoute(entry.route) === normalizeRoute(role.model));
+  const failovers = primaryIndex >= 0
+    ? entries.slice(primaryIndex + 1).map((entry) => `${entry.route} [${entry.state}]`).join(", ") || "none"
+    : "primary not present in the observed HA group";
   return `| **${role.role}** | \`${primary}\` | \`${groupId ?? "unknown"}\` | ${failovers} | ${roleResponsibilities[role.role] ?? "Role-specific work."} |`;
 }).join("\n");
 
 // GGA Reviewer check
 const ggaReviewer = {
-  currentRole: inventory.roles.find((r) => r.role === "reviewer"),
-  recommendedModel: inventory.roles.find((r) => r.role === "reviewer")?.model ?? "unassigned",
-  recommendedEffort: inventory.roles.find((r) => r.role === "reviewer")?.effort ?? "UNKNOWN",
+  currentRole: normalizedRoles.find((r) => r.role === "reviewer"),
+  recommendedModel: normalizedRoles.find((r) => r.role === "reviewer")?.model ?? "unassigned",
+  recommendedEffort: normalizedRoles.find((r) => r.role === "reviewer")?.effort ?? "UNKNOWN",
   bridge: "kilo",
   rationale: "Retain the reviewer route; native Anthropic entitlement and CLIProxyAPI quota/inference evidence remain unknown.",
 };
@@ -221,7 +210,7 @@ const aliasRows = Object.entries(inventory.aliases)
     return `| \`${alias}\` | \`${modelKey}\` | ${resolved.effort ?? "none"} | ${routeEvidence(modelKey)} | ${catalogSummary(modelKey)} |`;
   })
   .join("\n");
-const roleSourceRows = inventory.roles
+const roleSourceRows = normalizedRoles
   .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
   .join("\n");
 
@@ -266,8 +255,8 @@ P-workflow evidence confirms that orchestration and model fit are separate conce
 This report evaluates models available in Pi across **CLIProxyAPI** and **native providers** (\`openai-codex\`, \`anthropic\`, \`opencode-go\`, \`google-antigravity\`), applying **vekexasia context-budget best practices** and the **pi-model-fit rubric**.
 
 ### Key Recommendations
-- Retain the current role routes and HA order. All configured groups are reachable by Pi catalog visibility, but entitlement, inference, latency, and quota remain unverified.
-- Treat cliproxyapi/gpt-6-luna as the provisional reviewer fallback if Opus is unavailable; it is already in the reviewer chain and shares the CLIProxyAPI gateway failure domain.
+- Retain the configured role routes and ordered HA groups. Group reachability is reported from the bounded preflight evidence; catalog visibility alone does not prove entitlement, inference, latency, or quota.
+- The tracked credentials-free template defines the reviewer fallback order as GPT-6.2 Sol, GPT-6.1 Sol, Claude Sonnet 4.6, Claude Opus 4.6 Thinking, then GPT-6 Luna; the matrix table reports observed group entries separately.
 - Do not promote catalog-only candidates or native-provider alternatives without explicit entitlement and inference evidence.
 
 ---
@@ -304,19 +293,7 @@ Total CLIProxyAPI models mapped: **${cliproxyModels.length}**
 ${cliproxyModels
   .map(
     (m) =>
-      `| \`${m.model}\` | ${m.context} | ${m.maxOut} | ${m.speed} | ${m.thinking ? "Yes" : "No"} | ${m.images ? "Yes" : "No"} | ${
-        m.model.includes("opus-5-5")
-          ? "**Reviewer / Oracle / Architect / Security**"
-          : m.model.includes("sonnet-5-5")
-          ? "**Developer / QA / Release / SRE / Scout**"
-          : m.model.includes("haiku-5-5")
-          ? "**Summarizer / Fast Scout**"
-          : m.model.includes("luna")
-          ? "**Tests-Expert / Deep Logic**"
-          : m.model.includes("flash")
-          ? "**Scout / Fast Summarizer**"
-          : "General / Task-specific"
-      } |`,
+      `| \`${m.model}\` | ${m.context} | ${m.maxOut} | ${m.speed} | ${m.thinking ? "Yes" : "No"} | ${m.images ? "Yes" : "No"} | Catalog candidate; active role selection is documented in sections 4–6 |`,
   )
   .join("\n")}
 
@@ -353,7 +330,7 @@ ${roleRecommendations
 
 ---
 
-## 6. Canonical Matrix and HA Failover Hierarchy
+## 6. Role Matrix and Observed HA Failover Hierarchy
 
 | Role | Current primary route | HA group | Failover routes and state | Responsibility |
 |---|---|---|---|---|
