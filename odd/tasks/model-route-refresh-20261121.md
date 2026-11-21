@@ -27,7 +27,7 @@ T1 | S1,S7 | parent inline | done | baseline evidence and feature ledger; commit
 T2 | S2 | delegated researcher + parent | done | references/source-index.md with two-source verdicts and explicit UNCONFIRMED rows
 T3 | S3,S4 | parent inline | done | directive, sync script, 3 tests and dated raw/normalized data; commit 7b25714
 T4 | S5,S7 | parent inline + delegated writer | done | live aliases/settings/ha.json and dotenv mirrors rewritten; GGA pre-commit corrections applied
-T5 | S6,S8 | parent inline | in_progress | final checks, per-work-unit commits, native review and final report
+T5 | S6,S8 | parent inline | done | 21/21 alias probes PASS, 85/85 pi-model-fit tests, dotenv check 0 and 4/4 tests, commits and report complete
 
 ## Log
 
@@ -76,4 +76,8 @@ L4. Live route rewrite applied to `/root/.pi/agent/pi-ext-roles/settings.json`, 
 
 L5. Canonical decision table and live-availability note updated to the new matrix; `scripts/report.test.mjs` now checks both plain and escaped-dot route forms and rejects the old antigravity routes. `node --test scripts/report.test.mjs` PASS 2/2.
 
+
 L6. GGA review of the first dotenv candidate failed on SRE/verifier mismatch and one stale historical line; both were corrected and the commit passed on retry with GGA reviewer route `cliproxyapi/go/deepseek-v4-pro:high`. Native RDD review then returned high risk, two reviewer runs were explicitly authorized, `review-risk` and `review-reliability` both returned approved, and the acknowledgement burned that authority. A later reliability measurement showed `cliproxyapi/go/deepseek-v4-pro:high` answered only 2/5 bounded probes while `cliproxyapi/gpt-6-sol:high` answered 5/5. Reviewer, oracle and security aliases, `.gga`, reviewer HA primary, checker, mirrors and tests were therefore moved to GPT-6 Sol at high effort; `check-config.sh` PASS and dotenv tests 4/4 after the change. This substitution is justified by observed reliability and keeps the control domain distinct from the authoring Go routes; it remains a candidate for re-review if the Codex quota changes.
+
+L7. Final verification 2026-11-21: `pi -p` probe of all 21 aliases sequential PASS 21/21 (scout unchanged); pi-model-fit `node --test scripts/*.test.mjs` 85/85; dotenv `bash check-config.sh` exit 0 and `node --test tests/*.test.mjs` 4/4. `git status --short` clean in both repos after local commits (branches ahead of origin, no push requested). Native RDD review for dotenv commit `b6daa4e` was driven by `gentle_review_run`: two `pi_host_relay` reviewer runs (`review-risk`, `review-reliability`) returned approved and the acknowledgement burned that authority. No delivery action followed from review.
+
