@@ -11,7 +11,8 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `scripts/doctor.mjs` probes the research stack (Firecrawl MCP and API, Crawl4AI, Lightpanda CDP, BrowserOS, Playwright, containers, host binaries) and states whether a refresh is possible in full, in part, or blocked. Three states: `up`, `down`, `unknown`. Exit 0 for full or partial, 1 for blocked. `--json`, `--layer <id>`, `--no-network`.
 - `scripts/catalog.mjs` lists models, prices and accepted thinking levels from pi.dev (openai-codex, anthropic, google, opencode-go) and flags new ones (`--update` records a baseline).
 - `scripts/drift.mjs <models.json>` compares a local Pi `models.json` with pi.dev and exits 1 on price, context or level drift.
-- `scripts/sources.mjs` fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
+- `references/source-index.json` is the fixed, categorized source registry for recurring model, price, benchmark, CLIProxyAPI, and user-evidence refreshes. It records URL or deployment template, provider, purpose, scope, access route, verification state, refresh cadence, and caveats.
+- `scripts/sources.mjs` derives its public catalog URLs from `references/source-index.json` and fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
 - `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, cross-checks aliases and roles against the three public catalogs, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
 - `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
@@ -65,7 +66,8 @@ node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + H
 node scripts/quota.mjs --table               # billing domain, plan and published allowance per route
 node scripts/usage.mjs --table --days 30     # observed tokens per 5h/day/week/month vs the published window
 node scripts/matrix.mjs --table --aliases    # role and alias matrix: plan, quota, cost, speed, floor
-node scripts/prices.mjs                      # local price vs models.dev, LiteLLM and pi.dev
+node scripts/prices.mjs                      # local price vs indexed models.dev, LiteLLM and pi.dev
+node --test scripts/sources.test.mjs          # source-index schema and URL wiring
 node scripts/doctor.mjs                      # research stack availability and verdict
 node scripts/inventory.mjs --table           # role view without a model in the loop
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
