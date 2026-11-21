@@ -28,7 +28,7 @@ test("attributeDomain maps a route to the account that pays for it", () => {
   assert.equal(attributeDomain("opencode-go/deepseek-v4.1-flash").domain, "opencode-go");
   assert.equal(attributeDomain("cliproxyapi/gpt-6-luna").domain, "openai-codex");
   assert.equal(attributeDomain("openai-codex/gpt-5.6-luna").domain, "openai-codex");
-  assert.equal(attributeDomain("cliproxyapi/gemini-3.8-flash-high").domain, "google-antigravity");
+  assert.equal(attributeDomain("cliproxyapi/gemini-3.8-flash-tiered").domain, "google-antigravity");
   assert.equal(attributeDomain("anthropic/claude-opus-4-6").domain, "anthropic");
   assert.equal(attributeDomain("some-unknown-provider/model").domain, "unknown");
 });
