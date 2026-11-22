@@ -10,49 +10,178 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "scripts/recommend-periodic.mjs");
 const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+const CONTROL_ROLES = ["reviewer", "oracle", "verifier", "security"];
 
-function run(outDir, rolesPath) {
-  return spawnSync(process.execPath, [script, "--weekly", "--date", "2026-11-21", "--out-dir", outDir, "--roles", rolesPath], { encoding: "utf8", cwd: root });
+function run(outDir, rolesPath, date = "2026-11-21") {
+  return spawnSync(process.execPath, [script, "--weekly", "--date", date, "--out-dir", outDir, "--roles", rolesPath], { encoding: "utf8", cwd: root });
 }
+
+// Writes a role fixture, runs the generator once and returns report, payload and diff.
+function generate(dir, name, aliases, date = "2026-11-21") {
+  const rolesPath = join(dir, `${name}.json`);
+  writeFileSync(rolesPath, JSON.stringify({ modelAliases: aliases }, null, 2) + "\n");
+  const outDir = join(dir, name);
+  const result = run(outDir, rolesPath, date);
+  assert.equal(result.status, 0, result.stderr);
+  const read = (extension) => readFileSync(join(outDir, `${date}-periodic-recommendation.${extension}`), "utf8");
+  return { rolesPath, report: read("md"), payload: JSON.parse(read("json")), diff: read("diff") };
+}
+
+const role = (payload, name) => payload.recommendations.find((r) => r.role === name);
 
 test("periodic recommendation is deterministic and does not touch canonical files", () => {
   const dir = mkdtempSync(join(tmpdir(), "periodic-fit-"));
-  const rolesPath = join(dir, "settings.json");
-  writeFileSync(rolesPath, JSON.stringify({ modelAliases: {
-    "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
-    "reviewer-model": "cliproxyapi/gpt-6-sol:high",
-    "summarizer-model": "cliproxyapi/go/deepseek-v4.1-flash:low",
-  } }, null, 2) + "\n");
   const canon = join(root, "references/comparison-canon.md");
   const observations = join(root, "references/model-observations.json");
   const allowances = join(root, "references/plan-allowances.json");
-  const before = [hash(canon), hash(observations), hash(allowances), hash(rolesPath)];
-  const a = join(dir, "a");
-  const b = join(dir, "b");
   try {
-    for (const out of [a, b]) {
-      const result = run(out, rolesPath);
+    const aliases = {
+      "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+      "summarizer-model": "cliproxyapi/go/deepseek-v4.1-flash:low",
+    };
+    const before = [hash(canon), hash(observations), hash(allowances)];
+    const rolesPath = join(dir, "settings.json");
+    writeFileSync(rolesPath, JSON.stringify({ modelAliases: aliases }, null, 2) + "\n");
+    before.push(hash(rolesPath));
+    const outputs = [];
+    for (const name of ["a", "b"]) {
+      const outDir = join(dir, name);
+      const result = run(outDir, rolesPath);
       assert.equal(result.status, 0, result.stderr);
-      const report = readFileSync(join(out, "2026-11-21-periodic-recommendation.md"), "utf8");
+      outputs.push({
+        report: readFileSync(join(outDir, "2026-11-21-periodic-recommendation.md"), "utf8"),
+        diff: readFileSync(join(outDir, "2026-11-21-periodic-recommendation.diff"), "utf8"),
+      });
+    }
+    for (const { report } of outputs) {
       assert.match(report, /Source weights/);
       assert.match(report, /D1-D6 outcomes/);
       assert.match(report, /Independence check/);
-      assert.match(report, /different family .* from writer family/);
+      assert.match(report, /CONFLICT|KEEP CURRENT \(UNRESOLVED\)/);
       assert.match(report, /WEAK/);
       assert.match(report, /canonical files were not modified/);
-      const diff = readFileSync(join(out, "2026-11-21-periodic-recommendation.diff"), "utf8");
+    }
+    for (const { diff } of outputs) {
       assert.match(diff, /references\/comparison-canon\.md/);
       assert.match(diff, /settings\.json/);
     }
     for (const name of ["2026-11-21-periodic-recommendation.md", "2026-11-21-periodic-recommendation.json", "2026-11-21-periodic-recommendation.diff"]) {
-      assert.equal(hash(join(a, name)), hash(join(b, name)), `${name} is not repeatable`);
+      assert.equal(hash(join(dir, "a", name)), hash(join(dir, "b", name)), `${name} is not repeatable`);
     }
-    const staleOut = join(dir, "stale");
-    const stale = spawnSync(process.execPath, [script, "--weekly", "--date", "2026-11-22", "--out-dir", staleOut, "--roles", rolesPath], { encoding: "utf8", cwd: root });
-    assert.equal(stale.status, 0, stale.stderr);
-    assert.match(readFileSync(join(staleOut, "2026-11-22-periodic-recommendation.md"), "utf8"), /STALE/);
-    const after = [hash(canon), hash(observations), hash(allowances), hash(rolesPath)];
-    assert.deepEqual(after, before, "canonical or role fixture changed");
+    const stale = generate(dir, "stale", aliases, "2026-11-22");
+    assert.match(stale.report, /STALE/);
+    for (const r of stale.payload.recommendations) assert.equal(r.proposed, r.current, `${r.role} changed on stale measurement`);
+    assert.deepEqual([hash(canon), hash(observations), hash(allowances), hash(rolesPath)], before, "canonical or role fixture changed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("writer on another provider gives all control roles an OpenAI reviewer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-diff-"));
+  try {
+    const { report, payload } = generate(dir, "deepseek-writer", {
+      "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "qa-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+      "oracle-model": "cliproxyapi/gpt-6-sol:high",
+      "verifier-model": "cliproxyapi/gpt-6-sol:high",
+      "security-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    assert.deepEqual(payload.writerProviders.pairs, []);
+    assert.ok(payload.writerProviders.unverified.length > 0);
+    for (const name of CONTROL_ROLES) {
+      const entry = role(payload, name);
+      assert.equal(entry.proposed, null, `${name} claimed an unverified reviewer`);
+      assert.match(entry.independence, /^CONFLICT /);
+    }
+    const independenceSection = report.split("## Independence check")[1].split("## Canonical hashes")[0];
+    assert.equal(independenceSection.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Role")).length, 4);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("same-provider writer and reviewer keep current routes with CONFLICT", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-same-"));
+  try {
+    const { payload } = generate(dir, "openai-writer", {
+      "developer-model": "cliproxyapi/gpt-6-luna:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+      "oracle-model": "cliproxyapi/gpt-6-sol:high",
+      "verifier-model": "cliproxyapi/gpt-6-sol:high",
+      "security-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    assert.deepEqual(payload.writerProviders.pairs, []);
+    for (const name of CONTROL_ROLES) {
+      const entry = role(payload, name);
+      assert.equal(entry.proposed, null, `${name} accepted a same-provider reviewer`);
+      assert.match(entry.independence, /^CONFLICT /, `${name} did not report a conflict`);
+      assert.match(entry.independence, /human decision required/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("mixed verified and unknown writer providers block every control role", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-mixed-"));
+  try {
+    const { payload } = generate(dir, "mixed-writer", {
+      "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "qa-model": "cliproxyapi/iceman-contributor-free:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    assert.equal(payload.writerProviders.blocked, true);
+    for (const name of CONTROL_ROLES) {
+      const entry = role(payload, name);
+      assert.equal(entry.proposed, null, `${name} changed with an unknown writer alias`);
+      assert.match(entry.independence, /CONFLICT UNVERIFIED writer provider/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("proposed writer provider cannot erase control independence", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-proposed-"));
+  try {
+    const { payload } = generate(dir, "proposed-writer", {
+      "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+      "oracle-model": "cliproxyapi/gpt-6-sol:high",
+      "verifier-model": "cliproxyapi/gpt-6-sol:high",
+      "security-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    const proposedWriter = role(payload, "developer");
+    assert.equal(proposedWriter.proposed, proposedWriter.current, "writer change was not rejected");
+    assert.equal(proposedWriter.sourceKind, "proposal withheld: no verified independent control candidate");
+    for (const name of CONTROL_ROLES) {
+      const entry = role(payload, name);
+      assert.equal(entry.proposed, null, `${name} claimed an unverified reviewer`);
+      assert.match(entry.independence, /^CONFLICT /);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("unknown writer provider blocks every control role", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-unknown-"));
+  try {
+    const { payload } = generate(dir, "unknown-writer", {
+      "developer-model": "cliproxyapi/iceman-contributor-free:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    assert.deepEqual(payload.writerProviders.unverified, ["cliproxyapi/iceman-contributor-free:high"]);
+    assert.equal(payload.writerProviders.blocked, true);
+    for (const name of CONTROL_ROLES) {
+      const entry = role(payload, name);
+      assert.equal(entry.proposed, null, `${name} changed without a verified writer provider`);
+      assert.match(entry.independence, /CONFLICT UNVERIFIED writer provider/);
+      assert.match(entry.independence, /human decision required/);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

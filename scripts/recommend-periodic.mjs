@@ -15,7 +15,11 @@ const ROLE_TYPE = {
   researcher: "researcher", "market-researcher": "researcher", "marketing-strategist": "researcher",
   companion: "summarizer", summarizer: "summarizer", "technical-writer": "summarizer",
 };
+const CONTROL_ROLES = new Set(["reviewer", "oracle", "verifier", "security"]);
+const WRITER_ROLES = Object.keys(ROLE_TYPE).filter((role) => !CONTROL_ROLES.has(role));
 const RUBRIC_ROLES = new Set(["scout", "developer", "tests-expert", "reviewer", "oracle", "researcher", "architect", "security", "sre", "release", "summarizer"]);
+const CONTROL_MIN_CONTEXT = 200000;
+const CONTROL_MIN_OUTPUT = 32768;
 const MEASUREMENT_DATE = "2026-11-21";
 const WEIGHTS = [
   ["Official vendor model and pricing pages", "1.00", "OpenAI, Anthropic, Google, OpenCode", "defines vendor context, output, effort and list price"],
@@ -40,12 +44,105 @@ function args(argv) {
   };
 }
 function roleFromAlias(alias) { return alias.endsWith("-model") ? alias.slice(0, -6) : null; }
-function modelFamily(route) {
-  const id = String(route ?? "").split(":")[0];
-  for (const family of ["luna", "sol", "terra", "astra", "deepseek", "claude", "gemini", "qwen", "kimi", "mimo", "glm", "grok", "hy4", "beam", "iceman"]) {
-    if (id.includes(family)) return family;
+// Provider identity comes from model-name prefixes backed by indexed catalogs, not from name tokens alone.
+function providerIdentity(route, catalogById) {
+  const id = String(route ?? "").replace(/^cliproxyapi\//, "").replace(/:.*$/, "");
+  const name = id.split("/").pop();
+  const goBilled = id.includes("/go/");
+  if (!catalogById.has(`cliproxyapi/${id}`)) {
+    return { vendor: "UNKNOWN", billingDomain: "UNKNOWN", verified: false, source: "none", reason: "route not in indexed gateway catalog" };
   }
-  return id;
+  const catalogRow = catalogById.get(`cliproxyapi/${id}`);
+  const family = (/^(gpt-|codex-auto-review)/).test(name) ? { vendor: "OpenAI", billingDomain: "openai-codex", source: "openai-models" }
+    : (/^gemini-/).test(name) ? { vendor: "Google", billingDomain: "google-antigravity", source: "google-gemini-models" }
+    : (/^claude-/).test(name) ? { vendor: "Anthropic", billingDomain: "anthropic", source: "anthropic-models" }
+    : (/^deepseek-/).test(name) ? { vendor: "DeepSeek", billingDomain: "opencode-go", source: "opencode-go-models" }
+    : null;
+  if (!family) {
+    return { vendor: "UNKNOWN", billingDomain: "UNKNOWN", verified: false, source: "none", reason: "no indexed vendor mapping" };
+  }
+  const providerType = catalogRow?.providerType;
+  if (providerType === "opencode-go" && family.vendor === "DeepSeek") {
+    return { vendor: family.vendor, billingDomain: "opencode-go", billingVerified: true, verified: false, source: `${family.source}; references/gateway-sync/${MEASUREMENT_DATE}/catalog.json`, reason: "Go catalog providerType and model name suggest DeepSeek/OpenCode Go, but exact gateway route not verified upstream" };
+  }
+  return { vendor: family.vendor, billingDomain: "UNVERIFIED", billingVerified: false, verified: false, source: `${family.source}; references/gateway-sync/${MEASUREMENT_DATE}/catalog.json`, reason: "gateway catalog proves route listing, not upstream provider or billing" };
+}
+function writerProviders(roles, identity) {
+  const pairs = new Map();
+  const unverified = [];
+  for (const role of WRITER_ROLES) {
+    const alias = roles.modelAliases?.[`${role}-model`];
+    if (!alias) continue;
+    const provider = identity(alias);
+    if (!provider.verified) { unverified.push(alias); continue; }
+    pairs.set(`${provider.vendor}|${provider.billingDomain}`, { vendor: provider.vendor, billingDomain: provider.billingDomain, billingVerified: provider.billingVerified === true });
+  }
+  const sorted = [...pairs.values()].sort((a, b) => a.vendor.localeCompare(b.vendor));
+  return { pairs: sorted, unverified: [...new Set(unverified)].sort(), blocked: unverified.length > 0 };
+}
+function controlCandidates(summary, catalogById) {
+  const number = (value) => (typeof value === "number" ? value : Number.POSITIVE_INFINITY);
+  const rows = [];
+  for (const row of summary) {
+    if (row.tasks?.exact !== "PASS" || row.tasks?.review !== "PASS") continue;
+    const catalogRow = catalogById.get(row.route);
+    if (!catalogRow || !Array.isArray(catalogRow.effort) || !catalogRow.effort.includes(row.effort)) continue;
+    if (!(catalogRow.context >= CONTROL_MIN_CONTEXT)) continue;
+    // Unknown maxOutput fails closed: a control role cannot run without a declared output budget.
+    if (!(catalogRow.maxOutput >= CONTROL_MIN_OUTPUT)) continue;
+    rows.push({
+      route: row.route, effort: row.effort, passes: row.passes, median_sec: row.median_sec,
+      total_cost: row.total_cost, total_tokens: row.total_tokens, context: catalogRow.context,
+      maxOutput: catalogRow.maxOutput, identity: providerIdentity(row.route, catalogById),
+    });
+  }
+  return rows.sort((a, b) => b.passes - a.passes
+    || number(a.median_sec) - number(b.median_sec)
+    || number(a.total_cost) - number(b.total_cost)
+    || number(a.total_tokens) - number(b.total_tokens)
+    || a.route.localeCompare(b.route) || a.effort.localeCompare(b.effort));
+}
+function mergeWriterPairs(writers, routes, identity) {
+  const pairs = new Map(writers.pairs.map((pair) => [`${pair.vendor}|${pair.billingDomain}`, pair]));
+  for (const route of routes) {
+    const provider = identity(route);
+    if (provider.verified) pairs.set(`${provider.vendor}|${provider.billingDomain}`, { vendor: provider.vendor, billingDomain: provider.billingDomain, billingVerified: provider.billingVerified === true });
+  }
+  return { ...writers, pairs: [...pairs.values()].sort((a, b) => a.vendor.localeCompare(b.vendor)) };
+}
+function pairsFromRoutes(routes, identity) {
+  const pairs = new Map();
+  for (const route of routes) {
+    const provider = identity(route);
+    if (!provider.verified) continue;
+    pairs.set(`${provider.vendor}|${provider.billingDomain}`, { vendor: provider.vendor, billingDomain: provider.billingDomain, billingVerified: provider.billingVerified === true });
+  }
+  return [...pairs.values()];
+}
+function sharesProvider(provider, pairs) {
+  return pairs.find((pair) => pair.vendor === provider.vendor
+    || (pair.billingVerified && provider.billingVerified && pair.billingDomain === provider.billingDomain));
+}
+function pairLabel(pair) { return `${pair.vendor} (${pair.billingVerified ? pair.billingDomain : "billing UNVERIFIED"})`; }
+function selectControl(role, candidates, writers, current) {
+  if (writers.blocked || writers.pairs.length === 0) {
+    return { proposed: null, independence: writers.unverified.length
+      ? `CONFLICT UNVERIFIED writer provider (${writers.unverified.join(", ")}); human decision required`
+      : "CONFLICT no configured writer provider; human decision required" };
+  }
+  const rejected = [];
+  for (const candidate of candidates) {
+    const identity = candidate.identity;
+    if (!identity.verified) { rejected.push(`${candidate.route} ${identity.reason}`); continue; }
+    const clash = writers.pairs.find((pair) => pair.vendor === identity.vendor
+      || (pair.billingVerified && identity.billingVerified && pair.billingDomain === identity.billingDomain));
+    if (clash) { rejected.push(`${candidate.route} shares ${pairLabel(clash)} with writer`); continue; }
+    return {
+      proposed: `${candidate.route}:${candidate.effort}`,
+      independence: `different vendor ${pairLabel(identity)} from writer ${writers.pairs.map(pairLabel).join(", ")}`,
+    };
+  }
+  return { proposed: null, independence: `CONFLICT no verified independent ${role} candidate (${rejected[0] ?? "none measured"}); human decision required` };
 }
 function table(headers, rows) {
   const line = (cells) => `| ${cells.join(" | ")} |`;
@@ -80,14 +177,24 @@ function proposeCanon(canonText, recommendations) {
   if (start < 0 || end < 0) throw new Error("canon decision section not found");
   const groups = new Map();
   for (const r of recommendations) {
+    if (!r.proposed) continue;
     if (!groups.has(r.proposed)) groups.set(r.proposed, []);
     groups.get(r.proposed).push(r.role);
   }
   const rows = ["| Target | Route:effort | Evidence state | Why | Overturned by |", "|---|---|---|---|---|"];
   for (const [route, roles] of groups) {
-    const src = recommendations.find((r) => r.proposed === route);
+    const sources = recommendations.filter((r) => r.proposed === route);
     const targets = roles.map((role) => `\`${role}\``).join(", ");
-    rows.push(`| ${targets} | \`${route}\` | Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED | Proposed from ${src.source}, access ${src.accessDate}${src.independence === "not applicable" ? "" : `; independence: ${src.independence}`} | new measured evidence or a user-authorized policy change |`);
+    const changed = sources.some((r) => r.proposed !== r.current);
+    const kept = sources.some((r) => r.proposed === r.current);
+    const evidenceState = changed && kept
+      ? "MIXED: changed roles use 2026-11-21 measured evidence; kept roles were not re-probed; entitlement and quota UNVERIFIED"
+      : changed
+        ? "Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED"
+        : "CURRENT ROUTE KEPT; evidence not re-probed in this proposal; entitlement and quota UNVERIFIED";
+    const provenance = [...new Set(sources.map((r) => `${r.sourceKind}; source ${r.source}; access ${r.accessDate}`))].join(" | ");
+    const independence = [...new Set(sources.map((r) => r.independence).filter((x) => x !== "not applicable"))].join(" | ");
+    rows.push(`| ${targets} | \`${route}\` | ${evidenceState} | ${provenance}${independence ? `; independence: ${independence}` : ""} | new measured evidence or a user-authorized policy change |`);
   }
   rows.push("| aliases | Role-named aliases only; no native/provider-family compatibility aliases | Configuration-only evidence | Alias names describe workflow roles, not provider families | explicit policy change |");
   lines.splice(start + 1, end - start - 1, ...rows, "");
@@ -95,7 +202,13 @@ function proposeCanon(canonText, recommendations) {
 }
 function socialRows(sourceIndex, sourceMd) {
   const rows = sourceIndex.sources.filter((s) => s.evidenceType === "community" || /reddit|forum/i.test(s.provider)).map((s) => [s.provider, s.url ?? "none", "WEAK", s.verification?.status ?? "UNKNOWN"]);
-  for (const line of sourceMd.split("\n")) if (line.startsWith("| X official accounts")) rows.push(["X official accounts", "no post opened", "WEAK", "excluded"]);
+  for (const line of sourceMd.split("\n")) {
+    if (line.startsWith("| X official accounts")) rows.push(["X official accounts", "no post opened", "WEAK", "excluded"]);
+    else if (line.startsWith("| https://x.com/opencode/status/")) {
+      const cells = line.split("|").map((cell) => cell.trim()).filter(Boolean);
+      if (cells.length >= 6) rows.push([cells[2] === "X" ? "X @opencode" : cells[0], cells[0], "WEAK", cells[5]]);
+    }
+  }
   return rows;
 }
 
@@ -109,6 +222,8 @@ function main() {
   const summary = json(join(ROOT, benchmarkDir, "summary.json"));
   const mapping = json(join(ROOT, benchmarkDir, "mapping.json"));
   const resolutions = json(join(ROOT, "references/contradiction-resolutions/2026-11-21.json"));
+  const catalog = json(join(ROOT, "references/gateway-sync", MEASUREMENT_DATE, "catalog.json"));
+  const catalogById = new Map(catalog.map((row) => [row.route, row]));
   const roles = json(opts.roles);
   const canonicalHashes = {
     "references/comparison-canon.md": hash(canonPath),
@@ -118,31 +233,69 @@ function main() {
   };
 
   const staleMeasurement = opts.date !== MEASUREMENT_DATE;
-  const writerModel = mapping.developer?.[0]?.route ?? null;
-  const writerFamily = modelFamily(writerModel);
-  const controlRoles = new Set(["reviewer", "oracle", "security"]);
+  const identity = (route) => providerIdentity(route, catalogById);
+  const currentWriters = writerProviders(roles, identity);
+  const controlPool = controlCandidates(summary, catalogById);
   const recommendations = [];
   for (const [role, type] of Object.entries(ROLE_TYPE)) {
-    const candidates = mapping[type] ?? [];
-    const best = candidates[0];
-    const independent = controlRoles.has(role) ? candidates.find((c) => modelFamily(c.route) !== writerFamily) : null;
-    const chosen = staleMeasurement ? null : (independent ?? best);
     const current = roles.modelAliases?.[`${role}-model`] ?? "UNKNOWN";
+    const isControl = CONTROL_ROLES.has(role);
+    const best = isControl ? null : (mapping[type] ?? [])[0];
+    const bestRoute = staleMeasurement || !best || currentWriters.blocked ? null : `${best.route}:${best.effort}`;
+    const selected = isControl
+      ? selectControl(role, controlPool, currentWriters, current)
+      : { proposed: current, independence: "not applicable" };
+    const proposed = staleMeasurement ? current : (isControl ? selected.proposed : (bestRoute ?? current));
+    const changed = Boolean(proposed) && proposed !== current;
+    const evidence = isControl ? `${benchmarkDir}/mapping.json + references/gateway-sync/${MEASUREMENT_DATE}/catalog.json` : `${benchmarkDir}/mapping.json`;
     recommendations.push({
       role, alias: `${role}-model`, type,
-      current, proposed: chosen ? `${chosen.route}:${chosen.effort}` : current,
-      source: staleMeasurement ? `STALE ${MEASUREMENT_DATE} ${benchmarkDir}/mapping.json + references/rubric.md` : (chosen ? `${benchmarkDir}/mapping.json + references/rubric.md` : "references/rubric.md only"),
+      current, proposed,
+      source: staleMeasurement ? `STALE ${MEASUREMENT_DATE} ${benchmarkDir}/mapping.json + references/rubric.md` : (changed ? `${evidence} + references/rubric.md` : "references/rubric.md only"),
       accessDate: MEASUREMENT_DATE,
-      sourceKind: staleMeasurement ? `STALE measurement ${MEASUREMENT_DATE}; manual refresh required` : (chosen ? "local measured benchmark" : "rubric fallback"),
+      sourceKind: staleMeasurement ? `STALE measurement ${MEASUREMENT_DATE}; manual refresh required` : (currentWriters.blocked && !isControl ? "current route kept because a writer provider is UNVERIFIED" : changed ? "local measured benchmark" : isControl ? "no independent measured candidate; current route kept" : "rubric fallback"),
       rubricReuse: !RUBRIC_ROLES.has(role),
-      independence: controlRoles.has(role)
-        ? (independent ? `different family ${modelFamily(independent.route)} from writer family ${writerFamily}` : `CONFLICT with writer family ${writerFamily}; human decision required`)
-        : "not applicable",
+      independence: selected.independence,
       contextLimitKind: "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution",
     });
   }
+  const controlProposed = recommendations.filter((r) => CONTROL_ROLES.has(r.role) && r.proposed && !r.independence.startsWith("CONFLICT")).map((r) => r.proposed);
+  const controlPairs = pairsFromRoutes(controlProposed, identity);
+  for (const r of recommendations) {
+    if (CONTROL_ROLES.has(r.role) || staleMeasurement || r.proposed === r.current || controlPairs.length === 0) continue;
+    const provider = identity(r.proposed);
+    if (provider.verified && sharesProvider(provider, controlPairs)) {
+      r.proposed = r.current;
+      r.sourceKind = "writer change rejected to preserve reviewer independence";
+    }
+  }
   const proposedAliases = JSON.parse(JSON.stringify(roles));
-  for (const r of recommendations) if (r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
+  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
+  const writers = writerProviders(proposedAliases, identity);
+  for (const r of recommendations) {
+    if (!CONTROL_ROLES.has(r.role) || staleMeasurement) continue;
+    if (writers.blocked || writers.unverified.length) {
+      r.proposed = null;
+      r.independence = `CONFLICT UNVERIFIED writer provider in final proposal (${writers.unverified.join(", ")}); human decision required`;
+      continue;
+    }
+    if (r.independence.startsWith("CONFLICT")) continue;
+    const provider = identity(r.proposed);
+    if (!provider.verified || sharesProvider(provider, writers.pairs)) {
+      r.proposed = null;
+      r.independence = `CONFLICT final proposal shares reviewer provider; human decision required`;
+    }
+  }
+  const unresolvedControls = recommendations.some((r) => CONTROL_ROLES.has(r.role) && !staleMeasurement && !r.proposed);
+  if (unresolvedControls) {
+    for (const r of recommendations) {
+      if (CONTROL_ROLES.has(r.role)) continue;
+      r.proposed = r.current;
+      r.sourceKind = "proposal withheld: no verified independent control candidate";
+    }
+  }
+  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
+  const finalWriters = writerProviders(proposedAliases, identity);
   const proposedAliasText = JSON.stringify(proposedAliases, null, 2) + "\n";
   const canonDiff = unified("references/comparison-canon.md", canonText, proposeCanon(canonText, recommendations));
   const aliasDiff = unified(".pi/agent/pi-ext-roles/settings.json", text(opts.roles), proposedAliasText);
@@ -156,7 +309,7 @@ function main() {
   );
   const typeTable = table(["Type", "Proposed route:effort", "Source", "Access date", "Source kind", "Independence"],
     recommendations.filter((r, i, arr) => arr.findIndex((x) => x.type === r.type) === i)
-      .map((r) => [r.type, r.proposed, r.source, r.accessDate, r.sourceKind, r.independence]));
+      .map((r) => [r.type, r.proposed ?? "KEEP CURRENT (UNRESOLVED)", r.source, r.accessDate, r.sourceKind, r.independence]));
   const dTable = table(["Item", "Status", "Source", "Access date", "Action"],
     resolutions.resolutions.map((d) => [d.id, d.status, d.source.join(", "), d.accessDate, d.action]));
   const weightTable = table(["Class", "Weight", "Examples", "Rule"], WEIGHTS);
@@ -170,11 +323,11 @@ function main() {
     "## Type to model + effort", "", typeTable, "",
     "## Model x effort", "", modelEffortTable, "",
     "## Weak social signals", "", socialTable, "",
-    "## Independence check", "", table(["Role", "Proposed", "Independence"], recommendations.filter((r) => r.independence !== "not applicable").map((r) => [r.role, r.proposed, r.independence])), "",
+    "## Independence check", "", table(["Role", "Proposed", "Independence"], recommendations.filter((r) => CONTROL_ROLES.has(r.role)).map((r) => [r.role, r.proposed ?? "KEEP CURRENT (UNRESOLVED)", r.independence])), "",
     "## Canonical hashes before generation", "", table(["File", "SHA-256"], Object.entries(canonicalHashes)), "",
     "## Proposed diffs", "", "See `reports/<date>-periodic-recommendation.diff`. Apply manually with `/pi-model-fit`.", "",
   ].join("\n");
-  const payload = { schemaVersion: 1, cadence: opts.cadence, date: opts.date, measurementDate: MEASUREMENT_DATE, staleMeasurement, sourceWeights: WEIGHTS, resolutions, recommendations, canonicalHashes, canonicalFilesUnchanged: true };
+  const payload = { schemaVersion: 1, cadence: opts.cadence, date: opts.date, measurementDate: MEASUREMENT_DATE, staleMeasurement, sourceWeights: WEIGHTS, resolutions, writerProviders: finalWriters, recommendations, canonicalHashes, canonicalFilesUnchanged: true };
 
   mkdirSync(opts.outDir, { recursive: true });
   writeFileSync(join(opts.outDir, `${opts.date}-periodic-recommendation.md`), report + "\n");
