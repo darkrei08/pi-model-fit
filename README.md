@@ -73,6 +73,7 @@ node --test scripts/sources.test.mjs          # source-index schema and URL wiri
 node scripts/doctor.mjs                      # research stack availability and verdict
 node scripts/inventory.mjs --table           # role view without a model in the loop
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
+node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 ```
 
