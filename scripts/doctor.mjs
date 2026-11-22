@@ -14,7 +14,7 @@ export const layers = [
   { id: "agent-reach", layer: "crawl", kind: "agent-reach", target: process.env.AGENT_REACH_BIN ?? "agent-reach", purpose: "Agent Reach fallback", absence: "Agent Reach fallback research is unavailable." },
   { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
   { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
-  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
+  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000/health", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
   { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
   { id: "cpa-usage-keeper", layer: "billing", kind: "http", target: "http://127.0.0.1:8080", purpose: "CPA Usage Keeper", absence: "CPA Usage Keeper billing data is unavailable." },
   { id: "container-firecrawl-mcp", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-mcp-1", purpose: "Firecrawl MCP container", absence: "The Firecrawl MCP container is not running." },
