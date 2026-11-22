@@ -31,9 +31,9 @@ WARNING: requested date 2026-11-22 is newer than measurement date 2026-11-21. Th
 | Type | Proposed route:effort | Source | Access date | Source kind | Independence |
 |---|---|---|---|---|---|
 | scout | cliproxyapi/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
-| developer | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
+| developer | opencode-go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 | architect-group | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
-| reviewer | cliproxyapi/gpt-6-sol:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
+| reviewer | cliproxyapi/gemini-3.8-flash-high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low, opencode-go/deepseek-v4.1-flash:high); human decision required |
 | researcher | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 | summarizer | cliproxyapi/go/deepseek-v4.1-flash:low | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 
@@ -206,26 +206,31 @@ WARNING: requested date 2026-11-22 is newer than measurement date 2026-11-21. Th
 | Owner | URL | Label | Verification |
 |---|---|---|---|
 | Reddit r/opencode | https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/ | WEAK | verified |
+| X / @opencode | https://x.com/opencode/status/2124265178267005017 | WEAK | verified |
+| X / @opencode | https://x.com/opencode/status/2123106127030210786 | WEAK | verified |
+| Reddit / r/opencode | https://www.reddit.com/r/opencode/comments/1vo9j8l/opencode_go_15_is_now_the_standard/ | WEAK | verified |
 | X @opencode | https://x.com/opencode/status/2124265178267005017 | WEAK | opened via BrowserOS; WEAK social signal |
 | X @opencode | https://x.com/opencode/status/2123106127030210786 | WEAK | opened via BrowserOS; WEAK social signal |
+| https://x.com/opencode/status/2124265178267005017 | https://x.com/opencode/status/2124265178267005017 | WEAK | BrowserOS read; anonymous Firecrawl blocked |
+| https://x.com/opencode/status/2123106127030210786 | https://x.com/opencode/status/2123106127030210786 | WEAK | BrowserOS read; anonymous Firecrawl blocked |
 
 ## Independence check
 
 | Role | Proposed | Independence |
 |---|---|---|
-| security | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
-| reviewer | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
-| oracle | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
-| verifier | cliproxyapi/go/deepseek-v4.1-flash:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
+| security | cliproxyapi/gemini-3.8-flash-high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low, opencode-go/deepseek-v4.1-flash:high); human decision required |
+| reviewer | cliproxyapi/gemini-3.8-flash-high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low, opencode-go/deepseek-v4.1-flash:high); human decision required |
+| oracle | cliproxyapi/gemini-3.8-flash-high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low, opencode-go/deepseek-v4.1-flash:high); human decision required |
+| verifier | cliproxyapi/go/deepseek-v4.1-flash:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low, opencode-go/deepseek-v4.1-flash:high); human decision required |
 
 ## Canonical hashes before generation
 
 | File | SHA-256 |
 |---|---|
-| references/comparison-canon.md | 06a2fe14483223668090d5984053f99ef3375277b874d3d13e21614be19f4e2f |
+| references/comparison-canon.md | 8aea8d77b831c7896abb3bfff08e2be97da71459fc579a94a0ac78c9623adbbc |
 | references/model-observations.json | 5b5e5a9abf42ce0772e3f44243c30e866f9cf45232b183ce64dbfb2995c5689c |
 | references/plan-allowances.json | 6f0e1a8c962bb0d913c7839b174a7290b78f414352dc831bb8c81fe81aff361b |
-| /root/.pi/agent/pi-ext-roles/settings.json | 5d9a50548b0fa1fc5f88dfbea5c6ca2c5dea2d30e029211bfdf968700345dfc1 |
+| /root/.pi/agent/pi-ext-roles/settings.json | 843e349cec9e3c48d502247fdf37b62fccd25eec04563e811b92f67825e7f403 |
 
 ## Proposed diffs
 

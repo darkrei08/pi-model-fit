@@ -2,7 +2,7 @@
 
 ## Scope and evidence rules
 
-This pass completed the online research left open by the 2026-11-22 data-search gate. The gate was restored first: Bladebro v4.8.3 installed with SHA-256 verification, Agent Reach enabled, `doctor` verdict `full`, and both data-search-stack branches published. Research used 31 official sources and 3 weak social records; every URL and access date is in `references/source-index.json` and `references/source-index.md`.
+This pass completed the online research left open by the 2026-11-22 data-search gate. The gate was restored first: Bladebro v4.8.3 installed with SHA-256 verification, Agent Reach enabled, `doctor` verdict `full`, and both data-search-stack branches published. Research used 28 saved source records (25 official/gateway and 3 weak/community); every URL and access date is in `references/source-index.json` and `references/source-index.md`.
 
 Vendor documentation is a claim about the vendor API. It is not proof of CLIProxyAPI entitlement, gateway quota, account access, or inference success. No provider inference call was made in this pass. `references/comparison-canon.md`, role settings and live configuration were not changed. Social signals are marked WEAK and never override official evidence.
 
@@ -53,4 +53,4 @@ Vendor documentation is a claim about the vendor API. It is not proof of CLIProx
 
 ## Unverified / blocked
 
-Vendor prices for StepFun, Tencent Hy and Reflection were not read. LongCat-2.0 limits, `grok-4.7` max output and `iceman` model identity remain unverified. The Reddit body is behind a JS challenge and is excluded; the two X posts are prior BrowserOS observations and are WEAK promotional signals only. No artificialanalysis per-model rows for these 23 ids were opened in this pass, so no independent benchmark number is claimed here.
+Vendor prices for StepFun, Tencent Hy and Reflection were not read. LongCat-2.0 limits, `grok-4.7` max output and `iceman` model identity remain unverified. The Reddit body is behind a JS challenge and is excluded; the two X posts are prior BrowserOS observations and are WEAK promotional signals only. No artificialanalysis per-model rows for these 24 ids were opened in this pass, so no independent benchmark number is claimed here.

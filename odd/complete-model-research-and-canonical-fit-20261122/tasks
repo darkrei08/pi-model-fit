@@ -3,7 +3,7 @@ Mirror of: odd/tasks/complete-model-research-and-canonical-fit-20261122.md
 
 T1 done — push 2b58bc7 and verify origin main/tag release state (S1,S2)
 T2 done — Bladebro v4.8.3 installed/SHA-256 OK, doctor verdict full, both external branches pushed, RDD closed (S1,S3)
-T3 done — 23 models, 31 official sources, 3 weak social records persisted (S3)
+T3 done — 24 models, 28 source records persisted (S3)
 T4 done — control roles set to cliproxyapi/gemini-3.8-flash-high in canon, aliases, HA and checkers (S4)
 T5 done — developer/tests-expert moved to direct opencode-go/deepseek-v4.1-flash:high (S5)
 T6 in_progress — main work units committed/reviewed; setup_env and model-preflight commits blocked by out-of-scope GGA findings (S1-S5)
@@ -12,7 +12,8 @@ L1 verbatim: "prosegui col lavoro in sospeso e dei modelli ricercati"
 L2 verbatim objective: "Porta a termine il lavoro in sospeso nella directory `pi-model-fit` e completa i modelli ricercati."
 L5 decisions: push now; full online research; control roles to gemini-3.8-flash-high; optimize output floor with direct provider where appropriate.
 L6 gate restored: Bladebro v4.8.3 installed, doctor full, feat/agent-reach-bridge e8f2c82 pushed, feat/lz4-scrapling dec90f8 pushed, data-search tests 42/42.
-L7 research persisted: 23 models, 31 official sources, 3 weak social records; model-observations unchanged.
+L7 research persisted: 24 models, 28 source records; model-observations unchanged.
 L8 canonical applied: control roles cliproxyapi/gemini-3.8-flash-high (USER-CONFIRMED, two timeouts, quota UNVERIFIED); developer/tests-expert direct opencode-go/deepseek-v4.1-flash:high (probe OK); checkers aligned; pi-model-fit 103/103, dotenv focused 28/28, check-config PASS.
 L9 GGA left on gpt-6-sol fallback pending live verification of the Gemini primary.
 L10 committed: pi-model-fit d1137a4, 9a9a336, 40302f8; dotenv 59717d6, a252800. Blocked uncommitted: dotenv setup_env.sh and model-preflight fix (pre-existing GGA findings). Verification: 103/103, 28/28, check-config PASS.
+L11 verifier FAIL fixed in scope: restored 7 live HA fallbacks, regenerated recommendation hashes, corrected stale docs and counts, fixed report effort rendering. Open: live model-preflight has undisclosed checkExtensionIntegrity code; uncommitted setup_env/model-preflight remain GGA-blocked.
