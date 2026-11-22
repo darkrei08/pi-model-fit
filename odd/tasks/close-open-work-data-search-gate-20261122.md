@@ -24,7 +24,7 @@ T4 | S4 | parent inline | done | A2-A3: toolchain/playbook/source registry align
 T5 | S4 | parent inline | done | A5/A7: ledger rows closed or explicitly BLOCKED; tests 93/93 PASS
 T6 | S4 | parent inline | done | A8: source index reconciles Arena/X/Reddit and D1-D6; tests 93/93 PASS
 T7 | S5 | parent inline | pending | push origin, recheck data-search gate, stop if FAIL
-T8 | S1,S6,S7,S9 | parent inline | pending | final report; research only after gate PASS
+T8 | S1,S6,S7,S9 | parent inline | done | report written; research NOT RUN because gate FAIL
 T9 | S5 | parent inline | done | bladebro layer added to doctor; probe reports missing until installed/pushed
 
 ## Log
@@ -69,3 +69,5 @@ L6. A5/A7 closed: stale rows in `periodic-model-fit-recommendation`, `sol-model-
 L7. A8 closed: `references/source-index.md` now records D1-D6 as RESOLVED or PARTIALLY RESOLVED and removes the contradiction that said Arena was unopened. Reddit remains BLOCKED by JS challenge, X remains UNCONFIRMED, and one llmbenchmark column remains UNKNOWN. Full suite 93/93 PASS.
 
 L8. Gate readiness closed one more repo-local gap: `scripts/doctor.mjs` now probes a `bladebro` browser layer and `research-toolchain.md` documents its boundary. Live browser probe shows BrowserOS and Playwright up, Bladebro missing on PATH. Full suite 93/93 PASS. The external data-search session remains unpushed/uncommitted, so gate stays FAIL.
+
+L9. Final report written at `reports/2026-11-22-open-work-and-gate.md`. Research and new probes are NOT RUN because the data-search gate failed: Agent Reach branch unpushed and Bladebro binary/branch missing. Full suite 93/93 PASS; doctor probes PASS for Agent Reach and Playwright, Bladebro reported missing as designed.
