@@ -21,7 +21,7 @@ S10. Final checks verbatim: "Esegui i test con `node --test scripts/*.test.mjs`.
 T1 | S1-S4 | parent inline | done | read AGENTS, docs, last report, ledger and todo; main clean at ed2a752
 T2 | S2,S4,S5 | parent inline/workflow | done | PR #38 fail-closed fix applied on main; tests 94/94
 T3 | S2,S4,S5 | parent inline/workflow | done | PR #37: session cache audit extracted; 4/4 tests
-T4 | S2,S4,S5 | parent inline/workflow | pending | PR #36
+T4 | S2,S4,S5 | parent inline/workflow | done | PR #36: rubric Source column applied; suite 98/98
 T5 | S2,S4,S5 | parent inline/workflow | pending | PR #35
 T6 | S2,S4,S5 | parent inline/workflow | pending | PR #34
 T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
@@ -55,3 +55,5 @@ L2. 2026-11-22: baseline verified. `git status` clean; HEAD and origin/main `ed2
 L3. PR #38 resolved on main with the minimal equivalent fix: report recommendations now fail closed to exact Pi-listed routes; no fallback to unavailable candidates; focused regression test added. The PR's stale dated audit report and obsolete refactors were not copied. Full suite 94/94 PASS; `git diff --check` PASS. PR will be marked closed after push.
 
 L4. PR #37 resolved on main by extracting only the session prompt cache audit capability from `39cd3c8fcc`: new `scripts/cache-audit.mjs`, `scripts/cache-audit.test.mjs` and `tests/fixtures/prompt-cache-session.jsonl`, one README command line, this ledger row. The runtime-model-refresh extension, its reference doc, the `preflight.mjs` hunk, `SKILL.md`, the October historical reports and the canonical matrix/data changes were not copied; they stay in the PR branch. `node --test scripts/cache-audit.test.mjs` 4/4 PASS, `node scripts/cache-audit.mjs --session tests/fixtures/prompt-cache-session.jsonl --json` emits `telemetry=OBSERVED` with 2 requests and 3 invalidations, full suite PASS, `git diff --check` PASS.
+
+L5. PR #36 resolved on main by applying only its `references/rubric.md` change: the Source column plus the seven source cells, dates preserved verbatim from the PR; no canonical data or other rows touched. `references/context-budget.md` and `reports/2026-10-21.md` verified present, `git diff --check` PASS, `node --test scripts/*.test.mjs` PASS with 98/98.
