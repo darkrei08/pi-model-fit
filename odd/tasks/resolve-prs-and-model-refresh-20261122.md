@@ -27,9 +27,9 @@ T6 | S2,S4,S5 | parent inline | done | PR #34 closed as superseded by current ru
 T7 | S2,S4,S5 | parent inline | done | PR #32 closed as superseded by 2026-11 benchmark
 T8 | S2,S4,S5 | parent inline | done | PR #31 closed as superseded by current HA matrix
 T9 | S2,S4,S5 | parent inline/workflow | done | PR #30: three docs/agents files extracted verbatim; suite 98/98
-T10 | S7 | parent inline | pending | gate check without installation
-T11 | S8,S9 | parent inline | pending | model evaluation with declared suite and budget
-T12 | S9,S10 | parent inline | pending | dated report, tests, status, push
+T10 | S7 | parent inline | done | gate FAIL; Agent Reach up, Bladebro missing/unpushed
+T11 | S8,S9 | parent inline | done | local suite + one Firecrawl pass; canonical matrix unchanged
+T12 | S9,S10 | parent inline | done | report written, tests 98/98, commit and push pending this step
 
 ## Log
 
@@ -69,3 +69,5 @@ L9. PR #30 then closed as superseded: the remaining diff is a 54-commit-old Octo
 L10. PR #31 inspected with gh pr view/diff: a dated report about adding opencode-go/gpt-6-luna as non-proxy failover. Current live and canonical HA groups were rewritten afterwards and already use bare provider/model ids; the historical matrix does not match current state. Closed as superseded; no report imported.
 
 L11. PR #32 inspected: dated report declaring beam-free manual-only and iceman-never. Current 2026-11 model x effort benchmark and canonical matrix supersede those verdicts; PR was stacked on closed PR 30. Closed as superseded; no historical report imported.
+
+L12. Final session: all eight PRs closed (four applied/extracted, four superseded), gate checked twice with only authorized commands and still FAIL, model evaluation executed with normal functioning suite plus one Firecrawl search, no new inference probes consumed, canonical files unchanged. Report at `reports/2026-11-22-model-fit-evaluation.md`.
