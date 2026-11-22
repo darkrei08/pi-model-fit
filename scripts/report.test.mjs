@@ -15,14 +15,15 @@ test("report derives role and matrix recommendations from current runtime routes
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const report = readFileSync(output, "utf8");
-    const routingSections = report.slice(report.indexOf("## 5."), report.indexOf("## 8."));
-    assert.ok(routingSections.includes("cliproxyapi/go/deepseek-v4.1-flash"));
-    assert.ok(routingSections.includes("cliproxyapi/gpt-6-sol"));
-    assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
-    assert.match(routingSections, /cliproxyapi\/go\/deepseek-v4-pro/);
-    assert.match(routingSections, /cliproxyapi\/deepseek-v4\.1-flash/);
-    assert.doesNotMatch(routingSections, /cliproxyapi\/(?:claude-sonnet-4-6|gemini-3\.8-flash-tiered|gemini-3\.5-flash-lite)/);
-    assert.doesNotMatch(routingSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
+    const roleSections = report.slice(report.indexOf("## 5."), report.indexOf("## 6."));
+    const haSections = report.slice(report.indexOf("## 6."), report.indexOf("## 8."));
+    assert.ok(roleSections.includes("cliproxyapi/go/deepseek-v4.1-flash"));
+    assert.ok(haSections.includes("cliproxyapi/gpt-6-sol"));
+    assert.match(roleSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
+    assert.match(haSections, /cliproxyapi\/go\/deepseek-v4-pro/);
+    assert.match(roleSections, /cliproxyapi\/deepseek-v4\.1-flash/);
+    assert.doesNotMatch(roleSections, /cliproxyapi\/(?:claude-sonnet-4-6|gemini-3\.8-flash-tiered|gemini-3\.5-flash-lite)/);
+    assert.doesNotMatch(roleSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
     assert.doesNotMatch(report, /All configured groups are reachable/);
   } finally {

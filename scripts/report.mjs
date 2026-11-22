@@ -155,12 +155,13 @@ const roleRationales = {
   summarizer: "Low-cost text compression.",
   "tests-expert": "Test authoring and edge-case analysis.",
 };
+const effortInModelId = (model) => /(?:^|[-_])(off|minimal|low|medium|high|xhigh|max)$/.test(String(model ?? ""));
 const roleRecommendations = normalizedRoles.map((current) => ({
   role: current.role,
   current,
   // Fail closed: recommend an exact Pi-listed route or nothing, never an unavailable candidate.
   recommended: selectAvailable(current.model ? [current.model] : []),
-  effort: current.effort ?? "UNKNOWN",
+  effort: effortInModelId(current.model) ? null : current.effort ?? "UNKNOWN",
   nativeAlt: null,
   rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
 }));
@@ -172,7 +173,9 @@ const matrixRows = normalizedRoles.map((role) => {
   const groupId = roleGroupMap[role.role];
   const group = preflight.matrix[groupId];
   const entries = group?.entries ?? [];
-  const primary = `${role.model ?? "unassigned"}:${role.effort ?? "UNKNOWN"}`;
+  const primary = role.model
+    ? formatRoute(role.model, effortInModelId(role.model) ? null : role.effort ?? "UNKNOWN")
+    : "unassigned";
   const primaryIndex = entries.findIndex((entry) => normalizeRoute(entry.route) === normalizeRoute(role.model));
   const failovers = primaryIndex >= 0
     ? entries.slice(primaryIndex + 1).map((entry) => `${entry.route} [${entry.state}]`).join(", ") || "none"
@@ -185,7 +188,7 @@ const reviewerRecommendation = roleRecommendations.find((row) => row.role === "r
 const ggaReviewer = {
   currentRole: normalizedRoles.find((r) => r.role === "reviewer"),
   recommendedModel: reviewerRecommendation?.recommended ?? null,
-  recommendedEffort: reviewerRecommendation?.effort ?? null,
+  recommendedEffort: effortInModelId(reviewerRecommendation?.recommended) ? null : reviewerRecommendation?.effort ?? null,
   bridge: "kilo",
   rationale: "Retain the reviewer route; native Anthropic entitlement and CLIProxyAPI quota/inference evidence remain unknown.",
 };
