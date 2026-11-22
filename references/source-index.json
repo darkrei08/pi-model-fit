@@ -1456,6 +1456,32 @@
       },
       "refresh": "every-report",
       "caveat": "Excluded as evidence; title only."
+    },
+    {
+      "id": "google-gemini-pricing-aistudio",
+      "provider": "Google",
+      "purpose": "Official Gemini developer API pricing on AI Studio",
+      "scope": [
+        "pricing"
+      ],
+      "evidenceType": "official_pricing",
+      "models": [
+        "gemini-4-argon"
+      ],
+      "url": "https://aistudio.google.com/docs/pricing",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Intro price is time-bound and doubles on 2026-12-01."
     }
   ],
   "canonicalInputs": [
@@ -1499,6 +1525,7 @@
     "pi-dev-hy4-flash-route",
     "pi-dev-beam-free-route",
     "google-gemini-argon-docs",
-    "google-gemini-thinking"
+    "google-gemini-thinking",
+    "google-gemini-pricing-aistudio"
   ]
 }

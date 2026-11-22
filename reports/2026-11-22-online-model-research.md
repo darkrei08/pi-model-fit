@@ -2,7 +2,7 @@
 
 ## Scope and evidence rules
 
-This pass completed the online research left open by the 2026-11-22 data-search gate. The gate was restored first: Bladebro v4.8.3 installed with SHA-256 verification, Agent Reach enabled, `doctor` verdict `full`, and both data-search-stack branches published. Research used 28 saved source records (25 official/gateway and 3 weak/community); every URL and access date is in `references/source-index.json` and `references/source-index.md`.
+This pass completed the online research left open by the 2026-11-22 data-search gate. The gate was restored first: Bladebro v4.8.3 installed with SHA-256 verification, Agent Reach enabled, `doctor` verdict `full`, and both data-search-stack branches published. Research used 29 saved source records (26 official/gateway and 3 weak/community); every URL and access date is in `references/source-index.json` and `references/source-index.md`.
 
 Vendor documentation is a claim about the vendor API. It is not proof of CLIProxyAPI entitlement, gateway quota, account access, or inference success. No provider inference call was made in this pass. `references/comparison-canon.md`, role settings and live configuration were not changed. Social signals are marked WEAK and never override official evidence.
 
