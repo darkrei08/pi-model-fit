@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { loadRoleGroupMap, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
+import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -25,6 +26,7 @@ function parseTokenString(str) {
 }
 
 function classifySpeedTier(modelId) {
+  if (!modelId) return "UNVERIFIED";
   const modelName = (modelId.split("/")[1] ?? modelId).toLowerCase();
   if (modelName.includes("flash") || modelName.includes("haiku") || modelName.includes("lite") || modelName.includes("spark")) {
     return "Flash / High Throughput";
@@ -85,7 +87,7 @@ const preflight = JSON.parse(preflightRaw);
 const planRaw = execFileSync("node", [join(import.meta.dirname, "plan.mjs")], { encoding: "utf8" });
 const plan = JSON.parse(planRaw);
 const availableModels = new Set(inventory.availableModels);
-const chooseAvailable = (candidates) => candidates.find((model) => availableModels.has(model)) ?? candidates[0];
+const selectAvailable = (candidates) => chooseAvailable(candidates, availableModels);
 const routeEvidence = (model) => availableModels.has(model) ? "Pi-listed; entitlement/inference/quota UNKNOWN" : "UNVERIFIED / unavailable";
 
 // 2. Fetch the bounded public catalogs used for cross-checking.
@@ -156,7 +158,8 @@ const roleRationales = {
 const roleRecommendations = normalizedRoles.map((current) => ({
   role: current.role,
   current,
-  recommended: current.model ?? "unassigned",
+  // Fail closed: recommend an exact Pi-listed route or nothing, never an unavailable candidate.
+  recommended: selectAvailable(current.model ? [current.model] : []),
   effort: current.effort ?? "UNKNOWN",
   nativeAlt: null,
   rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
@@ -178,10 +181,11 @@ const matrixRows = normalizedRoles.map((role) => {
 }).join("\n");
 
 // GGA Reviewer check
+const reviewerRecommendation = roleRecommendations.find((row) => row.role === "reviewer");
 const ggaReviewer = {
   currentRole: normalizedRoles.find((r) => r.role === "reviewer"),
-  recommendedModel: normalizedRoles.find((r) => r.role === "reviewer")?.model ?? "unassigned",
-  recommendedEffort: normalizedRoles.find((r) => r.role === "reviewer")?.effort ?? "UNKNOWN",
+  recommendedModel: reviewerRecommendation?.recommended ?? null,
+  recommendedEffort: reviewerRecommendation?.effort ?? null,
   bridge: "kilo",
   rationale: "Retain the reviewer route; native Anthropic entitlement and CLIProxyAPI quota/inference evidence remain unknown.",
 };
@@ -321,9 +325,9 @@ ${roleSourceRows}
 |---|---|---|---|---:|---:|---|
 ${roleRecommendations
   .map((r) => {
-    const cur = r.current ? `\`${r.current.model ?? "unassigned"}:${r.current.effort ?? "none"}\`` : "*Unset*";
-    const rec = `\`${r.recommended}:${r.effort}\``;
-    const targetMeta = inventory.modelsMetadata[r.recommended];
+    const cur = r.current ? `\`${formatRoute(r.current.model, r.current.effort)}\`` : "*Unset*";
+    const rec = `\`${formatRoute(r.recommended, r.effort)}\``;
+    const targetMeta = r.recommended ? inventory.modelsMetadata[r.recommended] : null;
     return `| **${r.role}** | ${cur} | ${rec} | ${classifySpeedTier(r.recommended)} | ${targetMeta?.context ?? "N/A"} | ${targetMeta?.maxOut ?? "N/A"} | ${r.rationale} |`;
   })
   .join("\n")}
@@ -341,8 +345,8 @@ ${matrixRows}
 ## 7. Guardian Angel (GGA) Code Reviewer Model
 
 - **Configured Bridge**: \`${ggaReviewer.bridge}\`
-- **Current Reviewer Role**: \`${ggaReviewer.currentRole?.model ?? "none"}:${ggaReviewer.currentRole?.effort ?? "none"}\`
-- **Recommended GGA Model**: \`${ggaReviewer.recommendedModel}:${ggaReviewer.recommendedEffort}\`
+- **Current Reviewer Role**: \`${formatRoute(ggaReviewer.currentRole?.model, ggaReviewer.currentRole?.effort)}\`
+- **Recommended GGA Model**: \`${formatRoute(ggaReviewer.recommendedModel, ggaReviewer.recommendedEffort)}\`
 - **Justification**:
   ${ggaReviewer.rationale}
 
