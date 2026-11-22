@@ -33,7 +33,7 @@ WARNING: requested date 2026-11-22 is newer than measurement date 2026-11-21. Th
 | scout | cliproxyapi/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 | developer | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 | architect-group | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
-| reviewer | cliproxyapi/gpt-6-sol:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | different family terra from writer family luna |
+| reviewer | cliproxyapi/gpt-6-sol:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
 | researcher | cliproxyapi/go/deepseek-v4.1-flash:high | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 | summarizer | cliproxyapi/go/deepseek-v4.1-flash:low | STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md | 2026-11-21 | STALE measurement 2026-11-21; manual refresh required | not applicable |
 
@@ -206,15 +206,17 @@ WARNING: requested date 2026-11-22 is newer than measurement date 2026-11-21. Th
 | Owner | URL | Label | Verification |
 |---|---|---|---|
 | Reddit r/opencode | https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/ | WEAK | verified |
-| X official accounts | no post opened | WEAK | excluded |
+| X @opencode | https://x.com/opencode/status/2124265178267005017 | WEAK | opened via BrowserOS; WEAK social signal |
+| X @opencode | https://x.com/opencode/status/2123106127030210786 | WEAK | opened via BrowserOS; WEAK social signal |
 
 ## Independence check
 
 | Role | Proposed | Independence |
 |---|---|---|
-| security | cliproxyapi/gpt-6-sol:high | different family terra from writer family luna |
-| reviewer | cliproxyapi/gpt-6-sol:high | different family terra from writer family luna |
-| oracle | cliproxyapi/gpt-6-sol:high | different family terra from writer family luna |
+| security | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
+| reviewer | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
+| oracle | cliproxyapi/gpt-6-sol:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
+| verifier | cliproxyapi/go/deepseek-v4.1-flash:high | CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required |
 
 ## Canonical hashes before generation
 
