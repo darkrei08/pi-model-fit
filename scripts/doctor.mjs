@@ -11,6 +11,7 @@ export const layers = [
   { id: "firecrawl-mcp", layer: "http", kind: "mcp", target: "http://127.0.0.1:3010/mcp", purpose: "Firecrawl MCP", absence: "Firecrawl MCP research is unavailable." },
   { id: "firecrawl-api", layer: "http", kind: "http", target: "http://127.0.0.1:3002", purpose: "Firecrawl API", absence: "Firecrawl API crawling is unavailable." },
   { id: "crawl4ai", layer: "crawl", kind: "http", target: "http://127.0.0.1:11235", purpose: "Crawl4AI crawler", absence: "Crawl4AI crawling is unavailable." },
+  { id: "agent-reach", layer: "crawl", kind: "agent-reach", target: process.env.AGENT_REACH_BIN ?? "agent-reach", purpose: "Agent Reach fallback", absence: "Agent Reach fallback research is unavailable." },
   { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
   { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
   { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
@@ -38,7 +39,7 @@ export function parseDockerPs(output) {
 }
 
 export function computeVerdict(capabilities) {
-  const crawlStates = [capabilities.firecrawlApi, capabilities.firecrawlMcp, capabilities.crawl4ai];
+  const crawlStates = [capabilities.firecrawlApi, capabilities.firecrawlMcp, capabilities.crawl4ai, capabilities.agentReach].filter((state) => state !== undefined);
   const crawl = crawlStates.includes("up") ? "up" : crawlStates.every((state) => state === "down") ? "down" : "unknown";
   const states = { crawl, cdp: capabilities.cdp ?? "down", browser: capabilities.browser ?? "down" };
   const values = Object.values(states);
@@ -49,7 +50,7 @@ export function computeVerdict(capabilities) {
     : values.every((state) => state === "down")
       ? "blocked"
       : "partial";
-  const fallback = [capabilities.firecrawlApi === "up" && "Firecrawl API", capabilities.firecrawlMcp === "up" && "Firecrawl MCP", capabilities.crawl4ai === "up" && "Crawl4AI", capabilities.cdp === "up" && "Lightpanda CDP", capabilities.browser === "up" && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path proven";
+  const fallback = [capabilities.firecrawlApi === "up" && "Firecrawl API", capabilities.firecrawlMcp === "up" && "Firecrawl MCP", capabilities.crawl4ai === "up" && "Crawl4AI", capabilities.agentReach === "up" && "Agent Reach", capabilities.cdp === "up" && "Lightpanda CDP", capabilities.browser === "up" && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path proven";
   const inconclusive = Object.entries(states).filter(([, state]) => state === "unknown").map(([name]) => name);
   const down = Object.entries(states).filter(([, state]) => state === "down").map(([name]) => name);
   const cause = [inconclusive.length ? `inconclusive: ${inconclusive.join(", ")}` : null, down.length ? `down: ${down.join(", ")}` : null].filter(Boolean).join("; ");
@@ -108,6 +109,19 @@ function probeTcp(target) {
   });
 }
 
+export async function probeAgentReach({ enabled = process.env.AGENT_REACH_ENABLED, target = process.env.AGENT_REACH_BIN ?? "agent-reach", execImpl = exec } = {}) {
+  if (enabled !== "1") return { state: "missing", evidence: "AGENT_REACH_ENABLED is not 1 (opt-in disabled)" };
+  try {
+    const { stdout } = await execImpl(target, ["--help"], { encoding: "utf8", timeout: timeoutMs });
+    const firstLine = stdout.trim().split("\n")[0]?.slice(0, 80) ?? "CLI answered";
+    return { state: "up", evidence: `Agent Reach CLI answered: ${firstLine}` };
+  } catch (error) {
+    if (error.code === "ETIMEDOUT") return { state: "down", evidence: "Agent Reach CLI timed out" };
+    if (error.code === "ENOENT") return { state: "missing", evidence: "Agent Reach binary not found on PATH" };
+    return { state: "down", evidence: error.code ?? error.message };
+  }
+}
+
 async function probeCommand(target) {
   try {
     const { stdout } = await exec("sh", ["-c", "command -v -- \"$1\"", "doctor", target], { encoding: "utf8", timeout: timeoutMs });
@@ -136,6 +150,7 @@ export async function runDoctor({ noNetwork = false } = {}) {
     else if (entry.kind === "mcp") result = await probeMcp(entry.target);
     else if (entry.kind === "tcp") result = await probeTcp(entry.target);
     else if (entry.kind === "command") result = await probeCommand(entry.target);
+    else if (entry.kind === "agent-reach") result = await probeAgentReach({ target: entry.target });
     else {
       const state = containers[entry.target];
       result = state
@@ -151,6 +166,7 @@ export async function runDoctor({ noNetwork = false } = {}) {
     firecrawlApi: byId["firecrawl-api"],
     firecrawlMcp: byId["firecrawl-mcp"],
     crawl4ai: byId.crawl4ai,
+    agentReach: byId["agent-reach"],
     cdp: byId["lightpanda-cdp"],
     browser: groupedState(byId["browseros-neo"], byId["playwright-chromium"]),
   };
