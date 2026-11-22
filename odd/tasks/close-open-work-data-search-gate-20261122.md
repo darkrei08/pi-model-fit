@@ -23,7 +23,7 @@ T3 | S4 | parent inline | done | A4: Playwright probe now uses /health; tests 90
 T4 | S4 | parent inline | done | A2-A3: toolchain/playbook/source registry aligned; tests 93/93 PASS
 T5 | S4 | parent inline | done | A5/A7: ledger rows closed or explicitly BLOCKED; tests 93/93 PASS
 T6 | S4 | parent inline | done | A8: source index reconciles Arena/X/Reddit and D1-D6; tests 93/93 PASS
-T7 | S5 | parent inline | pending | push origin, recheck data-search gate, stop if FAIL
+T7 | S5 | parent inline | done | origin pushed to a29761c; gate rechecked twice and FAIL; research stopped
 T8 | S1,S6,S7,S9 | parent inline | done | report written; research NOT RUN because gate FAIL
 T9 | S5 | parent inline | done | bladebro layer added to doctor; probe reports missing until installed/pushed
 
@@ -71,3 +71,5 @@ L7. A8 closed: `references/source-index.md` now records D1-D6 as RESOLVED or PAR
 L8. Gate readiness closed one more repo-local gap: `scripts/doctor.mjs` now probes a `bladebro` browser layer and `research-toolchain.md` documents its boundary. Live browser probe shows BrowserOS and Playwright up, Bladebro missing on PATH. Full suite 93/93 PASS. The external data-search session remains unpushed/uncommitted, so gate stays FAIL.
 
 L9. Final report written at `reports/2026-11-22-open-work-and-gate.md`. Research and new probes are NOT RUN because the data-search gate failed: Agent Reach branch unpushed and Bladebro binary/branch missing. Full suite 93/93 PASS; doctor probes PASS for Agent Reach and Playwright, Bladebro reported missing as designed.
+
+L10. Recheck after the user reported the data-search stack enabled: repo clean at a29761c and equal to origin/main. `AGENT_REACH_ENABLED=1 doctor --json` reports Agent Reach up, BrowserOS up, Playwright up, Chromium up, but Bladebro still `missing` on PATH. `ls-remote origin` returns no refs for `feat/agent-reach-bridge` or `feat/agent-search-bladebro-integration`; the agent-reach worktree is still ahead 5 and the data-research-stack main checkout still has uncommitted adapter files. Gate remains FAIL. Research and price reanalysis remain NOT RUN.
