@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "cadence": "weekly",
+  "date": "2026-11-21",
+  "measurementDate": "2026-11-21",
+  "staleMeasurement": false,
+  "sourceWeights": [
+    [
+      "Official vendor model and pricing pages",
+      "1.00",
+      "OpenAI, Anthropic, Google, OpenCode",
+      "defines vendor context, output, effort and list price"
+    ],
+    [
+      "Official JSON catalogs",
+      "0.90",
+      "models.dev, LiteLLM, OpenCode Go, Pi.dev",
+      "machine metadata and deprecation, not entitlement"
+    ],
+    [
+      "Authenticated local route/probe evidence",
+      "0.85",
+      "pi --list-models, gateway sync, bounded probes",
+      "authoritative for route shape and observed answer"
+    ],
+    [
+      "Benchmark operators",
+      "0.70",
+      "Artificial Analysis, Terminal-Bench, llmbenchmark, Arena",
+      "requires version, board date, filter state and effort"
+    ],
+    [
+      "Published plan and quota docs",
+      "0.60",
+      "OpenCode Go plan and vendor plan pages",
+      "published windows only, no invented token quota"
+    ],
+    [
+      "User feedback and social signals, WEAK",
+      "0.20",
+      "Reddit, X, forums",
+      "hypothesis only, never overrides official or measured evidence"
+    ],
+    [
+      "Unopened or snippet-only sources",
+      "0.00",
+      "search snippets, blocked bodies",
+      "excluded until opened"
+    ]
+  ],
+  "resolutions": {
+    "schemaVersion": 1,
+    "date": "2026-11-21",
+    "purpose": "Targeted resolutions for source-index contradictions D1-D6. Proposal input only; canonical files are not changed here.",
+    "resolutions": [
+      {
+        "id": "D1",
+        "status": "resolved",
+        "source": [
+          "https://developers.openai.com/api/docs/models",
+          "https://platform.claude.com/docs/en/models/overview",
+          "https://pi.dev/api/models/providers/openai-codex",
+          "https://pi.dev/api/models/providers/anthropic",
+          "local command: pi --list-models"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "Route metadata: gpt-6-sol 272K/128K, gpt-6.1-sol 500K/128K, claude-sonnet-4-6 200K/64K, claude-opus-4-6-thinking 200K/64K. Vendor limits: GPT-6 Sol and GPT-6.1 Sol 1.05M/128K, Claude Sonnet 4.6 and Opus 4.6 1M/128K.",
+        "action": "Label canon context/max-out cells as route limits. Add a separate vendor-limit column and never present 272K/200K as API limits. Route citations remain authoritative for runtime shape.",
+        "confidence": "high for both route and vendor values; Claude route cap also recorded in local reports on 2026-11-21",
+        "limitType": "both route Pi/CLIProxyAPI and vendor API"
+      },
+      {
+        "id": "D2",
+        "status": "resolved",
+        "source": [
+          "https://developers.openai.com/api/docs/models",
+          "https://developers.openai.com/api/docs/pricing"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "Pricing page headings: Standard pricing data gpt-6-luna $0.10/$0.50; Batch and Flex $0.05/$0.25; Fast $0.20/$1.00. Above 272K input the rate is 2x input and 1.5x output.",
+        "action": "Write Luna price as tiered: $0.10/$0.50 Standard, $0.05/$0.25 Batch/Flex, $0.20/$1.00 Fast, >272K input 2x/1.5x. Correct any note that calls $0.10/$0.50 the under-272K-only rate.",
+        "confidence": "high",
+        "limitType": "price tier, not context limit"
+      },
+      {
+        "id": "D3",
+        "status": "resolved",
+        "source": [
+          "https://artificialanalysis.ai/models",
+          "https://artificialanalysis.ai/models/gpt-6-1-sol",
+          "https://artificialanalysis.ai/models/gpt-6-luna",
+          "https://artificialanalysis.ai/models/gpt-6-sol"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "Index is v5.0.1 with 9 evaluations. Today's board reproduces gpt-6.1-sol 55 and gpt-6-luna 28; gpt-6-sol is 44 while stored data says N/A.",
+        "action": "Keep 55 and 28 with the new access date, add gpt-6-sol 44, record indexVersion per observation, and re-capture or drop cells labelled older index.",
+        "confidence": "high for current board; stored patch version cannot be recovered",
+        "limitType": "benchmark index version"
+      },
+      {
+        "id": "D4",
+        "status": "partially_resolved",
+        "source": [
+          "https://llmbenchmark.ai",
+          "https://llmbenchmark.ai/models/deepseek-v4-1-flash"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "Board date 2026-11-21. gpt-6.2-sol overall 79.9 and coding 83.1; gpt-6.1-sol overall 81.6; DeepSeek V4.1 Flash overall 70.1 and coding 56.7. Stored key overallVibeCoding 83.2 tracks coding, not overall. One board column remains unidentified.",
+        "action": "Rename stored key to codingVibeIndex, add overallIndex, stamp boardDate on every llmbenchmark number, re-capture DeepSeek, and keep the unidentified column UNKNOWN.",
+        "confidence": "medium; table header icons do not label all columns",
+        "limitType": "benchmark column mapping and board date"
+      },
+      {
+        "id": "D5",
+        "status": "resolved",
+        "source": [
+          "https://arena.ai/leaderboard/chat/text?license=open-source via BrowserOS Chromium"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "A cookie dialog must be cleared first. Afterwards the License Open Source chip is present and all rendered rows are open-weights models: Kimi K3 1,488, GLM-5.3 1,482, MiMo-V2.6-Pro 1,481, DeepSeek-V4.1-Flash 1,475. Anonymous HTTP/Firecrawl still receive 403.",
+        "action": "Record Arena as reachable only through BrowserOS after consent, with filter applied according to visible chip and row set. Do not call the 403 a site policy.",
+        "confidence": "high for rendered rows and filter chip; client-side post-filtering not proven",
+        "limitType": "browser capability and filter state"
+      },
+      {
+        "id": "D6",
+        "status": "resolved",
+        "source": [
+          "https://docs.opencode.ai/docs/go/",
+          "https://opencode.ai/docs/console/go/",
+          "https://dev.opencode.ai/v2/docs/console/go/"
+        ],
+        "accessDate": "2026-11-21",
+        "evidence": "All three render title Go | OpenCode and byte-identical 17,806-character bodies after normalizing redirect/nonce tokens.",
+        "action": "Pin https://opencode.ai/docs/console/go/ as the single source in source indexes and canon sources; keep the other two paths as aliases only.",
+        "confidence": "high for today's render; 3xx itself not captured",
+        "limitType": "URL alias, not independent source"
+      }
+    ]
+  },
+  "recommendations": [
+    {
+      "role": "scout",
+      "alias": "scout-model",
+      "type": "scout",
+      "current": "cliproxyapi/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "developer",
+      "alias": "developer-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "data-engineer",
+      "alias": "data-engineer-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "debugger",
+      "alias": "debugger-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "qa",
+      "alias": "qa-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "tests-expert",
+      "alias": "tests-expert-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "product-designer",
+      "alias": "product-designer-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "visual-designer",
+      "alias": "visual-designer-model",
+      "type": "developer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "architect",
+      "alias": "architect-model",
+      "type": "architect-group",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "security",
+      "alias": "security-model",
+      "type": "architect-group",
+      "current": "cliproxyapi/gpt-6-sol:high",
+      "proposed": "cliproxyapi/gpt-6.1-terra:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "different family terra from writer family luna",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "sre",
+      "alias": "sre-model",
+      "type": "architect-group",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "release",
+      "alias": "release-model",
+      "type": "architect-group",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "reviewer",
+      "alias": "reviewer-model",
+      "type": "reviewer",
+      "current": "cliproxyapi/gpt-6-sol:high",
+      "proposed": "cliproxyapi/gpt-6.1-terra:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "different family terra from writer family luna",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "oracle",
+      "alias": "oracle-model",
+      "type": "reviewer",
+      "current": "cliproxyapi/gpt-6-sol:high",
+      "proposed": "cliproxyapi/gpt-6.1-terra:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "different family terra from writer family luna",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "verifier",
+      "alias": "verifier-model",
+      "type": "reviewer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:xhigh",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "researcher",
+      "alias": "researcher-model",
+      "type": "researcher",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "market-researcher",
+      "alias": "market-researcher-model",
+      "type": "researcher",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "marketing-strategist",
+      "alias": "marketing-strategist-model",
+      "type": "researcher",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "companion",
+      "alias": "companion-model",
+      "type": "summarizer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:low",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "summarizer",
+      "alias": "summarizer-model",
+      "type": "summarizer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:low",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": false,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    },
+    {
+      "role": "technical-writer",
+      "alias": "technical-writer-model",
+      "type": "summarizer",
+      "current": "cliproxyapi/go/deepseek-v4.1-flash:low",
+      "proposed": "cliproxyapi/gpt-6-luna:low",
+      "source": "references/benchmarks/2026-11-21/mapping.json + references/rubric.md",
+      "accessDate": "2026-11-21",
+      "sourceKind": "local measured benchmark",
+      "rubricReuse": true,
+      "independence": "not applicable",
+      "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
+    }
+  ],
+  "canonicalHashes": {
+    "references/comparison-canon.md": "06a2fe14483223668090d5984053f99ef3375277b874d3d13e21614be19f4e2f",
+    "references/model-observations.json": "5b5e5a9abf42ce0772e3f44243c30e866f9cf45232b183ce64dbfb2995c5689c",
+    "references/plan-allowances.json": "6f0e1a8c962bb0d913c7839b174a7290b78f414352dc831bb8c81fe81aff361b",
+    "/root/.pi/agent/pi-ext-roles/settings.json": "5d9a50548b0fa1fc5f88dfbea5c6ca2c5dea2d30e029211bfdf968700345dfc1"
+  },
+  "canonicalFilesUnchanged": true
+}
