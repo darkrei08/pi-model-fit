@@ -21,7 +21,7 @@ test("report derives role and matrix recommendations from current runtime routes
     assert.ok(haSections.includes("cliproxyapi/gpt-6-sol"));
     assert.match(roleSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
     assert.match(haSections, /cliproxyapi\/go\/deepseek-v4-pro/);
-    assert.match(roleSections, /cliproxyapi\/deepseek-v4\.1-flash/);
+    assert.match(roleSections, /opencode-go\/deepseek-v4\.1-flash/);
     assert.doesNotMatch(roleSections, /cliproxyapi\/(?:claude-sonnet-4-6|gemini-3\.8-flash-tiered|gemini-3\.5-flash-lite)/);
     assert.doesNotMatch(roleSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
