@@ -23,7 +23,7 @@ T2 | S2,S4,S5 | parent inline/workflow | done | PR #38 fail-closed fix applied o
 T3 | S2,S4,S5 | parent inline/workflow | done | PR #37: session cache audit extracted; 4/4 tests
 T4 | S2,S4,S5 | parent inline/workflow | done | PR #36: rubric Source column applied; suite 98/98
 T5 | S2,S4,S5 | parent inline | done | PR #35 closed as superseded by 2026-11 reports
-T6 | S2,S4,S5 | parent inline/workflow | pending | PR #34
+T6 | S2,S4,S5 | parent inline | done | PR #34 closed as superseded by current rubric/playbook
 T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
 T8 | S2,S4,S5 | parent inline/workflow | pending | PR #31
 T9 | S2,S4,S5 | parent inline/workflow | pending | PR #30
@@ -59,3 +59,5 @@ L4. PR #37 resolved on main by extracting only the session prompt cache audit ca
 L5. PR #36 resolved on main by applying only its `references/rubric.md` change: the Source column plus the seven source cells, dates preserved verbatim from the PR; no canonical data or other rows touched. `references/context-budget.md` and `reports/2026-10-21.md` verified present, `git diff --check` PASS, `node --test scripts/*.test.mjs` PASS with 98/98.
 
 L6. PR #35 inspected with gh pr view/diff: a single new report `reports/2026-10-31-market-assignment.md` describing October cooldowns and assignments. Current repo already has newer `reports/2026-11-21*.md` and the canonical matrix was refreshed afterwards. PR closed as superseded; no stale assignment imported.
+
+L7. PR #34 inspected: a dated 2026-10-31 operational evaluation rubric. Current repo already has `references/rubric.md`, `docs/adr/periodic-model-fit-playbook.md`, `references/benchmarks/2026-11-21/matching-types.md` and newer benchmark evidence. PR closed as superseded; no historical thresholds imported.
