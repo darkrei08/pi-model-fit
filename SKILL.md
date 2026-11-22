@@ -135,6 +135,12 @@ Read vendor comparison pages in their real state: set filters, use the same effo
 
 For Judgment-Day-style research, apply independent discover/extract/normalize/deduplicate/verify/skeptic/score/report stages. The existing `judgment-day` skill supplies adversarial two-view logic; it is not itself a web scraper. Record source URL, source type, date, exact claim, model/effort, task setup, limitations, plan/billing boundary, and confidence.
 
+## Read-only profiling (Verify phase)
+
+The Verify phase may profile an application to check a performance claim; it never rewrites code. Run `node scripts/fast-anything.mjs doctor` for toolchain readiness, `node scripts/fast-anything.mjs list-candidates` for the allowlisted targets, then `node scripts/fast-anything.mjs scan <candidate>`. The wrapper allowlists only those three commands, spawns argument arrays with `shell: false`, caps capture and writes a dated `reports/YYYY-MM-DD-fast-anything-scan.md`. `scan` keeps its profiler state under the ignored `.fast/` directory.
+
+A candidate must be a deterministic script that calls no provider or network and mutates no state; inspect it before adding it to `CANDIDATES`. The porting side (`port`, `verify`, `enable`, `disable`, `bench`, `go`) stays out of bounds: this skill never rewrites application code, switches a runtime, or treats a profiler run as route evidence. When profiling is unavailable, record `NOT RUN`, not a guessed speedup.
+
 When comparing model generations in one family, never rank by version number alone. Use task-matched benchmarks, official limits, effort support, measured speed/usage, context/output headroom, reliability, and independent community evidence. Installation of these tools is a separate work unit; do not add browser binaries or credentials to `pi-packages.txt`.
 
 ## Hard Rules

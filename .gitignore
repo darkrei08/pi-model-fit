@@ -1,5 +1,8 @@
 # Local AI runtime state
 .atl/
 
+# fast-anything profiler state
+.fast/
+
 # Dated sibling backups
 *.bak
