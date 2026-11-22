@@ -15,6 +15,7 @@ export const layers = [
   { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
   { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
   { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000/health", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
+  { id: "bladebro", layer: "browser", kind: "command", target: "bladebro", purpose: "Bladebro host browser adapter", absence: "Bladebro host browser fallback is unavailable." },
   { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
   { id: "cpa-usage-keeper", layer: "billing", kind: "http", target: "http://127.0.0.1:8080", purpose: "CPA Usage Keeper", absence: "CPA Usage Keeper billing data is unavailable." },
   { id: "container-firecrawl-mcp", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-mcp-1", purpose: "Firecrawl MCP container", absence: "The Firecrawl MCP container is not running." },
@@ -50,7 +51,7 @@ export function computeVerdict(capabilities) {
     : values.every((state) => state === "down")
       ? "blocked"
       : "partial";
-  const fallback = [capabilities.firecrawlApi === "up" && "Firecrawl API", capabilities.firecrawlMcp === "up" && "Firecrawl MCP", capabilities.crawl4ai === "up" && "Crawl4AI", capabilities.agentReach === "up" && "Agent Reach", capabilities.cdp === "up" && "Lightpanda CDP", capabilities.browser === "up" && "BrowserOS/Playwright interactive browsing"].filter(Boolean).join(" -> ") || "no research path proven";
+  const fallback = [capabilities.firecrawlApi === "up" && "Firecrawl API", capabilities.firecrawlMcp === "up" && "Firecrawl MCP", capabilities.crawl4ai === "up" && "Crawl4AI", capabilities.agentReach === "up" && "Agent Reach", capabilities.cdp === "up" && "Lightpanda CDP", capabilities.browser === "up" && "BrowserOS/Playwright/Bladebro interactive browsing"].filter(Boolean).join(" -> ") || "no research path proven";
   const inconclusive = Object.entries(states).filter(([, state]) => state === "unknown").map(([name]) => name);
   const down = Object.entries(states).filter(([, state]) => state === "down").map(([name]) => name);
   const cause = [inconclusive.length ? `inconclusive: ${inconclusive.join(", ")}` : null, down.length ? `down: ${down.join(", ")}` : null].filter(Boolean).join("; ");
@@ -168,7 +169,7 @@ export async function runDoctor({ noNetwork = false } = {}) {
     crawl4ai: byId.crawl4ai,
     agentReach: byId["agent-reach"],
     cdp: byId["lightpanda-cdp"],
-    browser: groupedState(byId["browseros-neo"], byId["playwright-chromium"]),
+    browser: groupedState(byId["browseros-neo"], byId["playwright-chromium"], byId.bladebro),
   };
   const verdict = noNetwork
     ? { status: "configuration", line: "Verdict: configuration only; probes skipped (--no-network).", fallback: "not evaluated" }

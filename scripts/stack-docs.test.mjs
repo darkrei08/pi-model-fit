@@ -27,5 +27,6 @@ test("doctor layers used by the docs are the layers that exist", () => {
   const ids = new Set(layers.map((entry) => entry.id));
   assert.ok(ids.has("agent-reach"));
   assert.ok(ids.has("scrape01"));
+  assert.ok(ids.has("bladebro"));
   assert.equal(layers.find((entry) => entry.id === "playwright-chromium").target, "http://127.0.0.1:3000/health");
 });
