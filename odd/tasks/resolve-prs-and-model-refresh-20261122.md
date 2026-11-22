@@ -24,7 +24,7 @@ T3 | S2,S4,S5 | parent inline/workflow | done | PR #37: session cache audit extr
 T4 | S2,S4,S5 | parent inline/workflow | done | PR #36: rubric Source column applied; suite 98/98
 T5 | S2,S4,S5 | parent inline | done | PR #35 closed as superseded by 2026-11 reports
 T6 | S2,S4,S5 | parent inline | done | PR #34 closed as superseded by current rubric/playbook
-T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
+T7 | S2,S4,S5 | parent inline | done | PR #32 closed as superseded by 2026-11 benchmark
 T8 | S2,S4,S5 | parent inline | done | PR #31 closed as superseded by current HA matrix
 T9 | S2,S4,S5 | parent inline/workflow | done | PR #30: three docs/agents files extracted verbatim; suite 98/98
 T10 | S7 | parent inline | pending | gate check without installation
@@ -67,3 +67,5 @@ L8. PR #30 partially resolved on main by extracting only the three AGENTS.md-ref
 L9. PR #30 then closed as superseded: the remaining diff is a 54-commit-old October restructuring whose SKILL compression, budgetClass/opencode-zen reporting and fail-loud role loader are replaced by current scripts and policy; its example/live HA-order gate would fail 7/7 groups and requires a separate dotenv policy decision. Only the three missing docs/agents files were preserved.
 
 L10. PR #31 inspected with gh pr view/diff: a dated report about adding opencode-go/gpt-6-luna as non-proxy failover. Current live and canonical HA groups were rewritten afterwards and already use bare provider/model ids; the historical matrix does not match current state. Closed as superseded; no report imported.
+
+L11. PR #32 inspected: dated report declaring beam-free manual-only and iceman-never. Current 2026-11 model x effort benchmark and canonical matrix supersede those verdicts; PR was stacked on closed PR 30. Closed as superseded; no historical report imported.
