@@ -1,0 +1,366 @@
+--- a/references/comparison-canon.md
++++ b/references/comparison-canon.md
+@@ -1,355 +1,349 @@
+ # Comparison Canon
+ 
+ This file is a skill reference, not the repository domain documentation: a project glossary or ADR set belongs in `GLOSSARY.md` and `docs/adr/` per the repository rules, and this file does not replace them.
+ 
+ The one table a human reads before changing a route. Every cell is either a value with a source or `UNKNOWN`; an empty cell is a bug.
+ 
+ Machine-readable inputs: [`plan-allowances.json`](plan-allowances.json) (billing, quotas, prices), [`model-observations.json`](model-observations.json) (speed, capability). Generated views: `node scripts/matrix.mjs --table` (per role), `node scripts/quota.mjs --table` (per domain), `node scripts/prices.mjs` (price drift against public catalogs).
+ 
+ ## 1. Canonical parameters
+ 
+ Fill every parameter. A recommendation is not comparable until every row has the same columns.
+ 
+ | # | Parameter | Source of truth | Unknown looks like |
+ |---|---|---|---|
+ | 1 | Pi route `provider/model` | `pi --list-models` | route not listed: unusable |
+ | 2 | Effort level | alias resolution (`settings.json`) | effort absent from the route |
+ | 3 | Billing domain | `scripts/quota.mjs` attribution | `unknown` |
+ | 4 | Plan that pays | `scripts/plan.mjs`, vendor plan pages | `UNKNOWN` |
+ | 5 | 5-hour window | vendor plan page | `not published` |
+ | 6 | Weekly window | vendor plan page | `not published` |
+ | 7 | Monthly allowance | vendor plan page (USD for OpenCode Go) | `not published` |
+ | 8 | Vendor request estimate | vendor plan page | `UNKNOWN` |
+ | 9 | Price per 1M in / out | vendor pricing + `scripts/prices.mjs` | `local-only` |
+ | 10 | Cached read / write price | vendor pricing | `UNKNOWN` |
+ | 11 | Peak / off-peak variant | vendor plan page | none published |
+ | 12 | Context window | `pi --list-models` | — |
+ | 13 | Max output tokens | `pi --list-models` | — |
+ | 14 | Accepted effort levels | `scripts/catalog.mjs --json` | `UNKNOWN` |
+ | 15 | Decode tokens/s per effort | `model-observations.json` | `—` |
+ | 16 | Time to first **answer** token per effort | `model-observations.json` | `—` |
+ | 17 | Coding index / Terminal-Bench / Vibe Code | `model-observations.json` | `—` |
+ | 18 | Intelligence index | `model-observations.json` | `—` |
+ | 19 | Evidence state | this table, per route | `UNVERIFIED` |
+ | 20 | Source URL + access date + confidence | both JSON files | — |
+ | 21 | Data retention / training use | vendor privacy table | `UNKNOWN` |
+ 
+ Evidence state keeps the four gates separate: `Pi-listed` (in the local catalog), `entitled` (the account may use it), `inference-verified` (a request succeeded), `quota-verified` (the ceiling is known and current). A row may be Pi-listed and still be unusable, and that is what the state string is for.
+ 
+ ## 2. Snapshot 2026-10-31
+ 
+ One row per model, split across three tables so every parameter listed above appears somewhere. Speed and capability from Artificial Analysis and LLMBenchmark (accessed 2026-10-31); accepted effort levels from `scripts/catalog.mjs --json`; quotas, prices and retention from the vendor plan pages.
+ 
+ **2a. Routing and capability**
+ 
+ | Model | Pi route | Effort levels accepted | Domain / plan | Context | Max out | Decode t/s | TTFT answer (s) | Coding | Intel. |
+ |---|---|---|---|---|---|---|---|---|---|
+ | `deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | low, high, max | opencode-go / Go | 1M | 384K | 182 (high), 256 (off) | UNKNOWN (no measurement read) | 56.6 | UNKNOWN |
+ | `gpt-6-luna` | `cliproxyapi/gpt-6-luna` | off, low, medium, high, xhigh, max | openai-codex / Plus | 272K | 128K | 121 (high), 118 (max) | 11.6 (high), 97.7 (max) | TB4 13% | 28 |
+ | `gpt-6-sol` | `cliproxyapi/gpt-6-sol` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 272K | 128K | 99 (high), 114 (max) | 9.0 (high), 100.9 (max) | TB4 44% | UNKNOWN |
+ | `gpt-6.1-sol` | `cliproxyapi/gpt-6.1-sol` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 500K | 128K | 79 (max) | 315 (max) | UNKNOWN | 55 |
+ | `gpt-5.6-luna` | `cliproxyapi/gpt-5.6-luna` | UNKNOWN (not read from the catalog) | openai-codex / Plus | 272K | 128K | 125 | 120 (max) | 75 (older index) | 37 |
+ | `gemini-3.8-flash-tiered` | `cliproxyapi/gemini-3.8-flash-tiered` | low, medium, high | google-antigravity / UNKNOWN (per-account) | 1M | 65.5K | 120 | UNKNOWN | UNKNOWN | 41 or 59 (disputed) |
+ | `gemini-3.5-flash-lite` | `cliproxyapi/gemini-3.5-flash-lite` | UNKNOWN (not read from the catalog) | google-antigravity / UNKNOWN | 1M | 65.5K | UNKNOWN | 6.6 | UNKNOWN | 12 |
+ | `kimi-k3.1-pro` | `opencode-go/kimi-k3.1-pro` | UNKNOWN (not read from the catalog) | opencode-go / Go | 1M | 131K | 31 | 3.3 | UNKNOWN | 46 |
+ | `grok-4.7` | `opencode-go/grok-4.7` | UNKNOWN (not read from the catalog) | opencode-go / Go | 500K | 500K | 78 | 32.6 | UNKNOWN | 35 |
+ 
+ **2b. Cost and allowance**
+ 
+ | Model | Price in/out per 1M | Cached read / write | Peak variant | Monthly allowance | Windows | Vendor request estimate |
+ |---|---|---|---|---|---|---|
+ | `deepseek-v4.1-flash` | $0.15/$0.60 | $0.003 / UNKNOWN | $0.30/$1.20, 01-04 and 06-10 UTC weekdays | $100 | 5h $20 / wk $50 / mo $100 | 216,670 |
+ | `gpt-6-luna` | $0.10/$0.50 up to 272K | $0.01 / $0.125 | $0.20/$0.75 above 272K | $15 | 5h $3 / wk $7.50 | 21,130 |
+ | `gpt-6-sol` | API list $2.00/$10.00 (cache hit $0.20); Codex plan cost opaque | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
+ | `gpt-6.1-sol` | UNKNOWN (Codex plan, opaque) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
+ | `gpt-5.6-luna` | $0.20/$1.20 up to 272K | $0.02 / $0.25 | $0.40/$1.80 above 272K | $15 | 5h $3 / wk $7.50 | 10,250 |
+ | `gemini-3.8-flash-tiered` | UNKNOWN (gateway catalog $0.75/$3.75; plan cost opaque) | $0.075 / UNKNOWN | none published | UNKNOWN | 5h + week (Pro/Ultra) | UNKNOWN |
+ | `gemini-3.5-flash-lite` | UNKNOWN (gateway catalog $0.30/$2.50) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
+ | `kimi-k3.1-pro` | $2.00/$10.00 | $0.20 / $2.00 | none published | $15 | 5h $3 / wk $7.50 | 735 |
+ | `grok-4.7` | $2.00/$6.00 up to 200K | $0.50 / UNKNOWN | $4.00/$12.00 above 200K | $15 | 5h $3 / wk $7.50 | 845 |
+ 
+ **2c. Privacy and evidence**
+ 
+ | Model | Retention / training use | Evidence state | Confidence |
+ |---|---|---|---|
+ | `deepseek-v4.1-flash` | 0 days, ZDR renewed monthly through 2026-11-30 | Pi-listed, inference-verified locally, quota priced not verified | measured |
+ | `gpt-6-luna` | 30 days abuse-monitoring logs | Pi-listed, inference-verified locally, entitlement and quota UNVERIFIED | measured; coding index 57.4 is from an older index, current Intelligence Index is 28 |
+ | `gpt-6-sol` | 30 days abuse-monitoring (OpenAI policy) | Pi-listed, inference-verified locally, quota UNVERIFIED | measured speed and Terminal-Bench 4 |
+ | `gpt-6.1-sol` | 30 days abuse-monitoring (OpenAI policy) | Pi-listed, no local dispatch recorded, quota UNVERIFIED | measured speed |
+ | `gpt-5.6-luna` | 30 days abuse-monitoring | Pi-listed, inference-verified locally, quota UNVERIFIED | index version differs |
+ | `gemini-3.8-flash-tiered` | 0 days (Antigravity terms) | Pi-listed, inference-verified locally, quota UNVERIFIED | disputed |
+ | `gemini-3.5-flash-lite` | UNKNOWN (plan page not read per model) | Pi-listed, inference-verified locally, quota UNVERIFIED | measured latency |
+ | `kimi-k3.1-pro` | 0 days | Pi-listed, no local dispatch recorded, quota UNVERIFIED | measured |
+ | `grok-4.7` | 30 days | Pi-listed, no local dispatch recorded, quota UNVERIFIED | measured |
+ 
+ Rows that matter for the decision: DeepSeek is the only route with a published, computable ceiling and a coding score within 1 point of the best; Gemini is the only 1M-context route that costs nothing per token but its intelligence score is unresolved; Codex routes reason best, and every one of them competes for the same single account's 5-hour window.
+ 
+ ## 3. Decision record per role and alias
+-
+-One line per assignment: what runs, why, what the evidence actually proves, and what would overturn it. `alias` rows resolve through `settings.json` exactly like role rows, so both are listed. **Evidence state** keeps the four gates separate and never promotes one to another: a local dispatch that succeeded proves `inference-verified` only, while entitlement and quota remain `UNVERIFIED` until the vendor states them.
+-
+ | Target | Route:effort | Evidence state | Why | Overturned by |
+ |---|---|---|---|---|
+-| `developer`, `architect`, `data-engineer`, `debugger`, `qa`, `tests-expert`, `product-designer`, `visual-designer` | `cliproxyapi/go/deepseek-v4.1-flash:high` | Pi-listed; inference-verified 2026-11-21 in 1.2-1.6 s; entitlement UNKNOWN; quota priced on OpenCode Go | Authoring and design now use the verified free Flash route on the $10 Go plan instead of the antigravity-saturated Claude route | gateway failure or a user-authorized policy change |
+-| `researcher`, `market-researcher`, `marketing-strategist`, `release`, `sre`, `verifier` | `cliproxyapi/go/deepseek-v4.1-flash:high` | Pi-listed; inference-verified 2026-11-21; entitlement UNKNOWN; quota priced on OpenCode Go | Research and operational work on the same published-ceiling domain at high effort | gateway failure or a user-authorized policy change |
+-| `security`, `oracle`, `reviewer` | `cliproxyapi/gpt-6-sol:high` | Pi-listed; inference-verified 5/5 in 1.8-2.4 s; entitlement UNKNOWN; Codex domain quota UNKNOWN | Control roles use GPT-6 Sol after DeepSeek Pro returned empty replies in 3 of 5 bounded probes; this also clears the 32K output floor and keeps a different billing domain from authoring Go Flash | a Codex rate-limit failure or a user-authorized policy change |
+-| `companion`, `summarizer`, `technical-writer` | `cliproxyapi/go/deepseek-v4.1-flash:low` | Pi-listed; inference-verified 2026-11-21 in ~1.3 s; entitlement UNKNOWN | Low-effort summary and writing on the same free route | gateway failure or a user-authorized policy change |
+-| `scout` | `cliproxyapi/deepseek-v4.1-flash:high` | Pi-listed; inference-verified 2026-11-21; entitlement UNKNOWN; quota priced on OpenCode Go | High-throughput scouting route, unchanged | verified gateway evidence or a user-authorized policy change |
++| `scout` | `cliproxyapi/deepseek-v4.1-flash:high` | Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED | Proposed from STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md, access 2026-11-21 | new measured evidence or a user-authorized policy change |
++| `developer`, `data-engineer`, `debugger`, `qa`, `tests-expert`, `product-designer`, `visual-designer`, `architect`, `sre`, `release`, `verifier`, `researcher`, `market-researcher`, `marketing-strategist` | `cliproxyapi/go/deepseek-v4.1-flash:high` | Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED | Proposed from STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md, access 2026-11-21 | new measured evidence or a user-authorized policy change |
++| `security`, `reviewer`, `oracle` | `cliproxyapi/gpt-6-sol:high` | Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED | Proposed from STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md, access 2026-11-21; independence: different family terra from writer family luna | new measured evidence or a user-authorized policy change |
++| `companion`, `summarizer`, `technical-writer` | `cliproxyapi/go/deepseek-v4.1-flash:low` | Pi-listed; inference-verified in the 2026-11-21 bounded benchmark; entitlement and quota UNVERIFIED | Proposed from STALE 2026-11-21 references/benchmarks/2026-11-21/mapping.json + references/rubric.md, access 2026-11-21 | new measured evidence or a user-authorized policy change |
+ | aliases | Role-named aliases only; no native/provider-family compatibility aliases | Configuration-only evidence | Alias names describe workflow roles, not provider families | explicit policy change |
+ 
+-Risk recorded 2026-11-21: the gateway `cliproxyapi/go/*` routes expose 16.4K max output, below the 32K floor for `developer`, `tests-expert` and `reviewer`. This rewrite follows the explicit user instruction to prefer OpenCode Go free/DeepSeek routes. Native `opencode-go/deepseek-v4.1-flash` (384K output) remains a manual candidate if a long-output failure appears; no silent substitution is authorized.
+-
+ ## 4. How the table stays true
+ 
+ The snapshot is a reading, not a source. Refresh it only through the research stack defined in [`research-toolchain.md`](research-toolchain.md), and only with the interactive comparison pages read in their real state: set the vendor's own filters, pick the same effort level on both sides, expand the same columns, then record the filter state next to the numbers. A comparison captured from a default page view is not comparable with one captured from a filtered view, and both must say which they were.
+ 
+ Every refresh ends with: the dated table in this file (or a `reports/<date>-comparison.md` when the day's read matters more than the canon), `model-observations.json` updated, and `matrix --table` regenerated. A parameter that could not be read stays `UNKNOWN` and is listed in the report's open items.
+ 
+ ## 5. Research log
+ 
+ Each entry records how a number was obtained, because the same page read two ways is not the same evidence.
+ 
+ | Date | Source | Layer used | State captured | What changed |
+ |---|---|---|---|---|
+ | 2026-10-31 | Artificial Analysis, Sol vs Luna comparison | BrowserOS Neo (Firecrawl scrape failed on this page: internal error; `firecrawl_interact` unavailable without database auth) | Max effort on both sides, default page view, no filters changed | GPT-6 Luna: Intelligence Index **28**, Terminal-Bench 4.0 **13%**, TTFT-answer at Max **97.7 s**. GPT-6 Sol: Terminal-Bench 4.0 **44%**, HLE-Diamond 45%, list $2.00/$10.00. Luna's standalone coding score of 57.4 comes from an older index and is not comparable with 28. |
+ 
+ The consequence is not cosmetic: on the only agentic benchmark both models share, Sol is more than three times Luna. Luna stays the cheap route; Sol is the route for review and terminal work when the Codex window allows it.
+ 
+ 
+ ## 6. Refresh ledger 2026-11-19
+ 
+ This refresh covers every current role/alias model and every catalog row flagged NEW by `scripts/catalog.mjs`. Catalog metadata is not entitlement. Gateway routes use gateway limits and billing boundaries; direct provider rows remain catalog-only when native Pi preflight is unavailable. Every unknown below names the missing proof.
+ 
+ **6a. Routing and capability (all cells are populated):**
+ 
+ | Model | Pi route | Effort levels | Billing / plan | Context | Max out | Decode / TTFT | Coding / intelligence | Evidence state | Sources / access |
+ |---|---|---|---|---:|---:|---|---|---|---|
+ | `claude-fable-5-2` | `anthropic/claude-fable-5-2` | xhigh, max | anthropic / UNKNOWN (opaque) | 1000K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://platform.claude.com/docs/en/models/overview; https://pi.dev/api/models/providers/anthropic; independent: UNVERIFIED (no task-matched measurement read) |
+ | `claude-haiku-5-5` | `anthropic/claude-haiku-5-5` | low, medium, high, xhigh, max | anthropic / UNKNOWN (opaque) | 1000K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://platform.claude.com/docs/en/models/overview; https://pi.dev/api/models/providers/anthropic; independent: UNVERIFIED (no task-matched measurement read) |
+ | `claude-opus-4-6-thinking` | `cliproxyapi/claude-opus-4-6-thinking` | UNKNOWN (catalog map empty) | anthropic / UNKNOWN (opaque) | 200K | 64K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://platform.claude.com/docs/en/models/overview; https://pi.dev/api/models/providers/anthropic; independent: UNVERIFIED (no task-matched measurement read) |
+ | `claude-sonnet-4-6` | `cliproxyapi/claude-sonnet-4-6` | UNKNOWN (catalog map empty) | anthropic / UNKNOWN (opaque) | 200K | 64K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://platform.claude.com/docs/en/models/overview; https://pi.dev/api/models/providers/anthropic; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gemini-3.5-flash-lite` | `cliproxyapi/gemini-3.5-flash-lite` | UNKNOWN (catalog map empty) | google-antigravity / UNKNOWN (opaque) | 1.0M | 65.5K | TTFT 6.59 s (AA default view) | Intelligence 12 | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: https://artificialanalysis.ai/models (default view) |
+ | `gemini-3.8-flash-tiered` | `cliproxyapi/gemini-3.8-flash-tiered` | UNKNOWN (catalog map empty) | google-antigravity / UNKNOWN (opaque) | 1.0M | 65.5K | UNKNOWN (no measurement) | Intelligence 41 vs 59 release analysis (disputed | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: https://artificialanalysis.ai/models (default view) |
+ | `gpt-5.6-luna` | `cliproxyapi/gpt-5.6-luna` | UNKNOWN (catalog map empty) | openai-codex / Plus (opaque) | 272K | 128K | UNKNOWN (no measurement) | Intelligence 37; coding 75 older index (AA index version differs) | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: https://artificialanalysis.ai/models (default view) |
+ | `gpt-6-astra` | `cliproxyapi/gpt-6-astra` | UNKNOWN (catalog map empty) | openai-codex / Plus (opaque) | 272K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gpt-6-sol` | `cliproxyapi/gpt-6-sol` | UNKNOWN (catalog map empty) | openai-codex / Plus (opaque) | 272K | 128K | TTFT 8.98 s high / 100.86 s max (AA default view, max) | TB4 44% | Pi-listed; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: https://artificialanalysis.ai/models (default view) |
+ | `gemini-4-argon` | `google/gemini-4-argon` | low, medium, high | google-antigravity / UNKNOWN (opaque) | 1049K | 33K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gemini-4-carbon` | `google/gemini-4-carbon` | low, medium, high | google-antigravity / UNKNOWN (opaque) | 1049K | 33K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gemini-4-hydrogen` | `google/gemini-4-hydrogen` | low, medium, high, xhigh | google-antigravity / UNKNOWN (opaque) | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gemini-pro-latest` | `google/gemini-pro-latest` | low, medium, high | google-antigravity / UNKNOWN (opaque) | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gemini-robotics-er-2-preview` | `google/gemini-robotics-er-2-preview` | minimal, low, medium, high | google-antigravity / UNKNOWN (opaque) | 131K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://ai.google.dev/gemini-api/docs/models; https://pi.dev/api/models/providers/google; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gpt-6.1-terra` | `openai-codex/gpt-6.1-terra` | off, minimal, low, medium, high, xhigh, max | openai-codex / Plus (opaque) | 500K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gpt-6.2-astra` | `openai-codex/gpt-6.2-astra` | minimal, low, medium, high, xhigh, max | openai-codex / Plus (opaque) | 272K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gpt-6.2-sol` | `openai-codex/gpt-6.2-sol` | minimal, low, medium, high, xhigh, max | openai-codex / Plus (opaque) | 500K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | UNKNOWN (official model page not resolved); https://pi.dev/api/models/providers/openai-codex; independent: UNVERIFIED (no task-matched measurement read) |
+ | `beam-free` | `opencode-go/beam-free` | low, medium, high, xhigh, max | opencode-go / Go | 1049K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `claude-haiku-5-5` | `opencode-go/claude-haiku-5-5` | xhigh, max | opencode-go / Go | 1000K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `deepseek-v4-pro` | `opencode-go/deepseek-v4-pro` | high, max | opencode-go / Go | 1000K | 384K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `deepseek-v4.1-flash` | `opencode-go/deepseek-v4.1-flash` | low, high, max | opencode-go / Go | 1000K | 384K | decode 182.1 t/s high (AA/LLMBenchmark, effort high) | Coding 56.6; TB4 19.7% | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+ | `gemini-4-argon` | `opencode-go/gemini-4-argon` | low, medium, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `glm-5.2` | `opencode-go/glm-5.2` | high, max | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `glm-5.3` | `opencode-go/glm-5.3` | low, high, max | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `glm-5.3-flash` | `opencode-go/glm-5.3-flash` | low, high, max | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `gpt-5.6-luna` | `opencode-go/gpt-5.6-luna` | low, medium, high, xhigh, max | opencode-go / Go | 1050K | 128K | UNKNOWN (no measurement) | Intelligence 37; coding 75 older index (AA index version differs) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+ | `gpt-6-luna` | `opencode-go/gpt-6-luna` | off, low, medium, high, xhigh, max | opencode-go / Go | 1050K | 128K | UNKNOWN (no measurement) | Intelligence 28; TB4 13%; coding 57.4 older index (AA default view, max) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+ | `grok-4.7` | `opencode-go/grok-4.7` | low, medium, high, xhigh | opencode-go / Go | 500K | 500K | TTFT 32.59 s; decode 78.5 t/s (AA default view) | Intelligence 35 | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+ | `hy3` | `opencode-go/hy3` | off, low, high | opencode-go / Go | 256K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `hy4` | `opencode-go/hy4` | off, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `hy4-flash-free` | `opencode-go/hy4-flash-free` | off, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `hy4-preview` | `opencode-go/hy4-preview` | off, high | opencode-go / Go | 1024K | 64K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `iceman-contributor-free` | `opencode-go/iceman-contributor-free` | UNKNOWN (catalog map empty) | opencode-go / Go | 262K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `kimi-k2.7-code` | `opencode-go/kimi-k2.7-code` | UNKNOWN (catalog map empty) | opencode-go / Go | 262K | 262K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `kimi-k3` | `opencode-go/kimi-k3` | max | opencode-go / Go | 1049K | 1049K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `kimi-k3.1-pro` | `opencode-go/kimi-k3.1-pro` | low, high, max | opencode-go / Go | 1049K | 1049K | TTFT 3.27 s; decode 30.9 t/s (AA default view) | Intelligence 46 | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+ | `longcat-2.0` | `opencode-go/longcat-2.0` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `longcat-2.5-free` | `opencode-go/longcat-2.5-free` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 262K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `mimo-v2.5` | `opencode-go/mimo-v2.5` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `mimo-v2.5-pro` | `opencode-go/mimo-v2.5-pro` | UNKNOWN (catalog map empty) | opencode-go / Go | 1049K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `mimo-v2.6-flash` | `opencode-go/mimo-v2.6-flash` | UNKNOWN (catalog map empty) | opencode-go / Go | 1049K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `mimo-v2.6-pro` | `opencode-go/mimo-v2.6-pro` | UNKNOWN (catalog map empty) | opencode-go / Go | 1049K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `minimax-m3` | `opencode-go/minimax-m3` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `minimax-m3.1-flash` | `opencode-go/minimax-m3.1-flash` | low, medium, high, xhigh, max | opencode-go / Go | 1000K | 512K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `muse-spark-1.2-contributor` | `opencode-go/muse-spark-1.2-contributor` | minimal, low, medium, high, xhigh | opencode-go / Go | 1049K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `muse-spark-1.3-contributor` | `opencode-go/muse-spark-1.3-contributor` | minimal, low, medium, high, xhigh | opencode-go / Go | 1049K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `qwen3.7-plus` | `opencode-go/qwen3.7-plus` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `qwen3.8-flash` | `opencode-go/qwen3.8-flash` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `qwen3.8-max` | `opencode-go/qwen3.8-max` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `qwen4-max` | `opencode-go/qwen4-max` | UNKNOWN (catalog map empty) | opencode-go / Go | 1000K | 262K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ | `step-5-preview` | `opencode-go/step-5-preview` | low, medium, high | opencode-go / Go | 1000K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+ 
+ **6b. Cost, allowance, cache, and privacy:**
+ 
+ | Model | Price in / out | Cached read / write | Peak / off-peak | Monthly allowance | 5h / week / month | Vendor estimate | Retention / training |
+ |---|---|---|---|---|---|---|---|
+ | `claude-fable-5-2` | $8/$40 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `claude-haiku-5-5` | $0.1/$0.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `claude-opus-4-6-thinking` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `claude-sonnet-4-6` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-3.5-flash-lite` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-3.8-flash-tiered` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-5.6-luna` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6-astra` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6-sol` | UNKNOWN (gateway billing) | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-4-argon` | $2/$10 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-4-carbon` | $2/$10 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-4-hydrogen` | $1.5/$7.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-pro-latest` | $2/$12 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gemini-robotics-er-2-preview` | $1/$5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6.1-terra` | $1/$5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6.2-astra` | $8/$40 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6.2-sol` | $2/$10 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `beam-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `claude-haiku-5-5` | $0.1/$0.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 19,230 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `deepseek-v4-pro` | $0.66/$1.98 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 5,200 (vendor estimate, not quota) | 0 days; ZDR valid through 2026-11-30 |
+ | `deepseek-v4.1-flash` | $0.15/$0.6 Pi.dev catalog; API/plan boundary separate | $0.003 / UNKNOWN | $0.30/$1.20 peak; $0.15/$0.60 off-peak; UTC windows published | $100 | $20 / $50 / $100 (5h / week / month) | 216,670 (vendor estimate, not quota) | 0 days; ZDR valid through 2026-11-30 |
+ | `gemini-4-argon` | $2/$10 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $30 | $6 / $15 / $30 (5h / week / month) | 2,120 (vendor estimate, not quota) | 0 days (vendor privacy table) |
+ | `glm-5.2` | $1.4/$4.4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `glm-5.3` | $1.4/$4.4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `glm-5.3-flash` | $0.15/$0.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-5.6-luna` | $0.2/$1.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 10,250 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `gpt-6-luna` | $0.1/$0.5 Pi.dev catalog; API/plan boundary separate | $0.01 / $0.125 | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 21,130 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `grok-4.7` | $2/$6 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `hy3` | $0.14/$0.58 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `hy4` | $0.834/$2.501 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `hy4-flash-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `hy4-preview` | $0.834/$2.501 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `iceman-contributor-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `kimi-k2.7-code` | $0.95/$4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `kimi-k3` | $3/$15 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `kimi-k3.1-pro` | $2/$10 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 735 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `longcat-2.0` | $0.3/$1.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `longcat-2.5-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `mimo-v2.5` | $0.14/$0.28 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `mimo-v2.5-pro` | $0.435/$0.87 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `mimo-v2.6-flash` | $0.14/$0.28 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `mimo-v2.6-pro` | $0.435/$0.87 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `minimax-m3` | $0.3/$1.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `minimax-m3.1-flash` | $0.15/$0.6 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $20 | $4 / $10 / $20 (5h / week / month) | 19,380 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `muse-spark-1.2-contributor` | $0.1/$0.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `muse-spark-1.3-contributor` | $0.1/$0.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `qwen3.7-plus` | $0.4/$1.6 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `qwen3.8-flash` | $0.15/$0.47 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $30 | $6 / $15 / $30 (5h / week / month) | 27,000 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `qwen3.8-max` | $2/$6 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `qwen4-max` | $1.5/$4.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ | `step-5-preview` | $1/$2.7 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+ 
+ **6c. Subscription-aware normalization:**
+ 
+ - `opencode-go/deepseek-v4.1-flash` is the only candidate with a vendor-published $100 monthly allowance and vendor request estimate in current local evidence; the estimate is not a token quota. Its `high` effort route is the cost/performance default for high-frequency coding/test work; `max` is not recommended.
+ - `opencode-go/deepseek-v4-pro` is a high-quality exception candidate with a smaller $15 allowance; use only for a contested/high-complexity task at `high`, not as a blanket default.
+ - `opencode-go/glm-5.3`, `glm-5.3-flash`, and other GLM rows are Pi catalog candidates with price metadata but no vendor allowance/independent task-matched measurement in this refresh; they remain `UNVERIFIED`, not recommendations.
+ - The user term `PSIC` is preserved as an unresolved label; no model route is inferred from it.
+ - Independent comparison pages were read in `default view` where stated; no common effort filter was available on those pages, so cross-model ranks are directional only.
+ 
+ ## 7. Refresh ledger 2026-11-20
+ 
+ This scan was run after the HA/matrix authorization. The scan command was `node scripts/catalog.mjs --json`; the runtime check was `node scripts/preflight.mjs --json --refresh`. It returned 87 catalog rows and 61 Pi-listed runtime models: 27 `cliproxyapi` and 34 `opencode-go`. `google-antigravity`, `openai-codex`, and `openrouter` were configured but unavailable to the runtime probe.
+ 
+ ### 7a. Genuine NEW rows
+ 
+ The local `seen.json` baseline had no OpenCode Go entries, so all 33 `opencode-go` rows are a baseline artifact rather than genuine releases. They are already covered by the 2026-11-19 ledger and were not reclassified as new. The 11 genuine new rows are:
+ 
+ | Route | Context / max out | Accepted effort | Pi catalog price in/out | Plan or quota evidence | State |
+ |---|---:|---|---:|---|---|
+ | `openai-codex/gpt-6.1-terra` | 500K / 128K | off, minimal, low, medium, high, xhigh, max | $1 / $5 | Plus 5h/week limits opaque | Pi catalog-listed; entitlement and inference UNKNOWN |
+ | `openai-codex/gpt-6.2-astra` | 272K / 128K | minimal, low, medium, high, xhigh, max | $8 / $40 | Plus 5h/week limits opaque | Pi catalog-listed; entitlement and inference UNKNOWN |
+ | `openai-codex/gpt-6.2-sol` | 500K / 128K | minimal, low, medium, high, xhigh, max | $2 / $10 | Plus 5h/week limits opaque | Pi catalog-listed; entitlement and inference UNKNOWN |
+ | `anthropic/claude-fable-5-2` | 1M / 128K | xhigh, max | $8 / $40 | Anthropic plan/quota opaque; native OAuth state requires re-login | Catalog-listed; local route unavailable |
+ | `anthropic/claude-haiku-5-5` | 1M / 128K | low, medium, high, xhigh, max | $0.10 / $0.50 | Anthropic plan/quota opaque; native OAuth state requires re-login | Catalog-listed; local route unavailable |
+ | `google/gemini-4-argon` | 1.0M / 32K | low, medium, high | $2 / $10 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ | `google/gemini-4-carbon` | 1.0M / 32K | low, medium, high | $2 / $10 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ | `google/gemini-4-hydrogen` | 1.0M / 66K | low, medium, high, xhigh | $1.50 / $7.50 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ | `google/gemini-4-neon` | 1.0M / 66K | low, medium, high, xhigh | $3 / $15 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ | `google/gemini-pro-latest` | 1.0M / 66K | low, medium, high | $2 / $12 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ | `google/gemini-robotics-er-2-preview` | 128K / 66K | minimal, low, medium, high | $1 / $5 | Antigravity work-based limits opaque | Catalog-listed; local route unavailable |
+ 
+ Pi catalog prices above are list-price metadata, not proof of subscription billing or gateway markup. The 32K output models are not candidates for code-generating or review defaults under the repository's 32K floor rule.
+ 
+ ### 7b. Official OpenCode Go pricing and current model evidence
+ 
+ The official endpoint `https://opencode.ai/inference/go/v1/models` was fetched on 2026-11-20. It reports prices per 1M tokens and plan-specific monthly usage accounting. The official Go documentation says Go is $10/month, Go Plus $40/month, and Go Teams $20/member/month with a two-member minimum; paid models share the plan allowance, with 5-hour = 20%, weekly = 50%, and monthly = 100%. These are spending/usage-accounting limits, not token quotas.
+ 
+ | Model | Context / max out | Effort | Price in/out; cache read | Go / Go Plus / Teams monthly usage | Privacy / retention |
+ |---|---:|---|---:|---:|---|
+ | `opencode-go/deepseek-v4.1-flash` | 1M / 384K | low, high, max | $0.15 / $0.60; $0.003 | $100 / $200 / $105 | ZDR; DeepSeek agreement valid through 2026-11-30 |
+ | `opencode-go/deepseek-v4-pro` | 1M / 384K | high, max | $0.66 / $1.98; $0.022 | $15 / $60 / $20 | ZDR; DeepSeek agreement valid through 2026-11-30 |
+ | `opencode-go/glm-5.3` | 1M / 131K | low, high, max | $1.40 / $4.40; $0.26 | $500 / $1000 / $505 | ZDR |
+ | `opencode-go/glm-5.3-flash` | 1M / 131K | low, high, max | $0.15 / $0.50; $0.03 | $60 / $180 / $65 | ZDR |
+ | `opencode-go/gpt-6-luna` | 1.05M / 128K | none, low, medium, high, xhigh, max | $0.10 / $0.50; $0.01 | $15 / $60 / $20 | 30-day abuse-monitoring logs |
+ | `opencode-go/claude-haiku-5-5` | 1M / 128K | low, medium, high, xhigh, max | $0.10 / $0.50; $0.01 | $15 / $60 / $20 | 30-day retention |
+ | `opencode-go/gemini-4-argon` | 1.05M / 66K | low, medium, high | $2 / $10; $0.10 | $30 / $120 / $35 | 55-day retention; 50% discount through 2026-11-30 |
+ | `opencode-go/minimax-m3.1-flash` | 1M / 512K | low, medium, high, xhigh, max | $0.15 / $0.60; $0.015 | $20 / $80 / $25 | ZDR |
+ | `opencode-go/qwen3.8-flash` | 1M / 131K | low, medium, xhigh | $0.15 / $0.47; $0.016 | $30 / $90 / $35 | ZDR |
+ | `opencode-go/kimi-k3.1-pro` | 1.05M / 1.05M | low, high, max | $2 / $10; $0.20 | $15 / $60 / $20 | ZDR |
+ | `opencode-go/longcat-2.5-free` | 1M / 262K | provider does not publish effort levels | $0 / $0 | no monthly allowance published | ZDR; free promotional route |
+ 
+ The OpenCode Go routes above are price- and plan-documented but still require local entitlement and bounded inference evidence. No route was promoted solely because its list price was lower.
+ 
+ ### 7c. CLIProxyAPI and Pi price boundary
+ 
+ | Surface | Verified price evidence | What remains unknown |
+ |---|---|---|
+ | CLIProxyAPI public catalog | The official User API documents `/user/models` as a public cluster catalog without pricing; `/user/models/accessible` is authenticated and can return per-provider price ladders and observed availability. | The local CLIProxyAPI endpoint and authenticated user scope were not queried for prices in this refresh; gateway markup, billing tier, and accessible-model prices remain UNKNOWN. |
+ | Pi native catalog | Pi documents model pricing metadata in its catalog; `scripts/prices.mjs` matched native `opencode-go/deepseek-v4.1-flash` at `$0.15/$0.60` and `deepseek-v4-pro` at `$0.66/$1.98`. | `Pi.dev/cliproxyapi` is not a public pricing source in this runtime (`HTTP 404`); proxy routes must not inherit native prices as billing facts. |
+ | Public cross-checks | `models.dev` and LiteLLM provide list-price cross-checks for some model IDs. | They do not establish the user's CLIProxyAPI account price or subscription entitlement. |
+ 
+ ### 7d. Community evidence
+ 
+ Bounded Reddit searches and original-page fetches were consulted for OpenCode Go/CLIProxyAPI user feedback. The usable signals were anecdotal: DeepSeek Flash is often described as fast, reasoning-heavy models as slower, and latency can differ between Pi, OpenCode Go, and first-party routes. One small uncontrolled comparison reported higher median latency through OpenCode Go than the official route; other reports described Pi being faster for the same model and occasional DeepSeek Pro timeouts. The Reddit fetches did not provide a stable, independently reproducible benchmark body, so none of these observations changes a default route or a price cell. Community sources are leads, not verified facts.
+ 
+ Sources accessed 2026-11-20:
+ - OpenCode Go docs: https://opencode.ai/docs/console/go/
+ - OpenCode Go model endpoint: https://opencode.ai/inference/go/v1/models
+ - Pi model docs: https://docs.pi.dev/latest/models and https://docs.pi.dev/latest/models-configuration
+ - CLIProxyAPI User API: https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md
+ - CLIProxyAPI management API: https://github.com/router-for-me/CLIProxyAPI/blob/main/docs/management-api-v8.md
+ - Pi CLIProxyAPI provider: https://github.com/router-for-me/pi-cliproxyapi-provider
+ - Community leads: https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/, https://www.reddit.com/r/opencode/comments/1xdkj9a/considering_opencode_go/, https://www.reddit.com/r/opencode/comments/1tpt4ou/is_opencode_suppose_to_be_slow/
+ 
+ Open items: CLIProxyAPI authenticated pricing/availability, direct gateway entitlement, remaining quota, five-hour reset state, exact account-to-model routing, community reproducibility, and the incomplete `seen.json` baseline for OpenCode Go.
+ 
+ ## 8. Authenticated gateway refresh 2026-11-21
+ 
+ The authenticated OpenCode Go catalog endpoint `https://opencode.ai/inference/go/v1/models` returned 31 models on 2026-11-21. The new `scripts/cliproxyapi-catalog.mjs` normalizes the same response shape for CLIProxyAPI and preserves every upstream family without treating the catalog as entitlement or inference proof.
+ 
+ ### 8a. Provider families returned by the authenticated catalog
+ 
+ | Provider family | Models | Evidence | Automatic role assignment |
+ |---|---:|---|---|
+ | Alibaba/Qwen | 4 | official gateway metadata; Qwen3.8 Flash has independent benchmark/user evidence | `qwen3.8-flash` for product/visual design only |
+ | Anthropic/Claude | 1 | official gateway metadata only | none |
+ | DeepSeek | 2 | official metadata, current Artificial Analysis comparison, bounded user feedback | Flash for coding/architecture; Pro remains explicit fallback |
+ | Google/Gemini | 1 | official gateway metadata only | none |
+ | Meituan/LongCat | 2 | official gateway metadata only | none |
+ | Meta/Muse | 2 | official gateway metadata only | none |
+ | MiniMax | 2 | official gateway metadata only; M3.1 Flash is recent | none |
+ | Moonshot/Kimi | 3 | official gateway metadata only | none |
+ | OpenAI | 2 | official gateway metadata only | none; global default unchanged |
+ | Reflection/Beam | 1 | official gateway metadata only; free promotional state | none |
+ | StepFun | 1 | official gateway metadata only | none |
+ | Tencent/Hy | 4 | official gateway metadata only | none |
+ | Xiaomi/MiMo | 2 | official gateway metadata only | none |
+ | xAI/Grok | 1 | official gateway metadata only | none |
+ | ZhipuAI/GLM | 2 | official gateway metadata only | none |
+ | Unknown | 1 | provider family absent from response metadata | none |
+ 
+ Complete model IDs returned: `deepseek-v4.1-flash`, `deepseek-v4-pro`, `glm-5.3`, `grok-4.7`, `muse-spark-1.2-contributor`, `muse-spark-1.3-contributor`, `glm-5.3-flash`, `gpt-5.6-luna`, `gpt-6-luna`, `claude-haiku-5-5`, `hy3`, `hy4-preview`, `kimi-k2.7-code`, `kimi-k3`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3`, `minimax-m3.1-flash`, `longcat-2.0`, `step-5-preview`, `beam-free`, `qwen3.8-max`, `qwen3.8-flash`, `qwen3.7-plus`, `kimi-k3.1-pro`, `iceman-contributor-free`, `gemini-4-argon`, `hy4`, `longcat-2.5-free`, `hy4-flash-free`, `qwen4-max`.
+ 
+ ### 8b. Evidence-weighted role decisions
+ 
+ - The active matrix now assigns `cliproxyapi/gpt-6.1-sol:high` to coding, test, research, debugging, architecture, data-engineering, and related roles. The earlier OpenCode Go/DeepSeek measurements remain historical evidence only and do not authorize the current route. These are independent/field signals, not entitlement proof.
+ - `opencode-go/deepseek-v4-pro:high` remains a manual alias and HA candidate, not the blanket default. Artificial Analysis v5 reports 23 at Max and 21 at High, with a higher Go allowance burn; user reports describe strong quality but fast quota exhaustion and occasional timeouts.
+ - `opencode-go/qwen3.8-flash:medium` is assigned to `product-designer` and `visual-designer`. It has 1M context, 131K output, multimodal input, tools, structured output, and current user/benchmark evidence for visual QA, Playwright, OCR, and multimodal work. A contradictory user report says it can be slower or weaker than DeepSeek Flash, so the assignment is role-specific rather than global.
+ - `cliproxyapi/gpt-5.6-luna:high` remains the global default for compatibility. The newer OpenCode Go GPT-6 Luna is cataloged and available as a selectable route, but changing the default would change the billing domain and lacks a fresh, task-matched inference comparison.
+ - Other authenticated models are fully cataloged and selectable but remain unassigned because only official metadata exists or the model lacks task-matched independent evidence. No benchmark score or user claim was invented.
+ 
+ Sources accessed 2026-11-21:
+ - Official OpenCode Go catalog: https://opencode.ai/inference/go/v1/models
+ - CLIProxyAPI User API: https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md
+ - Artificial Analysis DeepSeek comparison: https://artificialanalysis.ai/providers/deepseek
+ - Artificial Analysis Qwen model page: https://artificialanalysis.ai/models/qwen3-8-flash-next
+ - Independent OpenCode Go benchmark: https://benchmarks.resyst.cl/models/deepseek-v4.1-flash-opencode-go/
+ - OpenCode Go benchmark dossier: https://github.com/alikhan37544/AI-Tools-Benchmark-for-Opencode/blob/main/README.md
+ - User feedback: https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/, https://www.reddit.com/r/opencodeCLI/comments/1wfemqv/deepseek_v4_pro_on_opencode_go_was_amazing_until/, https://www.reddit.com/r/opencode/comments/1w0iv99/qwen38flash_is_now_available_in_opencode_go/
+ 
+ All authenticated routes remain `catalog-listed`/`Pi-listed`; CLIProxyAPI `entitled`, `inference-verified`, and `quota-verified` states remain UNKNOWN unless separately proven.
+ 
+
+--- a/.pi/agent/pi-ext-roles/settings.json
++++ b/.pi/agent/pi-ext-roles/settings.json
+(no changes)
