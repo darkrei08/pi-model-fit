@@ -1,14 +1,22 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-recurring-price-refresh",
-  "updatedAt": "2026-11-21",
+  "updatedAt": "2026-11-22",
   "purpose": "Stable source registry for recurring model, price, benchmark, and user-evidence refreshes.",
   "refreshPolicy": {
     "readEveryRun": true,
     "snapshotAccessDate": true,
     "preserveUnknowns": true,
     "neverTreatCatalogAsEntitlement": true,
-    "fallbackOrder": ["http", "firecrawl-local", "crawl4ai", "scrape01", "agent-reach", "lightpanda", "browseros-authorized"],
+    "fallbackOrder": [
+      "http",
+      "firecrawl-local",
+      "crawl4ai",
+      "scrape01",
+      "agent-reach",
+      "lightpanda",
+      "browseros-authorized"
+    ],
     "note": "Use the repository data-search stack and Agent Reach when available. BrowserOS is an explicitly authorized interactive fallback only. A failed layer is recorded as unavailable; it is not silently treated as verified."
   },
   "fields": {
@@ -22,11 +30,27 @@
       "id": "models-dev-api",
       "provider": "models.dev",
       "purpose": "Public cross-provider model, context-limit, and price catalog.",
-      "scope": ["models", "pricing", "limits"],
+      "scope": [
+        "models",
+        "pricing",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://models.dev/api.json",
-      "access": {"primary": "http-json", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Catalog metadata does not prove local Pi listing, entitlement, inference, or quota."
     },
@@ -34,11 +58,27 @@
       "id": "litellm-model-price-map",
       "provider": "LiteLLM",
       "purpose": "Public model price and context-window map for cross-checking local prices.",
-      "scope": ["models", "pricing", "limits"],
+      "scope": [
+        "models",
+        "pricing",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
-      "access": {"primary": "http-json", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Third-party maintained data; preserve source date and report differences rather than assuming local drift."
     },
@@ -46,13 +86,35 @@
       "id": "pi-dev-provider-catalog-template",
       "provider": "Pi.dev",
       "purpose": "Pi provider catalog template used for model IDs, limits, prices, and thinking levels.",
-      "scope": ["models", "pricing", "limits", "effort"],
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://pi.dev/api/models/providers/{provider}",
       "urlTemplate": true,
-      "providers": ["openai-codex", "anthropic", "google", "opencode-go"],
-      "access": {"primary": "http-json", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "partially_verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET; opencode-go returned 200; index root returned 501", "httpStatus": "mixed"},
+      "providers": [
+        "openai-codex",
+        "anthropic",
+        "google",
+        "opencode-go"
+      ],
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "partially_verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET; opencode-go returned 200; index root returned 501",
+        "httpStatus": "mixed"
+      },
       "refresh": "every-run",
       "caveat": "Fetch each provider endpoint separately. The catalog proves Pi metadata only, not account entitlement or successful inference."
     },
@@ -60,11 +122,25 @@
       "id": "pi-dev-provider-index",
       "provider": "Pi.dev",
       "purpose": "Provider index for discovering catalog endpoints.",
-      "scope": ["models"],
+      "scope": [
+        "models"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://pi.dev/api/models/providers/",
-      "access": {"primary": "http-json", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "unavailable", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 501},
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "unavailable",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 501
+      },
       "refresh": "on-discovery",
       "caveat": "The root endpoint returned 501 in this environment; use the fixed provider endpoints above and retain this failure."
     },
@@ -72,11 +148,26 @@
       "id": "openai-models",
       "provider": "OpenAI",
       "purpose": "Official API model IDs, capabilities, and limits.",
-      "scope": ["models", "limits"],
+      "scope": [
+        "models",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://developers.openai.com/api/docs/models",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Use the exact route exposed by CLIProxyAPI; native OpenAI availability is a separate gate."
     },
@@ -84,11 +175,25 @@
       "id": "openai-pricing",
       "provider": "OpenAI",
       "purpose": "Official API input/output and cache pricing.",
-      "scope": ["pricing"],
+      "scope": [
+        "pricing"
+      ],
       "evidenceType": "official_pricing",
       "url": "https://developers.openai.com/api/docs/pricing",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "API prices are not a subscription quota. Record the billing boundary before using them as a burn proxy."
     },
@@ -96,11 +201,26 @@
       "id": "google-gemini-models",
       "provider": "Google Gemini",
       "purpose": "Official Gemini API model IDs, capabilities, and limits.",
-      "scope": ["models", "limits"],
+      "scope": [
+        "models",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://ai.google.dev/gemini-api/docs/models",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "A Gemini API model page does not prove an Antigravity OAuth account can serve the CLIProxyAPI route."
     },
@@ -108,11 +228,26 @@
       "id": "google-gemini-pricing",
       "provider": "Google Gemini",
       "purpose": "Official Gemini API pricing and tier information.",
-      "scope": ["pricing", "plans"],
+      "scope": [
+        "pricing",
+        "plans"
+      ],
       "evidenceType": "official_pricing",
       "url": "https://ai.google.dev/gemini-api/docs/pricing",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Do not convert API prices into Antigravity work-unit quota without a vendor formula."
     },
@@ -120,11 +255,26 @@
       "id": "anthropic-models",
       "provider": "Anthropic",
       "purpose": "Official Claude model IDs, capabilities, and limits.",
-      "scope": ["models", "limits"],
+      "scope": [
+        "models",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://platform.claude.com/docs/en/models/overview",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Anthropic subscription limits, API billing, and CLIProxyAPI OAuth availability are separate evidence gates."
     },
@@ -132,11 +282,26 @@
       "id": "anthropic-pricing",
       "provider": "Anthropic",
       "purpose": "Official Claude/API pricing.",
-      "scope": ["pricing", "plans"],
+      "scope": [
+        "pricing",
+        "plans"
+      ],
       "evidenceType": "official_pricing",
       "url": "https://www.anthropic.com/pricing",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Never infer subscription quota from API token prices."
     },
@@ -144,11 +309,27 @@
       "id": "opencode-go-models",
       "provider": "OpenCode Go",
       "purpose": "Official Go model catalog and per-token price metadata.",
-      "scope": ["models", "pricing", "limits"],
+      "scope": [
+        "models",
+        "pricing",
+        "limits"
+      ],
       "evidenceType": "official_catalog",
       "url": "https://opencode.ai/inference/go/v1/models",
-      "access": {"primary": "http-json", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "The Go catalog is not the same as the CLIProxyAPI catalog; preserve route prefixes and billing domains."
     },
@@ -156,11 +337,27 @@
       "id": "opencode-go-pricing-and-plans",
       "provider": "OpenCode Go",
       "purpose": "Official Go plan pricing, allowance windows, and billing rules.",
-      "scope": ["pricing", "plans", "quota"],
+      "scope": [
+        "pricing",
+        "plans",
+        "quota"
+      ],
       "evidenceType": "official_pricing",
       "url": "https://opencode.ai/docs/console/go/",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-run",
       "caveat": "Published allowance ceilings are not observed remaining quota; plan and usage windows must be recorded separately."
     },
@@ -168,11 +365,27 @@
       "id": "cliproxyapi-user-api-docs",
       "provider": "CLIProxyAPI",
       "purpose": "User API contract for gateway model listing and caller-scoped availability.",
-      "scope": ["models", "entitlement", "limits"],
+      "scope": [
+        "models",
+        "entitlement",
+        "limits"
+      ],
       "evidenceType": "gateway",
       "url": "https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "on-gateway-change",
       "caveat": "Documentation describes the API; it does not prove the current deployment, account entitlement, inference, or quota."
     },
@@ -180,11 +393,27 @@
       "id": "cliproxyapi-management-api-docs",
       "provider": "CLIProxyAPI",
       "purpose": "Management API contract for usage and gateway telemetry.",
-      "scope": ["quota", "usage", "models"],
+      "scope": [
+        "quota",
+        "usage",
+        "models"
+      ],
       "evidenceType": "gateway",
       "url": "https://github.com/router-for-me/CLIProxyAPI/blob/main/docs/management-api-v8.md",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "on-gateway-change",
       "caveat": "Never place gateway tokens or authenticated response bodies in this index or in reports."
     },
@@ -192,12 +421,27 @@
       "id": "cliproxyapi-models-endpoint",
       "provider": "CLIProxyAPI",
       "purpose": "Deployment-specific authenticated model catalog used by recurring route refreshes.",
-      "scope": ["models", "pricing", "limits"],
+      "scope": [
+        "models",
+        "pricing",
+        "limits"
+      ],
       "evidenceType": "gateway",
       "urlTemplate": "${CLIPROXYAPI_MODELS_URL}",
       "urlTemplateEnv": "CLIPROXYAPI_MODELS_URL",
-      "access": {"primary": "http-json", "fallback": ["agent-reach"], "auth": "deployment token from environment only"},
-      "verification": {"status": "deployment_specific", "checkedAt": null, "method": "verify at run time", "httpStatus": null},
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "agent-reach"
+        ],
+        "auth": "deployment token from environment only"
+      },
+      "verification": {
+        "status": "deployment_specific",
+        "checkedAt": null,
+        "method": "verify at run time",
+        "httpStatus": null
+      },
       "refresh": "every-run",
       "caveat": "The hostname is intentionally not committed. The endpoint response is catalog evidence only; accessible, inference, and quota gates remain separate."
     },
@@ -205,12 +449,28 @@
       "id": "artificial-analysis-model-leaderboard",
       "provider": "Artificial Analysis",
       "purpose": "Cross-model capability, speed, latency, and benchmark comparison.",
-      "scope": ["benchmark", "speed", "reliability"],
+      "scope": [
+        "benchmark",
+        "speed",
+        "reliability"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "Artificial Analysis leaderboard",
       "url": "https://artificialanalysis.ai/leaderboards/models",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Record leaderboard version/date, model identity, effort, filters, and default-versus-filtered view. Aggregated scores are not a local gateway inference test."
     },
@@ -218,12 +478,26 @@
       "id": "artificial-analysis-methodology",
       "provider": "Artificial Analysis",
       "purpose": "Benchmark methodology and measurement caveats.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "Artificial Analysis methodology",
       "url": "https://artificialanalysis.ai/methodology",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "on-methodology-change",
       "caveat": "Keep index/version and date with every copied score; never mix superseded leaderboard versions."
     },
@@ -231,12 +505,26 @@
       "id": "terminal-bench-leaderboard",
       "provider": "Terminal-Bench",
       "purpose": "Agentic terminal and tool-use coding performance.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "Terminal-Bench",
       "url": "https://www.tbench.ai/leaderboard",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Capture benchmark version, scaffold, tools, timeout, task subset, effort, and submission configuration."
     },
@@ -244,12 +532,26 @@
       "id": "swebench-home",
       "provider": "SWE-bench",
       "purpose": "Issue-resolution and patch-test performance for software-engineering agents.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "SWE-bench",
       "url": "https://www.swebench.com/",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Record the split and variant; standard SWE-bench, SWE-bench Verified, and SWE-bench Pro are not interchangeable."
     },
@@ -257,12 +559,26 @@
       "id": "livebench-home",
       "provider": "LiveBench",
       "purpose": "Dated contamination-resistant general model comparison.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "LiveBench",
       "url": "https://livebench.ai/",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Compare snapshots with matching update dates and category/version context; this is not a dedicated terminal or CLI coding benchmark."
     },
@@ -270,11 +586,27 @@
       "id": "reddit-opencode-go-deepseek-report",
       "provider": "Reddit r/opencode",
       "purpose": "Anecdotal observations about DeepSeek V4.1 Flash through OpenCode Go versus an official route.",
-      "scope": ["user_evidence", "speed", "reliability"],
+      "scope": [
+        "user_evidence",
+        "speed",
+        "reliability"
+      ],
       "evidenceType": "community",
       "url": "https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "targeted-only",
       "caveat": "Self-selected and uncontrolled. Use as a hypothesis source only; corroborate with benchmark methodology or an authorized local probe."
     },
@@ -282,12 +614,26 @@
       "id": "llmbenchmark-home",
       "provider": "llmbenchmark",
       "purpose": "Default Overall/Vibe Coding cross-model comparison pages.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "Overall/Vibe Coding",
       "url": "https://llmbenchmark.ai",
-      "access": {"primary": "http-html", "fallback": ["firecrawl-local", "agent-reach"], "auth": "none"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "bounded HTTP GET", "httpStatus": 200},
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Default view has no effort filter; use only for cross-model default-view comparison, never as effort-matched evidence."
     },
@@ -295,12 +641,26 @@
       "id": "llmbenchmark-dataset",
       "provider": "llmbenchmark",
       "purpose": "Machine-readable benchmark dataset for dated model, price and context cross-checks.",
-      "scope": ["benchmark", "pricing", "limits"],
+      "scope": [
+        "benchmark",
+        "pricing",
+        "limits"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "llmbenchmark dataset",
       "url": "https://llmbenchmark.ai/data/dataset.json",
-      "access": {"primary": "http-json-stream", "fallback": [], "auth": "none"},
-      "verification": {"status": "verified-shape", "checkedAt": "2026-11-21", "method": "bounded HTTP range read", "httpStatus": 200, "bytes": 28866041},
+      "access": {
+        "primary": "http-json-stream",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified-shape",
+        "checkedAt": "2026-11-21",
+        "method": "bounded HTTP range read",
+        "httpStatus": 200,
+        "bytes": 28866041
+      },
       "refresh": "every-report",
       "caveat": "28.6 MB payload; use a streaming HTTP client. Shape confirmed, full parse not performed."
     },
@@ -308,14 +668,794 @@
       "id": "llm-arena-text",
       "provider": "LLM Arena",
       "purpose": "Rendered Text Arena scores for model association checks.",
-      "scope": ["benchmark"],
+      "scope": [
+        "benchmark"
+      ],
       "evidenceType": "benchmark",
       "benchmark": "Text Arena",
       "url": "https://arena.ai/leaderboard/chat/text?license=open-source",
-      "access": {"primary": "browseros-authorized", "fallback": [], "auth": "browser-profile"},
-      "verification": {"status": "verified", "checkedAt": "2026-11-21", "method": "BrowserOS Chromium page read", "httpStatus": 200},
+      "access": {
+        "primary": "browseros-authorized",
+        "fallback": [],
+        "auth": "browser-profile"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-21",
+        "method": "BrowserOS Chromium page read",
+        "httpStatus": 200
+      },
       "refresh": "every-report",
       "caveat": "Anonymous HTTP/Firecrawl returns 403; BrowserOS can render. Record whether the license filter actually applied because proprietary rows were present."
+    },
+    {
+      "id": "zai-glm-53-docs",
+      "provider": "Z.ai",
+      "purpose": "Official GLM-5.3 limits, effort and status",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "glm-5.3"
+      ],
+      "url": "https://docs.z.ai/guides/llm/glm-5.3",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "zai-glm-53-flash-docs",
+      "provider": "Z.ai",
+      "purpose": "Official GLM-5.3-Flash/FlashX limits and status",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "glm-5.3-flash",
+        "glm-5.3-flashx"
+      ],
+      "url": "https://docs.z.ai/guides/vlm/glm-5.3-flash",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Page title covers Flash and FlashX; not Flash-only."
+    },
+    {
+      "id": "mimo-v26-model-list",
+      "provider": "Xiaomi MiMo",
+      "purpose": "Official V2.6 model list and limits",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "mimo-v2.6-flash",
+        "mimo-v2.6-pro"
+      ],
+      "url": "https://mimo.mi.com/docs/en-US/quick-start/summary/model",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl redirect from /docs/quick-start/model, HTTP 200 + title",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "kimi-k31-pro-quickstart",
+      "provider": "Moonshot Kimi",
+      "purpose": "Official K3.1 Pro limits and reasoning contract",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "kimi-k3.1-pro"
+      ],
+      "url": "https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "kimi-k3-quickstart",
+      "provider": "Moonshot Kimi",
+      "purpose": "Official K3 limits and reasoning contract",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "kimi-k3"
+      ],
+      "url": "https://platform.kimi.ai/docs/guide/kimi-k3-quickstart",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "kimi-model-list",
+      "provider": "Moonshot Kimi",
+      "purpose": "Official model list and retirement context",
+      "scope": [
+        "docs"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "kimi-k3.1-pro",
+        "kimi-k3",
+        "kimi-k2.7-code"
+      ],
+      "url": "https://platform.kimi.ai/docs/models",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "kimi-pricing-chat",
+      "provider": "Moonshot Kimi",
+      "purpose": "Official chat inference prices",
+      "scope": [
+        "pricing"
+      ],
+      "evidenceType": "official_pricing",
+      "models": [
+        "kimi-k3.1-pro",
+        "kimi-k2.7-code",
+        "kimi-k3"
+      ],
+      "url": "https://platform.kimi.ai/docs/pricing/chat",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl redirect from /pricing, HTTP 200 + title",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "alibaba-qwen37-plus",
+      "provider": "Alibaba Cloud Model Studio",
+      "purpose": "Official qwen3.7-plus model info",
+      "scope": [
+        "docs",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "qwen3.7-plus"
+      ],
+      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-7-plus",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "alibaba-qwen38-max",
+      "provider": "Alibaba Cloud Model Studio",
+      "purpose": "Official qwen3.8-max model info",
+      "scope": [
+        "docs",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "qwen3.8-max"
+      ],
+      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "alibaba-qwen38-flash",
+      "provider": "Alibaba Cloud Model Studio",
+      "purpose": "Official qwen3.8-flash model info",
+      "scope": [
+        "docs",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "qwen3.8-flash"
+      ],
+      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-flash",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "alibaba-qwen4-max",
+      "provider": "Alibaba Cloud Model Studio",
+      "purpose": "Official qwen4-max model info and effort mapping",
+      "scope": [
+        "docs",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "qwen4-max"
+      ],
+      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen4-max",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "minimax-pricing-overview",
+      "provider": "MiniMax",
+      "purpose": "Official MiniMax prices",
+      "scope": [
+        "pricing"
+      ],
+      "evidenceType": "official_pricing",
+      "models": [
+        "minimax-m3",
+        "minimax-m3.1-flash"
+      ],
+      "url": "https://platform.minimax.io/docs/pricing/overview",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl redirect from /docs/pricing, HTTP 200 + title",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "minimax-text-generation",
+      "provider": "MiniMax",
+      "purpose": "Official text-generation model invocation contract",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "minimax-m3",
+        "minimax-m3.1-flash"
+      ],
+      "url": "https://platform.minimax.io/docs/guides/text-generation",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "minimax-anthropic-models",
+      "provider": "MiniMax",
+      "purpose": "Official Anthropic-compatible model list",
+      "scope": [
+        "docs"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "minimax-m3"
+      ],
+      "url": "https://platform.minimax.io/docs/api-reference/models/anthropic/list-models",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Closest verified official page for the previously reported \"anthropic-api\" source; literal older paths 404."
+    },
+    {
+      "id": "longcat-docs",
+      "provider": "LongCat",
+      "purpose": "Official supported-model and endpoint documentation",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "longcat-2.0",
+        "longcat-2.5-free"
+      ],
+      "url": "https://longcat.ai/platform/docs",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "No verifiable LongCat pricing page was recovered; pricing claims remain UNKNOWN against vendor evidence."
+    },
+    {
+      "id": "stepfun-step5-preview",
+      "provider": "StepFun",
+      "purpose": "Official Step 5 Preview model doc",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "step-5-preview"
+      ],
+      "url": "https://platform.stepfun.ai/docs/en/guides/models/step-5-preview",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "tencent-hy-docs",
+      "provider": "Tencent Cloud",
+      "purpose": "Official Hy3/Hy4 family documentation",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "hy3",
+        "hy4",
+        "hy4-preview",
+        "hy4-flash"
+      ],
+      "url": "https://www.tencentcloud.com/document/product/1300/80695",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "xai-grok47-docs",
+      "provider": "xAI",
+      "purpose": "Official Grok 4.7 model doc",
+      "scope": [
+        "docs",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "grok-4.7"
+      ],
+      "url": "https://docs.x.ai/developers/models/grok-4.7.md",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl HTTP 200 text/markdown, body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "reflection-beam-card",
+      "provider": "Reflection AI",
+      "purpose": "Official Beam model card",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "beam-free"
+      ],
+      "url": "https://reflection.ai/beam-model-card",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "reflection-models",
+      "provider": "Reflection AI",
+      "purpose": "Official Reflection developer model docs",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "beam-free"
+      ],
+      "url": "https://developers.reflection.ai/models",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "pi-dev-iceman-route",
+      "provider": "Pi",
+      "purpose": "Pi route catalog for iceman-contributor-free",
+      "scope": [
+        "catalog",
+        "limits"
+      ],
+      "evidenceType": "gateway",
+      "models": [
+        "iceman-contributor-free"
+      ],
+      "url": "https://pi.dev/models/opencode-go/iceman-contributor-free",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "pi-dev-hy4-flash-route",
+      "provider": "Pi",
+      "purpose": "Pi route catalog for hy4-flash-free",
+      "scope": [
+        "catalog",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "gateway",
+      "models": [
+        "hy4-flash-free"
+      ],
+      "url": "https://pi.dev/models/opencode-go/hy4-flash-free",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "pi-dev-beam-free-route",
+      "provider": "Pi",
+      "purpose": "Pi route catalog for beam-free",
+      "scope": [
+        "catalog",
+        "limits",
+        "pricing"
+      ],
+      "evidenceType": "gateway",
+      "models": [
+        "beam-free"
+      ],
+      "url": "https://pi.dev/models/opencode-go/beam-free",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "google-gemini-argon-docs",
+      "provider": "Google",
+      "purpose": "Official Gemini 4 Argon model doc",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "gemini-4-argon"
+      ],
+      "url": "https://aistudio.google.com/docs/models/gemini-4-argon",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "google-gemini-thinking",
+      "provider": "Google",
+      "purpose": "Official Gemini thinking/effort documentation",
+      "scope": [
+        "docs",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [
+        "gemini-4-argon"
+      ],
+      "url": "https://aistudio.google.com/docs/thinking",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + title/body check",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Evidence is a vendor claim, not CLIProxyAPI entitlement, inference, quota or account availability."
+    },
+    {
+      "id": "x-opencode-glm-deepseek-2026-11-21",
+      "provider": "X / @opencode",
+      "purpose": "Weak promotional claim for GLM-5.3 and DeepSeek V4.1 Flash discounts",
+      "scope": [
+        "weak-social",
+        "pricing"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "glm-5.3",
+        "deepseek-v4.1-flash"
+      ],
+      "url": "https://x.com/opencode/status/2124265178267005017",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "BrowserOS Chromium read 2026-11-22; anonymous Firecrawl blocked",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK social signal, promotional only; never overrides official price or entitlement evidence."
+    },
+    {
+      "id": "x-opencode-hy4-flash-2026-11-18",
+      "provider": "X / @opencode",
+      "purpose": "Weak promotional claim for Hy4 flash free access",
+      "scope": [
+        "weak-social",
+        "pricing"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "hy4-flash-free"
+      ],
+      "url": "https://x.com/opencode/status/2123106127030210786",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "BrowserOS Chromium read 2026-11-22; anonymous Firecrawl blocked",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK social signal, promotional and time-bound; never overrides official availability evidence."
+    },
+    {
+      "id": "reddit-opencode-go-title-2026-11-21",
+      "provider": "Reddit / r/opencode",
+      "purpose": "Community title only; body blocked",
+      "scope": [
+        "weak-social"
+      ],
+      "evidenceType": "community",
+      "models": [],
+      "url": "https://www.reddit.com/r/opencode/comments/1vo9j8l/opencode_go_15_is_now_the_standard/",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl metadata only, JS challenge; BODY NOT READ",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Excluded as evidence; title only."
     }
   ],
   "canonicalInputs": [
@@ -334,6 +1474,31 @@
     "terminal-bench-leaderboard",
     "llmbenchmark-home",
     "llmbenchmark-dataset",
-    "llm-arena-text"
+    "llm-arena-text",
+    "zai-glm-53-docs",
+    "zai-glm-53-flash-docs",
+    "mimo-v26-model-list",
+    "kimi-k31-pro-quickstart",
+    "kimi-k3-quickstart",
+    "kimi-model-list",
+    "kimi-pricing-chat",
+    "alibaba-qwen37-plus",
+    "alibaba-qwen38-max",
+    "alibaba-qwen38-flash",
+    "alibaba-qwen4-max",
+    "minimax-pricing-overview",
+    "minimax-text-generation",
+    "minimax-anthropic-models",
+    "longcat-docs",
+    "stepfun-step5-preview",
+    "tencent-hy-docs",
+    "xai-grok47-docs",
+    "reflection-beam-card",
+    "reflection-models",
+    "pi-dev-iceman-route",
+    "pi-dev-hy4-flash-route",
+    "pi-dev-beam-free-route",
+    "google-gemini-argon-docs",
+    "google-gemini-thinking"
   ]
 }
