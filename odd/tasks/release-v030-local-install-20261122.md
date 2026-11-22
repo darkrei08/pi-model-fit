@@ -15,10 +15,10 @@ S5. dotenv and local settings references to the skill must be updated only where
 
 T1 | S1-S2 | parent inline | done | verified no npm package and identified skills CLI release path
 T2 | S1-S5 | parent inline | in_progress | create ODD ledger before first source write
-T3 | S3 | parent inline | pending | tag v0.3.0 and publish GitHub release; push tag
-T4 | S4 | parent inline | pending | refresh local installed skill from v0.3.0 and verify files
-T5 | S5 | parent inline | pending | update dotenv/settings references and push dotenv
-T6 | S1,S4,S5 | parent inline | pending | final tests, status and report
+T3 | S3 | parent inline | done | tag v0.3.0 and GitHub release published at da08ff8; pushed
+T4 | S4 | parent inline | done | Skills CLI installed v0.3.0; installed SKILL.md/README/scripts hash-identical to repo
+T5 | S5 | parent inline | done | setup_env.sh pinned v0.3.0, docs updated, live settings canonical refs restored
+T6 | S1,S4,S5 | in_progress | final checks, commits and push in progress
 
 ## Log
 
@@ -27,3 +27,5 @@ L1. User request verbatim:
 Oltre alle verifiche commit push anche nuovo rilascio in NPM installazione locale aggiornando appunto anche i riferimenti in mio dot envi settings e quindi puoi fare push delle varie azioni.
 
 L2. 2026-11-22: verified `main` clean and pushed at `ed7a9692b14c33d9c91df84ed1f6bcb68ea0f341`; existing tags are v0.1.0 and draft v0.2.0 pointing at `958a68d222ebd4707580e26b8dafdd986300c86a`. `npm view pi-model-fit` and `@darkrei08/pi-model-fit` return E404. Installed skill at `/root/.agents/skills/pi-model-fit` is a stale copy and differs from the repo in SKILL.md, README.md, scripts/doctor.mjs and scripts/recommend-periodic.mjs.
+
+L3. Release v0.3.0 published from main commit da08ff8; GitHub release https://github.com/darkrei08/pi-model-fit/releases/tag/v0.3.0 is public and not draft. Local skill installed from `darkrei08/pi-model-fit#v0.3.0` via cached Skills CLI 1.7.1; installed SKILL.md, README.md, scripts/doctor.mjs and scripts/recommend-periodic.mjs are byte-identical to repo. dotenv setup pins PI_MODEL_FIT_REF=v0.3.0 and documents provenance. Live settings were missing two canonical package refs; added them without removing local worktree paths; `bash check-config.sh` now PASS. npm registry publication remains NOT RUN: no package.json and both candidate names returned E404.
