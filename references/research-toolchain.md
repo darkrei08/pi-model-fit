@@ -16,10 +16,10 @@ Pi Model Fit Research
    |          |             |
  fetch/curl  Crawl4AI     BrowserOS (logged-in workflows)
               Firecrawl   Lightpanda (CDP/headless)
-                              |
-                    fallback: Chromium + Playwright/Puppeteer
+              Scrape01                  |
+              Agent Reach   fallback: Chromium + Playwright/Puppeteer
 
-HTTP failure -> crawler -> browser automation -> full Chromium/Playwright
+HTTP failure -> crawler -> Agent Reach fallback -> browser automation -> full Chromium/Playwright
 ```
 
 ## Tool roles
@@ -28,10 +28,12 @@ HTTP failure -> crawler -> browser automation -> full Chromium/Playwright
 |---|---|---|---|
 | HTTP | `curl`, Node `fetch` | APIs, RSS, JSON, static HTML, known pages | Cheapest and most reproducible; no JS/session handling |
 | Crawler | Crawl4AI | Markdown, structured extraction, deep crawl, PDFs, cache | Self-hosted Python/Docker; respect robots, rate limits, and site terms |
+| Crawler | Scrape01 | Self-hosted scraping fallback with persisted history | Probe with `doctor --layer scrape01`; respect robots, rate limits, and site terms |
+| Fallback reader | Agent Reach | Missing-body or unsupported-platform fallback from the recurring source registry | Opt-in with `AGENT_REACH_ENABLED=1` and profile `public-read`; never assume it ran |
 | Crawler/API | Firecrawl | Search, scrape, map, crawl, parse, batch, MCP | Hosted or self-hosted; self-hosting needs auth, persistence, TLS, and resource controls |
 | Headless browser | Lightpanda | Lightweight JS rendering, CDP, deterministic browser scripts | Compatibility is narrower than Chromium; use as a fast fallback, not universal proof |
 | Logged-in browser | BrowserOS | Human-account sessions, interactive social sites, visible/replayable automation | Never use as an unattended bulk scraper by default; credentials and side effects require explicit authorization |
-| Full browser | Chromium + Playwright/Puppeteer | Sites requiring broad browser compatibility, complex interaction, screenshots | Heavier and slower; last resort for extraction and verification |
+| Full browser | Chromium + Playwright/Puppeteer | Sites requiring broad browser compatibility, complex interaction, screenshots | Probe the `/health` endpoint; heavier and slower, last resort for extraction and verification |
 
 `awesome-lightpanda` is a catalog of integrations, not an executable runtime. `firecrawler` is treated as Firecrawl unless a different project is explicitly identified.
 

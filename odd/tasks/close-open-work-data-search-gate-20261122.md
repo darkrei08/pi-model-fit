@@ -20,7 +20,7 @@ S9. Final checks verbatim: "Rilancia i test e `scripts/doctor.mjs`. Verifica che
 T1 | S1-S3 | parent inline | done | baseline verified: main clean at 6b1e913, ahead 10; A1-A9 reconstructed from ledgers and docs
 T2 | S4 | parent inline | done | A1: doctor probes opt-in Agent Reach; tests 89/89 PASS
 T3 | S4 | parent inline | done | A4: Playwright probe now uses /health; tests 90/90 PASS
-T4 | S4 | parent inline | pending | A2-A3: reconcile research-toolchain and playbook stack rows
+T4 | S4 | parent inline | done | A2-A3: toolchain/playbook/source registry aligned; tests 93/93 PASS
 T5 | S4 | parent inline | pending | A5/A7: ledger hygiene with commit evidence
 T6 | S4 | parent inline | pending | A8: source-index open-items reconciliation
 T7 | S5 | parent inline | pending | push origin, recheck data-search gate, stop if FAIL
@@ -60,3 +60,5 @@ L3. A1 closed: `scripts/doctor.mjs` now has an `agent-reach` layer gated by `AGE
 
 
 L4. A4 closed: `scripts/doctor.mjs` now probes `http://127.0.0.1:3000/health`, confirmed HTTP 200 by both curl and `doctor --layer playwright-chromium`. A test pins the endpoint. Full suite 90/90 PASS.
+
+L5. A2-A3 closed: `references/research-toolchain.md`, `docs/adr/periodic-model-fit-playbook.md` and `references/source-index.json` now name Agent Reach, Scrape01 and the Playwright health probe consistently. New `scripts/stack-docs.test.mjs` pins the registry/docs/doctor alignment. Full suite 93/93 PASS.
