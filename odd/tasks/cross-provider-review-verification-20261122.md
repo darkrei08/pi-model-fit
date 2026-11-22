@@ -24,7 +24,7 @@ T3 | S2-S4 | researcher workflow | done | Firecrawl + BrowserOS + X posts; Agent
 T4 | S5-S9 | architect workflow | done | invariant: control upstream vendor differs from every writer vendor
 T5 | S5-S9 | developer workflow | done | implement provider-aware selection and tests
 T6 | S7 | reviewer workflow | done | two review rounds; four defects fixed; final reviewer PASS
-T7 | S9,S10 | parent inline | in_progress | 103/103 tests, generator PASS, commit and push pending
+T7 | S9,S10 | parent inline | done | 103/103 tests, generator PASS; committed ed7a969 and pushed to origin/main
 
 ## Log
 
@@ -43,3 +43,5 @@ L5. Second GGA review found two remaining defects: final control validation igno
 L6. Third GGA review found three remaining provenance defects and parent corrected them: providerIdentity now verifies vendor only from indexed route-level evidence (gateway GPT routes are vendor-attributed but not verified as serving upstream); selectControl returns proposed=null on CONFLICT instead of emitting an unverified current route; proposeCanon distinguishes changed measured routes from kept routes and aggregates mixed provenance. Final proposal is UNRESOLVED for all four control roles because no verified opposite-provider reviewer exists in indexed evidence. Full suite 103/103 PASS, generator exit 0, git diff --check PASS.
 
 L7. Fourth GGA review fixed: null proposals are no longer written into alias/canon diffs; unresolved controls are excluded from proposed canon rows; DeepSeek Go provider is UNVERIFIED at exact gateway route level; stale terra-vs-luna independence row removed from report. Final generator: writerProviders pairs empty, three unverified alias routes, all four control roles proposed=null, no alias/canon change. Full suite 103/103 PASS, git diff --check PASS.
+
+L8. 2026-11-22 reconciliation: T7 closed. `ed7a969 fix(model-fit): enforce cross-provider reviewer independence` is an ancestor of `origin/main` (`git branch -r --contains ed7a969` -> `origin/main`), so the commit and push it listed as pending are done. The dated artifacts generated before the fix, `reports/2026-11-22-periodic-recommendation.{md,json,diff}`, were also regenerated from the current generator with `node scripts/recommend-periodic.mjs --weekly --date 2026-11-22`: the `different family terra from writer family luna` independence text and the obsolete `gpt-6-sol` control-role proposal are gone, replaced by `CURRENT ROUTE KEPT` rows plus `CONFLICT UNVERIFIED writer provider ... human decision required`. Two runs into separate `--out-dir` trees produced byte-identical files. Canonical files and live role settings unchanged (sha256 verified before and after).

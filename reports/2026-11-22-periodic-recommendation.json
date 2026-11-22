@@ -138,6 +138,15 @@
       }
     ]
   },
+  "writerProviders": {
+    "pairs": [],
+    "unverified": [
+      "cliproxyapi/deepseek-v4.1-flash:high",
+      "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "cliproxyapi/go/deepseek-v4.1-flash:low"
+    ],
+    "blocked": true
+  },
   "recommendations": [
     {
       "role": "scout",
@@ -266,7 +275,7 @@
       "accessDate": "2026-11-21",
       "sourceKind": "STALE measurement 2026-11-21; manual refresh required",
       "rubricReuse": false,
-      "independence": "different family terra from writer family luna",
+      "independence": "CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required",
       "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
     },
     {
@@ -305,7 +314,7 @@
       "accessDate": "2026-11-21",
       "sourceKind": "STALE measurement 2026-11-21; manual refresh required",
       "rubricReuse": false,
-      "independence": "different family terra from writer family luna",
+      "independence": "CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required",
       "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
     },
     {
@@ -318,7 +327,7 @@
       "accessDate": "2026-11-21",
       "sourceKind": "STALE measurement 2026-11-21; manual refresh required",
       "rubricReuse": false,
-      "independence": "different family terra from writer family luna",
+      "independence": "CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required",
       "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
     },
     {
@@ -331,7 +340,7 @@
       "accessDate": "2026-11-21",
       "sourceKind": "STALE measurement 2026-11-21; manual refresh required",
       "rubricReuse": true,
-      "independence": "not applicable",
+      "independence": "CONFLICT UNVERIFIED writer provider (cliproxyapi/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:high, cliproxyapi/go/deepseek-v4.1-flash:low); human decision required",
       "contextLimitKind": "route Pi/CLIProxyAPI and vendor API are separate; see D1 resolution"
     },
     {
