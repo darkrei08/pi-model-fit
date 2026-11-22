@@ -80,7 +80,7 @@ Nessuna nuova probe CLIProxyAPI è stata eseguita: gate FAIL e budget di inferen
 | `gpt-6.2-sol` | `cliproxyapi/gpt-6.2-sol` | llmbenchmark | overall 79.9, coding 83.1, board 2026-11-21 | `references/source-index.md` |
 | `gpt-6.2-sol` | `cliproxyapi/gpt-6.2-sol` | 429 | precedente `model_cooldown`, non riprovato | `odd/tasks/reviewer-provider-separation-20261121.md:28` |
 | `gpt-6.1-terra` | `cliproxyapi/gpt-6.1-terra` | local task suite | 4/4 a high 2.41 s | `references/benchmarks/2026-11-21/summary.json` |
-| `gpt-6.1-terra` | `cliproxyapi/gpt-6.1-terra` | independence | family `terra`, diversa da writer `luna` | `reports/2026-11-21-periodic-recommendation.md` |
+| `gpt-6.1-terra` | `cliproxyapi/gpt-6.1-terra` | independence | NON VALIDA come indipendente da `luna`: entrambe OpenAI/openai-codex; vecchia proposta family-based rimossa | scripts/recommend-periodic.mjs + references/source-index.md |
 
 La matrice canonica non è stata modificata: non ci sono nuove misure di inferenza, quota o TTFT sufficienti per sostituire i valori correnti.
 
@@ -127,3 +127,18 @@ PR: 8 chiusi, 0 aperti, 0 nuovi PR creati.
 - Pager `/pi-model-fit` con tasti reali: **BLOCKED**, serve TUI interattiva.
 - Gemini 4 family: **BLOCKED**, gateway non registra i modelli.
 - Il report storico di ciascun PR chiuso non è stato importato quando superato da evidenza 2026-11.
+
+## Cross-provider reviewer correction (same day)
+
+- Root cause fixed: `scripts/recommend-periodic.mjs` no longer treats `luna`, `sol`, `terra` and `astra` as independent families; all are OpenAI on `openai-codex`.
+- Control roles are `reviewer`, `oracle`, `verifier`, `security`. Writer provider is derived from configured aliases and from final proposed aliases. No same-vendor reviewer, no fallback to `best`, and no reviewer if a writer provider is UNVERIFIED.
+- Gateway billing is reported UNVERIFIED unless the indexed route is an `opencode-go` catalog entry. Vendor and billing domain are separate evidence fields.
+- X evidence: two opened @opencode posts are recorded in `references/source-index.md` as WEAK promotional signals (GLM-5.3/DeepSeek 60% off; Hy4 flash free). They do not affect model choice.
+- Stack used: HTTP/Firecrawl/BrowserOS and Agent Reach CLI probe; Bladebro was checked and found missing, not installed.
+- Verification: focused tests 6/6, full suite 103/103, generator exit 0, `git diff --check` PASS, final independent reviewer PASS on all four earlier defects.
+
+- Second GGA corrections: final control validation fails closed on any UNVERIFIED writer in the final proposal; proposed canon rows distinguish changed measured routes from kept current routes not re-probed. Full suite 103/103 PASS.
+
+- Third GGA corrections: failed-closed provider provenance, null proposals on CONFLICT, and honest canon provenance. Final generator result: no verified opposite-provider reviewer exists in indexed evidence, so all control roles remain UNRESOLVED and no alias/canon change is proposed. Full suite 103/103 PASS.
+
+- Fourth GGA corrections: null routes never enter diffs, unresolved controls never enter canonical matrix, route-level provider provenance fails closed. Final status: no verified opposite-provider reviewer is currently provable; all control-role recommendations are UNRESOLVED and no configuration change is proposed. Full suite 103/103 PASS.

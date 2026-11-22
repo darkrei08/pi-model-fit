@@ -19,7 +19,9 @@ One row per consulted source. `verification` describes whether the URL was actua
 | https://api-docs.deepseek.com/ | 2026-11-21 | account ufficiale | deepseek-v4.1-flash, deepseek-v4-pro | Official DeepSeek API documentation | opened via HTTP 200 | high for documentation |
 | https://developers.openai.com/api/docs/models | 2026-11-21 | account ufficiale | gpt-6-luna, gpt-6-sol, gpt-6.2-sol | Official OpenAI API model list | opened via HTTP 200 | high for documentation |
 | https://ai.google.dev/gemini-api/docs/models | 2026-11-21 | account ufficiale | gemini-3.5-flash-lite, gemini-3.8-flash | Official Gemini model list; does not prove Antigravity account entitlement | opened via HTTP 200 after redirect | high for documentation |
-| X official accounts (@opencode, @XiaomiMiMo, @AnthropicAI, @OpenAI, @GoogleDeepMind) | 2026-11-21 | X | NOT OPENED: no claim used | No official X post was opened; no X-derived claim is used as evidence | search executed only; NOT OPENED | UNCONFIRMED, excluded |
+| https://x.com/opencode/status/2124265178267005017 | 2026-11-22 | X | GLM-5.3 and DeepSeek V4.1 Flash | Official promotional claim: both models 60% off in OpenCode, posted 2026-11-21 22:14 | opened via BrowserOS; WEAK social signal | low, promotional only |
+| https://x.com/opencode/status/2123106127030210786 | 2026-11-22 | X | Hy4 flash | Official promotional claim: free exclusively on OpenCode for next 10 days, posted 2026-11-18 | opened via BrowserOS; WEAK social signal | low, promotional only |
+| X other official accounts (@XiaomiMiMo, @AnthropicAI, @OpenAI, @GoogleDeepMind) | 2026-11-21 | X | NOT OPENED: no claim used | No post was opened; no X-derived claim is used as evidence | search executed only; NOT OPENED | UNCONFIRMED, excluded |
 
 ## Deprecation and replacement verdicts
 
@@ -53,7 +55,7 @@ Per the human instruction, the saved sources below are the canonical inputs for 
 ## Open items
 
 - Arena was opened via BrowserOS with the filter state recorded; anonymous clients still receive 403. Reddit body reading remains BLOCKED by the JS challenge, so the Reddit row is used only as a weak hypothesis.
-- No official X post was opened; X remains UNCONFIRMED and excluded from route justification.
+- Two @opencode posts were opened via BrowserOS and are recorded as WEAK promotional signals; no other official X post was opened. X-derived claims never override official, catalog or measured evidence.
 - Public JSON catalogs still contain retired ids, but now mark the relevant GLM and MiMo rows `deprecated` and point to successors. Runtime 410 and the vendor pages agree; catalog rows establish metadata, not CLIProxyAPI entitlement.
 - Effort-suffixed gateway ids such as `gemini-3.8-flash-high` and `gpt-oss-120b-medium` are not standalone public model ids. The underlying model ids exist with those effort values, so the gateway suffixes stay UNCONFIRMED as external model identities.
 - Artificial Analysis v5.0.1 and llmbenchmark 2026-11-21 supply dated claims, but no exact-ID task-matched benchmark was read for every selected catalog addition; benchmark superiority remains UNVERIFIED where not measured.
