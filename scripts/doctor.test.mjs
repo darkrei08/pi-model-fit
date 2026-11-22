@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeVerdict, parseDockerPs, probeAgentReach, probeHttp, probeMcp, runDoctor } from "./doctor.mjs";
+import { computeVerdict, layers, parseDockerPs, probeAgentReach, probeHttp, probeMcp, runDoctor } from "./doctor.mjs";
 
 test("parses container states from docker ps output", () => {
   assert.deepEqual(parseDockerPs([
@@ -97,6 +97,11 @@ test("enabled Agent Reach CLI is probed and included in the fallback verdict", a
   assert.match(result.evidence, /agent-reach 1\.6\.1/);
   const verdict = computeVerdict({ firecrawlApi: "down", firecrawlMcp: "down", crawl4ai: "down", agentReach: "up", cdp: "down", browser: "down" });
   assert.match(verdict.fallback, /Agent Reach/);
+});
+
+test("Playwright probe uses the service health endpoint, not the bare root", () => {
+  const playwright = layers.find((entry) => entry.id === "playwright-chromium");
+  assert.equal(playwright.target, "http://127.0.0.1:3000/health");
 });
 
 test("missing Agent Reach binary is reported as missing, not up", async () => {

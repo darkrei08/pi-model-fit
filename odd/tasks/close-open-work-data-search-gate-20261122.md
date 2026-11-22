@@ -19,7 +19,7 @@ S9. Final checks verbatim: "Rilancia i test e `scripts/doctor.mjs`. Verifica che
 
 T1 | S1-S3 | parent inline | done | baseline verified: main clean at 6b1e913, ahead 10; A1-A9 reconstructed from ledgers and docs
 T2 | S4 | parent inline | done | A1: doctor probes opt-in Agent Reach; tests 89/89 PASS
-T3 | S4 | parent inline | pending | A4: fix Playwright probe path /health with test
+T3 | S4 | parent inline | done | A4: Playwright probe now uses /health; tests 90/90 PASS
 T4 | S4 | parent inline | pending | A2-A3: reconcile research-toolchain and playbook stack rows
 T5 | S4 | parent inline | pending | A5/A7: ledger hygiene with commit evidence
 T6 | S4 | parent inline | pending | A8: source-index open-items reconciliation
@@ -58,3 +58,5 @@ L2. 2026-11-22: baseline verified. `git status` clean; HEAD `6b1e913`; origin/ma
 
 L3. A1 closed: `scripts/doctor.mjs` now has an `agent-reach` layer gated by `AGENT_REACH_ENABLED=1`, a CLI probe, and a fallback line that names Agent Reach. `scripts/doctor.test.mjs` covers disabled, enabled, missing-binary and verdict cases. `AGENT_REACH_ENABLED=1 node scripts/doctor.mjs --layer agent-reach --json` reports state `up` with CLI evidence; full suite 89/89 PASS.
 
+
+L4. A4 closed: `scripts/doctor.mjs` now probes `http://127.0.0.1:3000/health`, confirmed HTTP 200 by both curl and `doctor --layer playwright-chromium`. A test pins the endpoint. Full suite 90/90 PASS.
