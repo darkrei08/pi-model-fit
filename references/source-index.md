@@ -41,19 +41,19 @@ Per the human instruction, the saved sources below are the canonical inputs for 
 - Local measurement: `references/benchmarks/2026-11-21/` raw and summary files, with the fixed rules in `matching-types.md`.
 - Community channels (Reddit/X) remain low-confidence inputs and never override the official and measured sources above.
 
-## Reconciliation required before canonical matrix updates
+## Reconciliation outcomes before canonical matrix updates
 
-- D1: canon context/output for GPT-6 Sol, GPT-6.1 Sol and Claude Sonnet/Opus disagree with vendor docs. Treat canon cells as Pi/CLIProxyAPI route metadata until a bounded long-context probe settles the real API limit.
-- D2: OpenAI Luna price tier is unresolved: model page says $0.10/$0.50, one pricing table says $0.05/$0.25.
-- D3: Artificial Analysis stored scores predate Index v5.0.1 and are not comparable with today's board.
-- D4: llmbenchmark numbers moved; every copied number must carry the board date.
-- D5: Arena is reachable via BrowserOS; the 403 is a client-capability result, not site policy.
-- D6: `dev.opencode.ai`, `docs.opencode.ai` and `opencode.ai/docs/console/go` are aliases of the same OpenCode Go page, not separate sources.
+- D1: RESOLVED. Canon context/output cells are Pi/CLIProxyAPI route metadata (272K/200K examples); vendor limits are separate (1.05M GPT, 1M Claude). Never present a route cap as a vendor API limit.
+- D2: RESOLVED. OpenAI Luna prices are tier-scoped: Standard $0.10/$0.50, Batch/Flex $0.05/$0.25, Fast $0.20/$1.00; above 272K input tokens use 2x input and 1.5x output.
+- D3: RESOLVED. Artificial Analysis v5.0.1 reproduces 55 for GPT-6.1 Sol and 28 for GPT-6 Luna; GPT-6 Sol is 44. Older-index cells must be re-captured or dropped.
+- D4: PARTIALLY RESOLVED. llmbenchmark board 2026-11-21 reproduces overall 79.9 and coding 83.1 for GPT-6.2 Sol; one board column remains unidentified and stays UNKNOWN.
+- D5: RESOLVED. Arena is reachable via BrowserOS after cookie consent; the `License Open Source` chip is present and rendered rows are open-weights. Anonymous HTTP/Firecrawl 403 is a client-capability result, not site policy.
+- D6: RESOLVED. `dev.opencode.ai`, `docs.opencode.ai` and `opencode.ai/docs/console/go` render identical bodies; pin `https://opencode.ai/docs/console/go/` and treat the others as aliases.
 
 ## Open items
 
-- LLM Arena and Reddit bodies could not be opened with the available anonymous clients; their rows stay low-confidence and are not used to justify a route.
-- No official X post was opened; X remains listed as a channel with UNCONFIRMED status rather than fabricated evidence.
+- Arena was opened via BrowserOS with the filter state recorded; anonymous clients still receive 403. Reddit body reading remains BLOCKED by the JS challenge, so the Reddit row is used only as a weak hypothesis.
+- No official X post was opened; X remains UNCONFIRMED and excluded from route justification.
 - Public JSON catalogs still contain retired ids, but now mark the relevant GLM and MiMo rows `deprecated` and point to successors. Runtime 410 and the vendor pages agree; catalog rows establish metadata, not CLIProxyAPI entitlement.
 - Effort-suffixed gateway ids such as `gemini-3.8-flash-high` and `gpt-oss-120b-medium` are not standalone public model ids. The underlying model ids exist with those effort values, so the gateway suffixes stay UNCONFIRMED as external model identities.
-- No LLM Arena or Artificial Analysis page supplied an exact-ID benchmark claim for the selected catalog additions; no benchmark superiority is asserted for them.
+- Artificial Analysis v5.0.1 and llmbenchmark 2026-11-21 supply dated claims, but no exact-ID task-matched benchmark was read for every selected catalog addition; benchmark superiority remains UNVERIFIED where not measured.
