@@ -34,6 +34,7 @@ HTTP failure -> crawler -> Agent Reach fallback -> browser automation -> full Ch
 | Headless browser | Lightpanda | Lightweight JS rendering, CDP, deterministic browser scripts | Compatibility is narrower than Chromium; use as a fast fallback, not universal proof |
 | Logged-in browser | BrowserOS | Human-account sessions, interactive social sites, visible/replayable automation | Never use as an unattended bulk scraper by default; credentials and side effects require explicit authorization |
 | Full browser | Chromium + Playwright/Puppeteer | Sites requiring broad browser compatibility, complex interaction, screenshots | Probe the `/health` endpoint; heavier and slower, last resort for extraction and verification |
+| Host browser adapter | Bladebro | Optional host-side Chromium fallback when its binary/MCP is installed and its session branch is pushed | `doctor --layer browser` reports it missing until installed; do not treat adapter source as runtime capability |
 
 `awesome-lightpanda` is a catalog of integrations, not an executable runtime. `firecrawler` is treated as Firecrawl unless a different project is explicitly identified.
 
