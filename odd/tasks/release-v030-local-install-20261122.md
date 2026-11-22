@@ -1,0 +1,29 @@
+# Feature: release v0.3.0 and refresh local installation references
+Branch: main (push authorized)
+Delivery strategy: release tag and small documentation/config work units
+Test runner: `node --test scripts/*.test.mjs`, `git diff --check`, `bash check-config.sh` in dotenv
+
+## Specs
+
+S1. User request verbatim: "Oltre alle verifiche commit push anche nuovo rilascio in NPM installazione locale aggiornando appunto anche i riferimenti in mio dot envi settings e quindi puoi fare push delle varie azioni."
+S2. Verified premise: this repository has no `package.json`; `npm view pi-model-fit` and `npm view @darkrei08/pi-model-fit` both return E404. The documented installation is `npx skills@latest add darkrei08/pi-model-fit ...`, whose source is the GitHub repository. Therefore this work unit creates a real Git tag/release v0.3.0 and refreshes the local skill copy through Skills CLI; npm registry publishing stays `NOT RUN` until a package name and manifest are explicitly chosen.
+S3. Release must point to the pushed `main` HEAD containing the cross-provider reviewer fix.
+S4. Local installation must be refreshed from the new tag and verified by comparing the installed scripts with the repository.
+S5. dotenv and local settings references to the skill must be updated only where a version/source is actually recorded; do not add speculative version fields to settings arrays that accept only skill names.
+
+## Tasks
+
+T1 | S1-S2 | parent inline | done | verified no npm package and identified skills CLI release path
+T2 | S1-S5 | parent inline | in_progress | create ODD ledger before first source write
+T3 | S3 | parent inline | pending | tag v0.3.0 and publish GitHub release; push tag
+T4 | S4 | parent inline | pending | refresh local installed skill from v0.3.0 and verify files
+T5 | S5 | parent inline | pending | update dotenv/settings references and push dotenv
+T6 | S1,S4,S5 | parent inline | pending | final tests, status and report
+
+## Log
+
+L1. User request verbatim:
+
+Oltre alle verifiche commit push anche nuovo rilascio in NPM installazione locale aggiornando appunto anche i riferimenti in mio dot envi settings e quindi puoi fare push delle varie azioni.
+
+L2. 2026-11-22: verified `main` clean and pushed at `ed7a9692b14c33d9c91df84ed1f6bcb68ea0f341`; existing tags are v0.1.0 and draft v0.2.0 pointing at `958a68d222ebd4707580e26b8dafdd986300c86a`. `npm view pi-model-fit` and `@darkrei08/pi-model-fit` return E404. Installed skill at `/root/.agents/skills/pi-model-fit` is a stale copy and differs from the repo in SKILL.md, README.md, scripts/doctor.mjs and scripts/recommend-periodic.mjs.
