@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeVerdict, parseDockerPs, probeHttp, probeMcp, runDoctor } from "./doctor.mjs";
+import { computeVerdict, parseDockerPs, probeAgentReach, probeHttp, probeMcp, runDoctor } from "./doctor.mjs";
 
 test("parses container states from docker ps output", () => {
   assert.deepEqual(parseDockerPs([
@@ -82,4 +82,25 @@ test("a live Firecrawl MCP path keeps the verdict out of blocked", () => {
   const result = computeVerdict({ firecrawlApi: "down", firecrawlMcp: "up", crawl4ai: "down", cdp: "down", browser: "down" });
   assert.equal(result.status, "partial");
   assert.match(result.line, /Firecrawl MCP/);
+});
+
+test("Agent Reach is opt-in and reports disabled without invoking the CLI", async () => {
+  let called = false;
+  const result = await probeAgentReach({ enabled: "0", execImpl: async () => { called = true; return { stdout: "" }; } });
+  assert.deepEqual(result, { state: "missing", evidence: "AGENT_REACH_ENABLED is not 1 (opt-in disabled)" });
+  assert.equal(called, false);
+});
+
+test("enabled Agent Reach CLI is probed and included in the fallback verdict", async () => {
+  const result = await probeAgentReach({ enabled: "1", target: "agent-reach", execImpl: async () => ({ stdout: "agent-reach 1.6.1\nusage" }) });
+  assert.equal(result.state, "up");
+  assert.match(result.evidence, /agent-reach 1\.6\.1/);
+  const verdict = computeVerdict({ firecrawlApi: "down", firecrawlMcp: "down", crawl4ai: "down", agentReach: "up", cdp: "down", browser: "down" });
+  assert.match(verdict.fallback, /Agent Reach/);
+});
+
+test("missing Agent Reach binary is reported as missing, not up", async () => {
+  const error = Object.assign(new Error("spawn agent-reach ENOENT"), { code: "ENOENT" });
+  const result = await probeAgentReach({ enabled: "1", execImpl: async () => { throw error; } });
+  assert.deepEqual(result, { state: "missing", evidence: "Agent Reach binary not found on PATH" });
 });
