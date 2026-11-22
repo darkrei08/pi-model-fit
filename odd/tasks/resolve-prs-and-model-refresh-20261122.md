@@ -26,7 +26,7 @@ T5 | S2,S4,S5 | parent inline | done | PR #35 closed as superseded by 2026-11 re
 T6 | S2,S4,S5 | parent inline | done | PR #34 closed as superseded by current rubric/playbook
 T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
 T8 | S2,S4,S5 | parent inline/workflow | pending | PR #31
-T9 | S2,S4,S5 | parent inline/workflow | pending | PR #30
+T9 | S2,S4,S5 | parent inline/workflow | done | PR #30: three docs/agents files extracted verbatim; suite 98/98
 T10 | S7 | parent inline | pending | gate check without installation
 T11 | S8,S9 | parent inline | pending | model evaluation with declared suite and budget
 T12 | S9,S10 | parent inline | pending | dated report, tests, status, push
@@ -61,3 +61,7 @@ L5. PR #36 resolved on main by applying only its `references/rubric.md` change: 
 L6. PR #35 inspected with gh pr view/diff: a single new report `reports/2026-10-31-market-assignment.md` describing October cooldowns and assignments. Current repo already has newer `reports/2026-11-21*.md` and the canonical matrix was refreshed afterwards. PR closed as superseded; no stale assignment imported.
 
 L7. PR #34 inspected: a dated 2026-10-31 operational evaluation rubric. Current repo already has `references/rubric.md`, `docs/adr/periodic-model-fit-playbook.md`, `references/benchmarks/2026-11-21/matching-types.md` and newer benchmark evidence. PR closed as superseded; no historical thresholds imported.
+
+L8. PR #30 partially resolved on main by extracting only the three AGENTS.md-referenced files from its diff: `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` and `docs/agents/domain.md`, applied byte-identical via `git apply`. Its `SKILL.md` change, `scripts/catalog.mjs`, `drift.mjs`, `ha-drift.mjs`, `inventory.mjs`, `opencode-go-fit.mjs`, `report.mjs`, `role-groups.mjs`, their tests, the five `references/` edits and `odd/tasks/model-routing-wayfinder.md` were not copied. `node --test scripts/*.test.mjs` 98/98 PASS, `git diff --check` PASS, all three AGENTS.md references now resolve.
+
+L9. PR #30 then closed as superseded: the remaining diff is a 54-commit-old October restructuring whose SKILL compression, budgetClass/opencode-zen reporting and fail-loud role loader are replaced by current scripts and policy; its example/live HA-order gate would fail 7/7 groups and requires a separate dotenv policy decision. Only the three missing docs/agents files were preserved.
