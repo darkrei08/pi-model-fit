@@ -38,7 +38,7 @@ Not reopened: historical ledgers whose work is already covered by later commits.
 
 **Gate: FAIL.** Criteria to resume research: both external session branches committed and present on origin; Bladebro binary/MCP installed so doctor reports it `up` or a separately approved decision records it as permanently excluded; Agent Reach remains `up` with `AGENT_REACH_ENABLED=1`; then rerun full doctor and tests.
 
-Two checks were performed: before the closure commits and after the final push. The external state did not change. A further check is required when the data-search session reports completion.
+Four checks were performed: before the closure commits, after the final push, and twice after the user reported the stack enabled. The external state did not change: Agent Reach CLI is up, but its branch is unpushed; Bladebro is still missing on PATH and has no remote branch. A further check is required when the data-search session reports completion with executable and pushed evidence.
 
 ## 4. Budget chosen and consumed
 
@@ -131,3 +131,13 @@ PR: `gh pr list --repo darkrei08/pi-model-fit --state open` shows eight older op
 | Reddit comment bodies | BLOCKED | JS challenge |
 | Official X posts | UNCONFIRMED | no post opened |
 | One llmbenchmark column | UNKNOWN | board header uses icons, not labelled text |
+
+## Re-check after user reported stack enabled
+
+- Repo: `a29761c`, clean, equal to `origin/main`.
+- `AGENT_REACH_ENABLED=1 node scripts/doctor.mjs --json`: verdict `full`, Agent Reach `up`, BrowserOS `up`, Playwright `up`, Chromium `up`, Bladebro `missing`.
+- `git -C data-research-stack-agent-reach status`: `feat/agent-reach-bridge...origin/main [ahead 5]`.
+- `git ls-remote origin feat/agent-reach-bridge`: empty.
+- `git -C data-research-stack status`: adapter files still modified/uncommitted on `feat/lz4-scrapling`.
+- `git ls-remote origin feat/agent-search-bladebro-integration`: empty.
+- Decision: research and price reanalysis remain NOT RUN.
