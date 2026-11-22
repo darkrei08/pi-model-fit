@@ -22,7 +22,7 @@ T1 | S1-S4 | parent inline | done | read AGENTS, docs, last report, ledger and t
 T2 | S2,S4,S5 | parent inline/workflow | done | PR #38 fail-closed fix applied on main; tests 94/94
 T3 | S2,S4,S5 | parent inline/workflow | done | PR #37: session cache audit extracted; 4/4 tests
 T4 | S2,S4,S5 | parent inline/workflow | done | PR #36: rubric Source column applied; suite 98/98
-T5 | S2,S4,S5 | parent inline/workflow | pending | PR #35
+T5 | S2,S4,S5 | parent inline | done | PR #35 closed as superseded by 2026-11 reports
 T6 | S2,S4,S5 | parent inline/workflow | pending | PR #34
 T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
 T8 | S2,S4,S5 | parent inline/workflow | pending | PR #31
@@ -57,3 +57,5 @@ L3. PR #38 resolved on main with the minimal equivalent fix: report recommendati
 L4. PR #37 resolved on main by extracting only the session prompt cache audit capability from `39cd3c8fcc`: new `scripts/cache-audit.mjs`, `scripts/cache-audit.test.mjs` and `tests/fixtures/prompt-cache-session.jsonl`, one README command line, this ledger row. The runtime-model-refresh extension, its reference doc, the `preflight.mjs` hunk, `SKILL.md`, the October historical reports and the canonical matrix/data changes were not copied; they stay in the PR branch. `node --test scripts/cache-audit.test.mjs` 4/4 PASS, `node scripts/cache-audit.mjs --session tests/fixtures/prompt-cache-session.jsonl --json` emits `telemetry=OBSERVED` with 2 requests and 3 invalidations, full suite PASS, `git diff --check` PASS.
 
 L5. PR #36 resolved on main by applying only its `references/rubric.md` change: the Source column plus the seven source cells, dates preserved verbatim from the PR; no canonical data or other rows touched. `references/context-budget.md` and `reports/2026-10-21.md` verified present, `git diff --check` PASS, `node --test scripts/*.test.mjs` PASS with 98/98.
+
+L6. PR #35 inspected with gh pr view/diff: a single new report `reports/2026-10-31-market-assignment.md` describing October cooldowns and assignments. Current repo already has newer `reports/2026-11-21*.md` and the canonical matrix was refreshed afterwards. PR closed as superseded; no stale assignment imported.
