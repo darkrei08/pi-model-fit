@@ -1,0 +1,32 @@
+{
+  "syncedAt": "2026-11-22T16:10:40.719Z",
+  "gateway": {
+    "endpoint": "http://127.0.0.1:8317",
+    "status": 200,
+    "credential": "redacted"
+  },
+  "prices": {
+    "url": "https://models.dev/api.json",
+    "status": 200,
+    "matchedModels": 27,
+    "unmatchedModels": [
+      "gpt-6-chat-thinking",
+      "codex-auto-review",
+      "claude-opus-4-6-thinking",
+      "gemini-3.8-flash-high",
+      "gemini-3.8-flash-tiered",
+      "gpt-image-2.5",
+      "gpt-image-2.6",
+      "gpt-image-2.6-flare",
+      "gpt-image-2.6-sunburst",
+      "gpt-oss-120b-medium"
+    ]
+  },
+  "modelCount": 37,
+  "files": [
+    "gateway-models.raw.json",
+    "prices.raw.json",
+    "catalog.json",
+    "sync.json"
+  ]
+}
