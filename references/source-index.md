@@ -1,4 +1,4 @@
-# Source index - 2026-11-21
+# Source index - 2026-11-21 / 2026-11-22
 
 One row per consulted source. `verification` describes whether the URL was actually opened; it is not entitlement, inference or quota evidence. Search snippets are never treated as opened sources. The machine-readable recurring registry remains `source-index.json`; this file is the human-readable evidence index requested for this refresh.
 
@@ -59,3 +59,41 @@ Per the human instruction, the saved sources below are the canonical inputs for 
 - Public JSON catalogs still contain retired ids, but now mark the relevant GLM and MiMo rows `deprecated` and point to successors. Runtime 410 and the vendor pages agree; catalog rows establish metadata, not CLIProxyAPI entitlement.
 - Effort-suffixed gateway ids such as `gemini-3.8-flash-high` and `gpt-oss-120b-medium` are not standalone public model ids. The underlying model ids exist with those effort values, so the gateway suffixes stay UNCONFIRMED as external model identities.
 - Artificial Analysis v5.0.1 and llmbenchmark 2026-11-21 supply dated claims, but no exact-ID task-matched benchmark was read for every selected catalog addition; benchmark superiority remains UNVERIFIED where not measured.
+
+## 2026-11-22 official vendor expansion
+
+Added after the data-search gate was restored. Every URL below was re-verified via the anonymous Firecrawl container unless noted. These are vendor/route claims, not proof of CLIProxyAPI entitlement, inference, quota or account access. The machine-readable `source-index.json` carries the same ids and full scope metadata.
+
+| URL | Consulted | Type | Model | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|---|
+| https://docs.z.ai/guides/llm/glm-5.3 | 2026-11-22 | official docs | glm-5.3 | 1M context, 128K max output, low/high/max effort, reasoning always on, text-only | HTTP 200, title and body read | high for vendor claim |
+| https://docs.z.ai/guides/vlm/glm-5.3-flash | 2026-11-22 | official docs | glm-5.3-flash, glm-5.3-flashx | 1M context, 128K output, low/high/max effort, multimodal | HTTP 200, title read | high; page covers Flash and FlashX |
+| https://mimo.mi.com/docs/en-US/quick-start/summary/model | 2026-11-22 | official docs | mimo-v2.6-flash, mimo-v2.6-pro | V2.6 current, 1M context, 128K output, deep thinking; named levels and prices NOT FOUND | HTTP 200 after redirect | high for limits |
+| https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart | 2026-11-22 | official docs | kimi-k3.1-pro | 1,048,576 context, 131,072 default / up to 1,048,576 output, low/high/max, always thinking | HTTP 200 | high |
+| https://platform.kimi.ai/docs/guide/kimi-k3-quickstart | 2026-11-22 | official docs | kimi-k3 | 1,048,576 context, 131,072 default / up to 1,048,576 output, low/high/max | HTTP 200 | high |
+| https://platform.kimi.ai/docs/models | 2026-11-22 | official docs | kimi family | Current model list and retirement context for K2.7 | HTTP 200 | high |
+| https://platform.kimi.ai/docs/pricing/chat | 2026-11-22 | official pricing | kimi-k3.1-pro, kimi-k3, kimi-k2.7-code | Chat inference prices; K2.7 closed to new users, retirement expected late Dec 2026 | HTTP 200 after redirect | high |
+| https://www.alibabacloud.com/help/en/model-studio/qwen3-7-plus | 2026-11-22 | official docs | qwen3.7-plus | 1M context, 131,072 output, thinking mode; named effort levels NOT FOUND | HTTP 200 | high |
+| https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max | 2026-11-22 | official docs | qwen3.8-max | 1M context, 131,072 output, thinking mode; named effort levels NOT FOUND | HTTP 200 | high |
+| https://www.alibabacloud.com/help/en/model-studio/qwen3-8-flash | 2026-11-22 | official docs | qwen3.8-flash | 1M context, 131,072 output, thinking mode; named effort levels NOT FOUND | HTTP 200 | high; contradicts canon effort cells |
+| https://www.alibabacloud.com/help/en/model-studio/qwen4-max | 2026-11-22 | official docs | qwen4-max | 1M context, 131,072 non-thinking / 262,144 thinking output, low/high/xhigh | HTTP 200 | high |
+| https://platform.minimax.io/docs/pricing/overview | 2026-11-22 | official pricing | minimax-m3, minimax-m3.1-flash | Tier-scoped prices; M3.1 flash $0.15/$0.60 per 1M | HTTP 200 after redirect | high |
+| https://platform.minimax.io/docs/guides/text-generation | 2026-11-22 | official docs | minimax-m3, minimax-m3.1-flash | M3 thinking off by default; M3.1 mandatory thinking, low/medium/high/xhigh/max | HTTP 200 | high |
+| https://platform.minimax.io/docs/api-reference/models/anthropic/list-models | 2026-11-22 | official docs | minimax-m3 family | Anthropic-compatible model list | HTTP 200 | medium; older "anthropic-api" paths not recovered |
+| https://longcat.ai/platform/docs | 2026-11-22 | official docs | longcat-2.0, longcat-2.5-free | Supported-model and endpoint docs; no verifiable per-model pricing page recovered | HTTP 200 | medium for availability, low for pricing |
+| https://platform.stepfun.ai/docs/en/guides/models/step-5-preview | 2026-11-22 | official docs | step-5-preview | 1M context, 64K output, low/medium/high, text+image+video | HTTP 200 | high; price UNKNOWN |
+| https://www.tencentcloud.com/document/product/1300/80695 | 2026-11-22 | official docs | hy3, hy4, hy4-preview, hy4-flash | Hy3 256K/128K; Hy4 1M/64K and vision; effort and price NOT FOUND | HTTP 200 | high |
+| https://docs.x.ai/developers/models/grok-4.7.md | 2026-11-22 | official docs | grok-4.7 | 500K context, tiered $2/$6 and $4/$12, low/medium/high/xhigh; max output NOT FOUND | HTTP 200 markdown, body read | high; canon 500K output unsupported |
+| https://reflection.ai/beam-model-card | 2026-11-22 | official model card | beam-free | Beam model card, 1M context, 131,072 output, mandatory reasoning | HTTP 200 | high for limits, vendor price NOT VERIFIED |
+| https://developers.reflection.ai/models | 2026-11-22 | official docs | beam-free | Reflection model documentation | HTTP 200 | high for identity |
+| https://pi.dev/models/opencode-go/iceman-contributor-free | 2026-11-22 | route catalog | iceman-contributor-free | 262,144 context and 131,072 output on the $0 Go route; lab undisclosed | HTTP 200 | medium; route claim only |
+| https://pi.dev/models/opencode-go/hy4-flash-free | 2026-11-22 | route catalog | hy4-flash-free | 1,048,576 context, 65,536 output, off/high effort, $0 route | HTTP 200 | medium; route claim only |
+| https://pi.dev/models/opencode-go/beam-free | 2026-11-22 | route catalog | beam-free | 1,048,576 context, 131,072 output, max/xhigh/high/medium/low, $0 route | HTTP 200 | high for route limits |
+| https://aistudio.google.com/docs/models/gemini-4-argon | 2026-11-22 | official docs | gemini-4-argon | 1,048,576 unified context, 65,536 streaming output, low/medium/high | HTTP 200 | high |
+| https://aistudio.google.com/docs/pricing | 2026-11-22 | official pricing | gemini-4-argon | $2/$10 until 2026-11-30, then $4/$20 | HTTP 200 | high; time-bound |
+| https://aistudio.google.com/docs/thinking | 2026-11-22 | official docs | gemini-4-argon | Thinking/effort contract | HTTP 200 | high |
+| https://x.com/opencode/status/2124265178267005017 | 2026-11-22 | X weak social | glm-5.3, deepseek-v4.1-flash | Promotional claim: both models 60% off | BrowserOS read; anonymous Firecrawl blocked | low, WEAK social only |
+| https://x.com/opencode/status/2123106127030210786 | 2026-11-22 | X weak social | hy4-flash-free | Promotional claim: free exclusively on OpenCode for 10 days | BrowserOS read; anonymous Firecrawl blocked | low, WEAK social only |
+| https://www.reddit.com/r/opencode/comments/1vo9j8l/opencode_go_15_is_now_the_standard/ | 2026-11-22 | Reddit weak social | NOT READ | Title only; body behind JS challenge | metadata only, BODY NOT READ | excluded |
+
+`references/model-observations.json` was intentionally left unchanged: its schema stores Artificial Analysis throughput/index observations, and this pass produced no value that fits those fields without inventing a mapping.
