@@ -25,7 +25,7 @@ T4 | S2,S4,S5 | parent inline/workflow | done | PR #36: rubric Source column app
 T5 | S2,S4,S5 | parent inline | done | PR #35 closed as superseded by 2026-11 reports
 T6 | S2,S4,S5 | parent inline | done | PR #34 closed as superseded by current rubric/playbook
 T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
-T8 | S2,S4,S5 | parent inline/workflow | pending | PR #31
+T8 | S2,S4,S5 | parent inline | done | PR #31 closed as superseded by current HA matrix
 T9 | S2,S4,S5 | parent inline/workflow | done | PR #30: three docs/agents files extracted verbatim; suite 98/98
 T10 | S7 | parent inline | pending | gate check without installation
 T11 | S8,S9 | parent inline | pending | model evaluation with declared suite and budget
@@ -65,3 +65,5 @@ L7. PR #34 inspected: a dated 2026-10-31 operational evaluation rubric. Current 
 L8. PR #30 partially resolved on main by extracting only the three AGENTS.md-referenced files from its diff: `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` and `docs/agents/domain.md`, applied byte-identical via `git apply`. Its `SKILL.md` change, `scripts/catalog.mjs`, `drift.mjs`, `ha-drift.mjs`, `inventory.mjs`, `opencode-go-fit.mjs`, `report.mjs`, `role-groups.mjs`, their tests, the five `references/` edits and `odd/tasks/model-routing-wayfinder.md` were not copied. `node --test scripts/*.test.mjs` 98/98 PASS, `git diff --check` PASS, all three AGENTS.md references now resolve.
 
 L9. PR #30 then closed as superseded: the remaining diff is a 54-commit-old October restructuring whose SKILL compression, budgetClass/opencode-zen reporting and fail-loud role loader are replaced by current scripts and policy; its example/live HA-order gate would fail 7/7 groups and requires a separate dotenv policy decision. Only the three missing docs/agents files were preserved.
+
+L10. PR #31 inspected with gh pr view/diff: a dated report about adding opencode-go/gpt-6-luna as non-proxy failover. Current live and canonical HA groups were rewritten afterwards and already use bare provider/model ids; the historical matrix does not match current state. Closed as superseded; no report imported.
