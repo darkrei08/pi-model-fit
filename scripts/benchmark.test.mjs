@@ -7,6 +7,7 @@ import test from "node:test";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 import { compareHistory, loadHistory } from "./history.mjs";
 import { buildMemoryDirective, buildSkillOptCommand } from "./skillopt.mjs";
+import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
 
 const inventory = {
   availableModels: ["cliproxyapi/gpt-5.6-luna"],
@@ -56,6 +57,15 @@ test("loads current and two prior dated reports and reports missing history expl
   assert.equal(comparison.changes.length, 2);
   assert.deepEqual(comparison.changes.map((row) => row.date), ["2026-10-20", "2026-10-19"]);
   assert.equal(comparison.missingVersions, 0);
+});
+
+test("selects only Pi-listed recommendation routes and fails closed", () => {
+  const available = new Set(["cliproxyapi/gpt-6-luna"]);
+  assert.equal(chooseAvailable(["cliproxyapi/claude-opus-5-5", "cliproxyapi/gpt-6-luna"], available), "cliproxyapi/gpt-6-luna");
+  assert.equal(chooseAvailable(["cliproxyapi/claude-opus-5-5"], available), null);
+  assert.equal(chooseAvailable([], available), null);
+  assert.equal(formatRoute("cliproxyapi/gpt-6-luna", "high"), "cliproxyapi/gpt-6-luna:high");
+  assert.equal(formatRoute(null, "high"), "UNVERIFIED");
 });
 
 test("renders a credentials-free SkillOpt command and memory directive", () => {

@@ -1,0 +1,55 @@
+# Feature: resolve open PRs and run verified model refresh
+Branch: main (push and PR updates authorized)
+Delivery strategy: one work unit per PR or local gap; proposal only for canonical matrix unless verified
+Test runner: `node --test scripts/*.test.mjs`, `git diff --check`, `node scripts/doctor.mjs`
+
+## Specs
+
+S1. User scope verbatim: "Chiudi gli ultimi ritocchini del repository e poi esegui `pi model fit` con una nuova valutazione dei modelli. Usa la suite data search stack con Agent Reach e Bladebro."
+S2. In-scope verbatim: "I task e i gap locali residui del repository.", "Gli 8 PR aperti su `darkrei08/pi-model-fit`: 38, 37, 36, 35, 34, 32, 31, 30.", "Il controllo dello stato di Bladebro e Agent Reach.", "La nuova valutazione dei modelli con `pi model fit`."
+S3. Out-of-scope verbatim: "installare Bladebro o Agent Reach, e modificare la matrice canonica senza una fonte verificata."
+S4. Order verbatim: "Lavori un passo alla volta e verifichi ogni passo prima di iniziare il successivo.", "Un passo alla volta: chiudi e verifica un task o un PR prima di aprirne un altro."
+S5. PR inspection verbatim: "Leggi lo stato degli 8 PR con `gh pr view` e `gh pr diff`. Per ogni PR scrivi cosa manca perché sia chiudibile."
+S6. PR status verbatim: "Ogni PR deve avere uno stato esplicito alla fine: chiuso, aggiornato o ancora aperto con il motivo."
+S7. Gate verbatim: "Controlla lo stato di Bladebro e Agent Reach solo con `command -v bladebro`, `scripts/doctor.mjs` con i layer `browser` e `agent-reach`, e lo stato dei branch nei rispettivi checkout. Non installare nulla."
+S8. Research verbatim: "Esegui `pi model fit` per la nuova valutazione dei modelli con la suite data search stack. Se Bladebro o Agent Reach non risultano utilizzabili, non fermarti: usa la normale suite funzionante di data search stack e dichiara quale suite hai usato."
+S9. Evidence verbatim: "Ogni affermazione sulla valutazione dei modelli deve avere una fonte nel repository o un comando eseguito.", "Rispetta i budget di probe già definiti nei documenti del repository. Registra il consumo effettivo."
+S10. Final checks verbatim: "Esegui i test con `node --test scripts/*.test.mjs`. Esegui `git diff --check` e `git status --short --branch`. Controlla che ogni voce del report corrisponda a un commit o a un comando eseguito. Elenca esplicitamente tutto ciò che non hai verificato."
+
+## Tasks
+
+T1 | S1-S4 | parent inline | done | read AGENTS, docs, last report, ledger and todo; main clean at ed2a752
+T2 | S2,S4,S5 | parent inline/workflow | done | PR #38 fail-closed fix applied on main; tests 94/94
+T3 | S2,S4,S5 | parent inline/workflow | pending | PR #37
+T4 | S2,S4,S5 | parent inline/workflow | pending | PR #36
+T5 | S2,S4,S5 | parent inline/workflow | pending | PR #35
+T6 | S2,S4,S5 | parent inline/workflow | pending | PR #34
+T7 | S2,S4,S5 | parent inline/workflow | pending | PR #32
+T8 | S2,S4,S5 | parent inline/workflow | pending | PR #31
+T9 | S2,S4,S5 | parent inline/workflow | pending | PR #30
+T10 | S7 | parent inline | pending | gate check without installation
+T11 | S8,S9 | parent inline | pending | model evaluation with declared suite and budget
+T12 | S9,S10 | parent inline | pending | dated report, tests, status, push
+
+## Log
+
+L1. User request verbatim:
+
+## Ruolo
+Sei un engineer senior che lavora nel repository `pi-model-fit` con accesso a file, shell e tool. Lavori un passo alla volta e verifichi ogni passo prima di iniziare il successivo.
+
+## Obiettivo
+Chiudi gli ultimi ritocchini del repository e poi esegui `pi model fit` con una nuova valutazione dei modelli. Usa la suite data search stack con Agent Reach e Bladebro.
+
+## Ambito
+Dentro l'ambito:
+- I task e i gap locali residui del repository.
+- Gli 8 PR aperti su `darkrei08/pi-model-fit`: 38, 37, 36, 35, 34, 32, 31, 30.
+- Il controllo dello stato di Bladebro e Agent Reach.
+- La nuova valutazione dei modelli con `pi model fit`.
+
+Fuori dall'ambito: installare Bladebro o Agent Reach, e modificare la matrice canonica senza una fonte verificata.
+
+L2. 2026-11-22: baseline verified. `git status` clean; HEAD and origin/main `ed2a752`. Ledger `close-open-work-data-search-gate-20261122` has all tasks done; previous report records gate FAIL and eight open PRs. PR #38 inspected: branch `audit/model-fit-skillopt`, open, no status checks, diff adds a fail-closed recommendation fix and a dated audit report; current main still has `?? candidates[0]` fallback in `scripts/report.mjs`, so the fix is not superseded.
+
+L3. PR #38 resolved on main with the minimal equivalent fix: report recommendations now fail closed to exact Pi-listed routes; no fallback to unavailable candidates; focused regression test added. The PR's stale dated audit report and obsolete refactors were not copied. Full suite 94/94 PASS; `git diff --check` PASS. PR will be marked closed after push.
