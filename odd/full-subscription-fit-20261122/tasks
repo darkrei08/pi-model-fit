@@ -8,7 +8,7 @@ T4 done — plan-first directive added to SKILL.md, prompt and installed copy (S
 T5 done — DeepSeek flash/pro, free fallbacks, Gemini control and rollbacks recorded (S2-S7)
 T6 done — alias map, HA fallbacks, checkers and REVIEW_RULES applied in canonical and live config (S2-S5)
 T7 done — reports/2026-11-22-subscription-fit.md written (S9)
-T8 in_progress — 103/103 and 28/28 green; GGA and work-unit commit in progress (S1-S10)
+T8 done — 103/103 and 28/28 green; GGA PASS; commits 53206bf and 606d189 (S1-S10)
 
 L1 verbatim: "Esegui finalmente il Pimo del fit per analizzare nuovamente la ricerca generale secondo tutti i sottoscrizioni disponibili da Cele Proxy Api e Open Code."
 L2 verbatim: "Open code prevalentemente deve usare sempre DeepSeek, 4.1 Flash, L Pro e tutti i modelli gratuiti."
@@ -16,3 +16,4 @@ L3 verbatim: "se gli utenti dicono che è meno capace, si ritorna alla versione 
 L4 executed: doctor full, 103/103 tests, gateway sync 37 models/27 prices, one known catalog drift, direct catalog raw malformed but normalized sync OK.
 L5 evidence: official plan/model docs, regression feedback, vekexasia docs saved; model-observations unchanged.
 L6 applied: DeepSeek flash/pro primary aliases, Gemini control aliases, free OpenCode HA fallbacks, checker/REVIEW_RULES aligned; check-config PASS and 28/28 focused tests.
+L7 committed: pi-model-fit 53206bf; dotenv 606d189; GGA PASS; no push requested.
