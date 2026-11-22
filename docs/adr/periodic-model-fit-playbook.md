@@ -21,12 +21,13 @@ The destination is a proposal that says, for every role and alias, `provider/mod
 | HTTP / Node fetch | available | official JSON, docs and static pages | cheapest, no JS/session |
 | Firecrawl local | available | Markdown and structured extraction | anonymous, no login |
 | Crawl4AI | available when service is up | crawl and extraction | respects configured service state |
-| Agent Reach | installed but gated | fallback for pages with missing body or unsupported platform | requires `AGENT_REACH_ENABLED=1` and profile `public-read`; never assume it ran |
+| Scrape01 | available when service is up | self-hosted scraping fallback with persisted history | probe with `doctor --layer scrape01`; respect robots and site terms |
+| Agent Reach | installed but gated; probed by `doctor --layer agent-reach` | fallback for pages with missing body or unsupported platform | requires `AGENT_REACH_ENABLED=1` and profile `public-read`; never assume it ran |
 | Lightpanda | available | lightweight JS/CDP | narrower compatibility than Chromium |
 | BrowserOS | available | logged-in or interactive pages such as Arena | clear cookie dialogs, record filter state |
-| Chromium / Playwright | last resort | complex interaction or screenshots | heaviest layer |
+| Chromium / Playwright | probed via `/health` | complex interaction or screenshots | heaviest layer; a bare-root 404 is not proof of failure |
 | lwla.kiq | unavailable | none | not installed; do not invent a procedure from it |
-| bladebro | unavailable | none | only a source clone exists, no installed binary or MCP server |
+| bladebro | adapter work exists in data-research-stack, not installable/pushed here | host-side browser fallback under evaluation | gate requires installed binary/MCP and a pushed branch; treat as unavailable until then |
 
 Wayfinder is available as a planning method, not as a data source. Use its order: name the destination, map the frontier, create now-specifiable steps, wire dependencies in a second pass, resolve one step at a time, record a resolution pointer, then continue.
 

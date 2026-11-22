@@ -8,7 +8,7 @@
     "snapshotAccessDate": true,
     "preserveUnknowns": true,
     "neverTreatCatalogAsEntitlement": true,
-    "fallbackOrder": ["http", "firecrawl-local", "crawl4ai", "agent-reach", "lightpanda", "browseros-authorized"],
+    "fallbackOrder": ["http", "firecrawl-local", "crawl4ai", "scrape01", "agent-reach", "lightpanda", "browseros-authorized"],
     "note": "Use the repository data-search stack and Agent Reach when available. BrowserOS is an explicitly authorized interactive fallback only. A failed layer is recorded as unavailable; it is not silently treated as verified."
   },
   "fields": {
