@@ -19,9 +19,9 @@ S9. Verification verbatim: "Esegui lo script e controlla che l'output sia leggib
 
 T1 | S1-S3 | parent inline | done | read source indexes, canon, alias map, tool stack and wayfinder
 T2 | S4 | delegated researcher + parent | done | D1-D6 verified; local `pi --list-models` rechecked D1
-T3 | S1-S8 | parent inline | in_progress | write resolution data, playbook and script
-T4 | S9 | parent inline | pending | execute script twice, compare hashes, verify canonical files unchanged
-T5 | S7,S9 | parent inline | pending | GGA/gentle review, commit, final report
+T3 | S1-S8 | parent inline | done | playbook, generator and tests committed in 6b1e913
+T4 | S9 | parent inline | done | script executed, determinism PASS, patch dry-run PASS; 6b1e913
+T5 | S7,S9 | parent inline | done | GGA PASS, assess under_budget, report generated; 6b1e913
 
 ## Log
 

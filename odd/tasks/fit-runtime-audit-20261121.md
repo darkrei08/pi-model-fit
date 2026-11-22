@@ -33,14 +33,16 @@ S14. "Non inventare fonti o dati. Segnala ogni informazione non verificabile."
 
 ## Tasks
 
-T1 (S1-S4,S14): Reconcile the committed source index, current worktree, model matrix, and prior evidence; route: read-only repository audit; commit: pending.
-T2 (S2-S7,S14): Recheck the authenticated CLIProxyAPI catalog, the Gemini 3.8 Flash failure class, and canonical route candidates through P-Workflow agents using only CLIProxyAPI-routed models; route: bounded research; commit: pending.
-T3 (S8,S9,S12): Audit Pi 1.6.0, installed skills/extensions/software, AGENTS.md, piatelier/gentle-pi, and dotenv consistency without applying upgrades; route: read-only host/repository audit; commit: pending.
-T4 (S10-S13): Locate the iOS Healer task-list source and terminal-accessible state, reproduce the vertical-scroll/landscape symptom where possible, and identify the owning repository or report the missing target; route: bounded audit/worktree only if a concrete target exists; commit: pending.
-T5 (S5-S8,S14): Apply only verified fit/matrix changes, with separate reviewable commits and tests; route: implementation after evidence; commit: pending.
-T6 (S8,S14): Run final reviews, tests, status checks, and report exact files, commits, PR state, and unknowns; route: verification and close; commit: pending.
+T1 (S1-S4,S14): Reconcile source index, worktree, model matrix and prior evidence. Status: done, superseded by route refresh and source-index commits 7b25714/bd08cae.
+T2 (S2-S7,S14): Recheck CLIProxyAPI catalog, Gemini failure class and route candidates. Status: done, superseded by mass probe and periodic recommendation work; commits 0978d1b/6b1e913.
+T3 (S8,S9,S12): Audit Pi/runtime/skills/dotenv consistency. Status: done at audit scope, superseded by route refresh; commit 7b25714.
+T4 (S10-S13): iOS Healer scroll audit. Status: BLOCKED in this repository; target belongs to Heeler repo and is out of scope here. See L3.
+T5 (S5-S8,S14): Apply verified fit/matrix changes. Status: done, superseded by 7b25714 and 0978d1b; no unverified changes applied.
+T6 (S8,S14): Final reviews, tests, status and unknowns. Status: done for superseded scope; evidence in route-refresh and periodic ledgers, commits 7b25714/6b1e913.
 
 ## Log
 
 L1. 2026-11-21: "Aggiorna Pmodelfit nella directory `pi-model-fit`. Crea un file indicizzato per gli aggiornamenti ricorrenti dei prezzi."
 L2. 2026-11-21: User expanded the request to CLIProxyAPI-only model routing, current matrix evaluation, P-Workflow reviews, Pi/runtime audits, dotenv and AGENTS.md inspection, and an iOS Healer task-list scroll audit. No machine-wide upgrade, push, or PR is assumed until the named target and evidence are verified.
+
+L3. 2026-11-22 ledger closure: T1-T3 and T5-T6 are superseded by later commits named in each task row. T4 stays BLOCKED in this repository because the iOS Heeler target is outside pi-model-fit; no claim of completion is made for it.

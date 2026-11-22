@@ -18,11 +18,11 @@ S9. Repository sources only: matching types come from `references/rubric.md:3-13
 ## Tasks
 
 T1 | S1-S2,S9 | parent inline | done | read model, benchmark and effort sources; open ODD ledger
-T2 | S3 | parent inline | in_progress | write matching-types definition before measurement
-T3 | S4-S5 | parent inline | pending | run uniform probe suite for every model x effort, save raw and summary
-T4 | S6 | parent inline | pending | derive mapping from measured results only; propose, do not apply, config changes
-T5 | S8 | delegated researcher + parent | pending | open official benchmark sites and save them in source index
-T6 | S7 | parent inline | pending | final report and verification
+T2 | S3 | parent inline | done | matching-types.md written before measurement; L3
+T3 | S4-S5 | parent inline | done | 636 runs, raw and summary saved; commit 0978d1b
+T4 | S6 | parent inline | done | mapping derived from measured results; 0978d1b
+T5 | S8 | delegated researcher + parent | done | official/JSON/benchmark sources opened and indexed; 4817417/bd08cae
+T6 | S7 | parent inline | done | report and verification recorded; 0978d1b/4817417
 
 ## Log
 
