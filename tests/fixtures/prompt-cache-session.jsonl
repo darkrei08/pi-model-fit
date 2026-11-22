@@ -1,0 +1,6 @@
+{"type":"session","version":3,"id":"fixture-session","timestamp":"2026-10-27T00:00:00.000Z","cwd":"/fixture"}
+{"type":"message","id":"sys1","parentId":null,"timestamp":"2026-10-27T00:00:01.000Z","message":{"role":"system","sections":{"preamble":"stable"},"toolsAdded":[{"name":"read","parameters":{"type":"object"}}]}}
+{"type":"message","id":"a1","parentId":"sys1","timestamp":"2026-10-27T00:00:02.000Z","message":{"role":"assistant","provider":"openai","model":"model-a","usage":{"input":100,"output":10,"cacheRead":0,"cacheWrite":100,"totalTokens":210,"cost":{"total":1}}}}
+{"type":"model_change","id":"m1","parentId":"a1","timestamp":"2026-10-27T00:00:03.000Z","provider":"openai","modelId":"model-b"}
+{"type":"compaction","id":"c1","parentId":"m1","timestamp":"2026-10-27T00:00:04.000Z","tokensBefore":50000}
+{"type":"message","id":"a2","parentId":"c1","timestamp":"2026-10-27T00:00:05.000Z","message":{"role":"assistant","provider":"openai","model":"model-b","usage":{"input":20,"output":10,"cacheRead":80,"cacheWrite":0,"totalTokens":110,"cost":{"total":0.2}}}}
