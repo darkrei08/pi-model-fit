@@ -100,6 +100,35 @@ One line per assignment: what runs, why, what the evidence actually proves, and 
 
 Risk recorded 2026-11-21, revised after the same-day control-route decision: the 32K output floor no longer binds the long-output roles. `developer` and `tests-expert` now use the direct `opencode-go/deepseek-v4.1-flash` route (384K max output, bounded live probe OK) instead of the `cliproxyapi/go/*` gateway (16.4K), and `reviewer` uses `cliproxyapi/gemini-3.8-flash-high` (65.5K max output). This rewrite follows the explicit user instruction to prefer OpenCode Go free/DeepSeek routes for authoring. What remains open is evidence, not a floor violation: the Gemini control route is user-confirmed, not measured, because two bounded live probes timed out, so its entitlement and quota stay `UNVERIFIED`; every other `cliproxyapi/go/*` role keeps the 16.4K ceiling and must not be given long-output work there. No silent substitution is authorized.
 
+### 3a. Subscription-aware decisions 2026-11-22
+
+Recorded after the full fit run (`/tmp/fit-run`, gateway sync `references/gateway-sync/2026-11-22/`). These are decisions, not an applied configuration: `scripts/quota.mjs` on 2026-11-22 still reads the live matrix as `cliproxyapi/go/deepseek-v4.1-flash` for every authoring, design and operations role, `cliproxyapi/deepseek-v4.1-flash` for `scout`, and `cliproxyapi/gemini-3.8-flash-high` for `reviewer`, `oracle` and `security`. Applying them is a separate work unit.
+
+| Target | Route:effort | Evidence state | Why | Overturned by |
+|---|---|---|---|---|
+| `developer`, `tests-expert`, `scout`, high-frequency authoring | `opencode-go/deepseek-v4.1-flash:high` | Pi-listed; 384K output; bounded live probe OK 2026-11-21; entitlement UNKNOWN; quota priced not verified | 384K output clears the 32K floor with the largest headroom of any paid route, and the published model allowance is $100/month = $50/week (5h $20) which the whole domain has drawn down by $0.71 in the last week | a measured failure, a route retirement, or a user-authorized policy change |
+| `architect`, `debugger`, `release`, `sre` | `opencode-go/deepseek-v4-pro:high` | Pi-listed; 384K output; entitlement UNKNOWN; quota priced not verified | Deep reasoning on the same billing domain at $15/month = $7.50/week, so it does not compete for the Flash ceiling; Artificial Analysis v5 reports 23 at max and 21 at high, quoted from the 2026-11-21 capture | quality regression against Flash on a task-matched measurement, or allowance exhaustion |
+| `reviewer`, `oracle`, `security`, `verifier` | `cliproxyapi/gemini-3.8-flash-high` | USER-CONFIRMED, not measured; two bounded live probes timed out 2026-11-21; entitlement and quota UNVERIFIED; 65.5K output | Control roles stay on the opposite provider domain; effort is part of the model id so no `:effort` suffix is appended. `verifier` joins this group under the same rule | a measured Gemini control route, or a user-confirmed replacement |
+| Free fallbacks | `opencode-go/beam-free`, `hy4-flash-free`, `iceman-contributor-free`, `longcat-2.5-free` | catalog-listed and Pi-listed only; entitlement, inference and quota UNKNOWN | $0 routes with 1M/131K, 1M/65K, 262K/131K and 1M/262K; used only as HA fallbacks, never as automatic primaries, because a $0 route with no published monthly figure has an UNVERIFIED ceiling | any of them passing a bounded live probe and publishing a window |
+
+### 3b. Rollbacks 2026-11-22
+
+| Model | Rollback | Evidence | Limit of the claim |
+|---|---|---|---|
+| `gemini-4-argon` | keep `gemini-3.8-flash-high` for control roles; do not promote Argon | No measured coding win for Argon: Artificial Analysis 2026-11-19 gives Argon 50 at high and 48 at medium, while Gemini 3.8 Flash carries 41 with a disputed 59 in its release analysis. Forum feedback (2026-10-16 to 2026-11-05) calls Argon only about 1.2x 3.8 Flash with underwhelming coding. Argon also doubles from $2/$10 to $4/$20 on 2026-12-01 | Feedback is WEAK; the 3.8 Flash intelligence cell is disputed, so this is a no-regression choice, not a proven downgrade |
+| `gpt-6.2-sol` | prefer `gpt-6.1-sol` for contested coding work | openai/codex issue 62195 (2026-11-18, labels `bug` and `model-behavior`) reports a task regression against 6.1; the eesel review of the same date reports the Coding Agent Index 3 points below 6.1 and SWE-Atlas-QnA -14, while cost and time improved | No current role uses 6.2, so this is canon guidance only. The comparative figures are secondary and were not entered as canon scores |
+| `claude-opus-5-5` | none | Reddit reports of degradation around 2026-11-16 are contested and unacknowledged | WEAK, excluded from any decision |
+
+Quota status after the 2026-11-22 refresh: OpenCode Go remains the only domain with a published dollar ceiling per model ($100/month for Flash, $15/month for V4 Pro, windows 5h 20% / week 50% / month 100%). Codex Plus, Anthropic and Google Antigravity publish no token quota, so every weekly cell for them stays `UNVERIFIED`; `/billing` on the gateway reports gateway spend, not upstream subscription quota, and `/models/accessible` proves caller-scoped routing permission only. Observed usage is not allowance: the domain aggregate $0.71/$57.50 for the week sums per-model ceilings and is not a plan-level quota.
+
+### 3c. Open items 2026-11-22
+
+- Remaining live allowance for every opaque plan, and any upstream weekly quota for Codex Plus, Anthropic and Google Antigravity: `UNVERIFIED`, not published.
+- Entitlement, inference and quota of `beam-free`, `hy4-flash-free`, `iceman-contributor-free` and `longcat-2.5-free`: catalog-listed only, `NOT RUN`.
+- Control-route measurement: two bounded probes of `cliproxyapi/gemini-3.8-flash-high` timed out on 2026-11-21 and were not retried; the route stays user-confirmed, not measured.
+- Whether the GPT-6.2 and Gemini 4 Argon feedback survives a task-matched measurement; until then it drives no numeric cell.
+- Configuration application of 3a: the live matrix still routes authoring and operations work through `cliproxyapi/go/*`, so the 16.4K output ceiling still applies there.
+
 ## 4. How the table stays true
 
 The snapshot is a reading, not a source. Refresh it only through the research stack defined in [`research-toolchain.md`](research-toolchain.md), and only with the interactive comparison pages read in their real state: set the vendor's own filters, pick the same effort level on both sides, expand the same columns, then record the filter state next to the numbers. A comparison captured from a default page view is not comparable with one captured from a filtered view, and both must say which they were.

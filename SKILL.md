@@ -8,6 +8,18 @@ license: MIT
 
 Use when a provider ships or changes a model or price, when a plan changes, when evaluating context token budgets or compaction thresholds, or when asked which model or effort fits a pi-extensible-workflows alias, role, or GGA review; also use for CLIProxyAPI model discovery and evaluation. Read-only by default: propose edits, never apply them unasked. An explicit user request to update this skill or a named configuration work unit authorizes only that stated surface; never infer permission to change aliases, defaults, credentials, or provider configuration.
 
+## Plan Inventory Gate
+
+Every fit run starts here, before any model is chosen:
+
+1. **Enumerate the plans first.** List every visible plan in CLIProxyAPI and OpenCode (`scripts/plan.mjs`, `scripts/quota.mjs --table`, `scripts/inventory.mjs`) before selecting a model. A route that cannot be attributed to an enumerated plan is `UNKNOWN`, not a default.
+2. **Compare the boundaries.** Record, per plan and per model: billing boundary, published weekly/monthly window, per-model allowance, opaque vs dollar-metered status, context window, max output, effort ladder, and observed usage.
+3. **Route to the intended plan.** Prefer CLIProxyAPI subscription models when catalog and route evidence support them; keep direct `opencode-go/*` routes for long-output work where the gateway exposes a smaller output ceiling, and for verified free models.
+4. **Quota binds only when published.** A published weekly window is a hard selection constraint; an opaque plan stays `UNKNOWN` and never becomes an invented token number, converted dollar figure, or assumed headroom.
+5. **OpenCode policy.** Prefer `opencode-go/deepseek-v4.1-flash` for high-frequency work, `opencode-go/deepseek-v4-pro` for contested or deep reasoning, and the verified free OpenCode Go routes (`opencode-go/beam-free`, `opencode-go/hy4-flash-free`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`) as explicit fallbacks where capability allows, each with its recorded gate state.
+6. **Rollback rule.** When a newer model is reported worse than the one it replaced, lower effort first; roll back to the previous pinned model only when task-matched evidence or strong multi-source feedback supports it. Weak social signal alone is a hypothesis, not proof.
+7. **Keep the gates separate.** Entitlement, inference and quota are three independent gates; never merge them into one `available` verdict, and never let a plan inventory step mark a route inference-verified or quota-verified.
+
 ## Route Evidence Model
 
 Evaluate a fully qualified route as `provider/model:effort`, not as a model name alone. Keep these states separate:

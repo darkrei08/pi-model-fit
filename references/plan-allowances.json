@@ -1,12 +1,18 @@
 {
-  "capturedAt": "2026-11-20",
-  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate.",
+  "capturedAt": "2026-11-22",
+  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate. A $0 route with no published monthly figure stays UNVERIFIED, not unlimited.",
   "sources": [
     {
       "id": "opencode-go",
       "url": "https://opencode.ai/docs/console/go/",
-      "accessed": "2026-11-20",
+      "accessed": "2026-11-22",
       "states": "monthly dollar allowance per model, 5h = 20%, week = 50%, month = 100%, per-model prices, estimated requests, peak hours, session-header requirement, privacy and retention"
+    },
+    {
+      "id": "opencode-go-models",
+      "url": "https://opencode.ai/inference/go/v1/models",
+      "accessed": "2026-11-22",
+      "states": "current Go catalog with per-model prices and limits; lists beam-free, hy4-flash-free, iceman-contributor-free and longcat-2.5-free at $0 with no published monthly allowance"
     },
     {
       "id": "openai-codex",
@@ -47,6 +53,7 @@
         "month": 1
       },
       "windowsSource": "opencode-go",
+      "evidenceRefreshedAt": "2026-11-22",
       "localAccountCount": 1,
       "billingBoundary": "pi native provider `opencode-go` and CLIProxyAPI prefix `go` share one API key",
       "models": {
@@ -201,7 +208,43 @@
             "input": 0,
             "output": 0
           },
+          "contextTokens": 1048576,
+          "maxOutputTokens": 131072,
+          "provenance": "https://pi.dev/models/opencode-go/beam-free and https://reflection.ai/beam-model-card, read 2026-11-22; no monthly allowance published, so the ceiling stays UNVERIFIED",
           "restriction": "time-limited promotional window and region-limited; not assignable to a role or scheduled job"
+        },
+        "hy4-flash-free": {
+          "monthlyUsd": null,
+          "price": {
+            "input": 0,
+            "output": 0
+          },
+          "contextTokens": 1048576,
+          "maxOutputTokens": 65536,
+          "provenance": "https://pi.dev/models/opencode-go/hy4-flash-free and https://opencode.ai/inference/go/v1/models, read 2026-11-22; no monthly allowance published",
+          "restriction": "free fallback only; entitlement, inference and quota UNKNOWN"
+        },
+        "iceman-contributor-free": {
+          "monthlyUsd": null,
+          "price": {
+            "input": 0,
+            "output": 0
+          },
+          "contextTokens": 262144,
+          "maxOutputTokens": 131072,
+          "provenance": "https://pi.dev/models/opencode-go/iceman-contributor-free and https://opencode.ai/inference/go/v1/models, read 2026-11-22; lab undisclosed, no monthly allowance published",
+          "restriction": "free fallback only; prompts and completions used for training; entitlement, inference and quota UNKNOWN"
+        },
+        "longcat-2.5-free": {
+          "monthlyUsd": null,
+          "price": {
+            "input": 0,
+            "output": 0
+          },
+          "contextTokens": 1048576,
+          "maxOutputTokens": 262144,
+          "provenance": "https://opencode.ai/inference/go/v1/models and https://longcat.ai/platform/docs, read 2026-11-22; no monthly allowance published",
+          "restriction": "free fallback only; entitlement, inference and quota UNKNOWN"
         },
         "gemini-4-argon": {
           "monthlyUsd": 30,
@@ -229,10 +272,15 @@
         "claude-haiku-5-5": "30 days",
         "gemini-4-argon": "0 days",
         "beam-free": "30 days",
+        "hy4-flash-free": "vendor privacy terms not read per model; treat as UNKNOWN",
+        "longcat-2.5-free": "0 days (LongCat ZDR, vendor docs read 2026-11-22)",
         "iceman-contributor-free": "prompts and completions used for training"
       },
-      "retentionSource": "vendor privacy table on the same plan page, read 2026-11-20",
-      "unverified": []
+      "retentionSource": "vendor privacy table on the same plan page, read 2026-11-20; free-route rows read 2026-11-22",
+      "unverified": [
+        "entitlement, inference and remaining allowance of beam-free, hy4-flash-free, iceman-contributor-free and longcat-2.5-free",
+        "two live inference probes of cliproxyapi/gemini-3.8-flash-high timed out on 2026-11-21; no probe was retried on 2026-11-22"
+      ]
     },
     "openai-codex": {
       "kind": "opaque",
@@ -356,6 +404,35 @@
         "GLM model-specific OpenCode Go allowance and retention",
         "User term PSIC model identity",
         "Any conversion from dollar allowance to tokens"
+      ]
+    },
+    {
+      "accessed": "2026-11-22",
+      "officialSources": {
+        "deepseek": "https://api-docs.deepseek.com/quick_start/pricing",
+        "opencodeGo": "https://opencode.ai/docs/console/go/",
+        "opencodeGoModels": "https://opencode.ai/inference/go/v1/models",
+        "google": "https://ai.google.dev/gemini-api/docs/models",
+        "googlePricing": "https://aistudio.google.com/docs/pricing",
+        "openai": "https://developers.openai.com/api/docs/models",
+        "anthropicModelIds": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions",
+        "cliProxyApiUser": "https://github.com/router-for-me/CLIProxyAPIHome/blob/main/docs/user/api.md",
+        "cliProxyApiManagement": "https://github.com/router-for-me/CLIProxyAPI/blob/main/docs/management-api-v8.md"
+      },
+      "publishedCells": [
+        "DeepSeek V4.1 Flash re-confirmed: $0.15/$0.60 off-peak, $0.30/$1.20 peak, cache $0.003/$0.006, 1M context / 384K output",
+        "DeepSeek V4 Pro re-confirmed: $0.66/$1.98 off-peak, $1.32/$3.96 peak, cache $0.022/$0.044",
+        "OpenCode Go re-confirmed: Go $10/month, Plus $40/month, Teams $20/member/month; 5h 20%, week 50%, month 100%",
+        "Free Go routes recorded with no published monthly figure: beam-free, hy4-flash-free, iceman-contributor-free, longcat-2.5-free",
+        "Gemini 4 Argon: $2/$10 until 2026-11-30 then $4/$20; Gemini 3.8 Flash: $0.75/$3.75 through 2026-12-31 then $1.50/$7.50",
+        "OpenAI GPT-6.2 Sol: 1.05M context / 128K output, $2/$10",
+        "Opaque plans (Codex Plus, Anthropic, Google Antigravity) still publish no token quota"
+      ],
+      "unresolved": [
+        "Upstream weekly quota for Codex Plus, Anthropic and Google Antigravity",
+        "Entitlement, inference and quota of the four free OpenCode Go routes",
+        "Remaining live allowance per opaque account",
+        "Whether gateway /billing spend can be mapped to an upstream subscription window"
       ]
     }
   ]

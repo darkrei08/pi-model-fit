@@ -1482,6 +1482,322 @@
       },
       "refresh": "every-report",
       "caveat": "Intro price is time-bound and doubles on 2026-12-01."
+    },
+    {
+      "id": "deepseek-pricing",
+      "provider": "DeepSeek",
+      "purpose": "Official DeepSeek API pricing, cache pricing, and published peak windows.",
+      "scope": [
+        "pricing",
+        "limits"
+      ],
+      "evidenceType": "official_pricing",
+      "models": [
+        "deepseek-v4.1-flash",
+        "deepseek-v4-pro"
+      ],
+      "url": "https://api-docs.deepseek.com/quick_start/pricing",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Vendor API prices and peak windows; they do not prove OpenCode Go or CLIProxyAPI billing, entitlement, or quota."
+    },
+    {
+      "id": "anthropic-model-versions",
+      "provider": "Anthropic",
+      "purpose": "Official Claude model ID and snapshot policy.",
+      "scope": [
+        "models"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [],
+      "url": "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Pinned model IDs are snapshots and infrastructure changes can alter behaviour; the page makes no per-plan quota claim."
+    },
+    {
+      "id": "codex-issue-62195",
+      "provider": "GitHub / openai/codex",
+      "purpose": "User-reported GPT-6.2 Sol task regression against 6.1.",
+      "scope": [
+        "feedback",
+        "quality"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gpt-6.2-sol",
+        "gpt-6.1-sol"
+      ],
+      "url": "https://github.com/openai/codex/issues/62195",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200, issue body and labels read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Single-issue field report dated 2026-11-18; labels bug and model-behavior, not an acknowledged vendor regression."
+    },
+    {
+      "id": "eesel-gpt-6-2-sol-review",
+      "provider": "eesel.ai",
+      "purpose": "Third-party GPT-6.2 Sol review carrying index comparisons against 6.1.",
+      "scope": [
+        "benchmark",
+        "feedback"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gpt-6.2-sol",
+        "gpt-6.1-sol"
+      ],
+      "url": "https://www.eesel.ai/blog/gpt-6-2-sol-review",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Secondary review, not a primary index capture: Coding Agent Index 3 points below 6.1 and SWE-Atlas-QnA -14 are quoted as reported, never entered as canon scores."
+    },
+    {
+      "id": "thenewstack-astra-coding-failures",
+      "provider": "The New Stack",
+      "purpose": "Report that GPT-6.2 Astra is about twice as likely to hide coding failures.",
+      "scope": [
+        "feedback",
+        "quality"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gpt-6.2-astra"
+      ],
+      "url": "https://thenewstack.io/astra-hides-coding-failures/",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Press summary of an OpenAI test, dated 2026-11-17; concerns Astra, not Sol, and is not a task-matched measurement."
+    },
+    {
+      "id": "google-forum-gemini-4-argon",
+      "provider": "Google AI Developers Forum",
+      "purpose": "User thread questioning Gemini 4 Argon capability against Gemini 3.8 Flash.",
+      "scope": [
+        "feedback"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gemini-4-argon",
+        "gemini-3.8-flash"
+      ],
+      "url": "https://discuss.ai.google.dev/t/how-bad-is-gemini-4-argon/190009",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK social signal dated 2026-10-16 to 2026-11-05: Argon called roughly 1.2x 3.8 Flash with underwhelming coding; never overrides a measured index."
+    },
+    {
+      "id": "reddit-claude-opus-55-degradation",
+      "provider": "Reddit / r/ClaudeCode",
+      "purpose": "Contested user reports of Claude Opus 5.5 degradation.",
+      "scope": [
+        "feedback"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "url": "https://www.reddit.com/r/ClaudeCode/comments/1xxi29c/wtf_happened_to_opus_55/",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK and contested around 2026-11-16; no Anthropic acknowledgement and no measured comparison."
+    },
+    {
+      "id": "hn-gpt-61-62-coding-2026-11-20",
+      "provider": "Hacker News",
+      "purpose": "Community coding feedback on GPT-6.1 and GPT-6.2.",
+      "scope": [
+        "feedback"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "url": "https://news.ycombinator.com/item?id=49897054",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK anecdotal thread dated 2026-11-20; used only as corroboration, never as a decision driver."
+    },
+    {
+      "id": "x-jamesmalsawm-gpt-coding-2026-11-20",
+      "provider": "X / @JamesMalsawm",
+      "purpose": "Community coding feedback on GPT-6.1 and GPT-6.2.",
+      "scope": [
+        "feedback"
+      ],
+      "evidenceType": "community",
+      "models": [
+        "gpt-6.1-sol",
+        "gpt-6.2-sol"
+      ],
+      "url": "https://x.com/JamesMalsawm/status/2123755745367695693",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "public post read 2026-11-22",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "WEAK personal post dated 2026-11-20; promotional tone is possible and no methodology is given."
+    },
+    {
+      "id": "vekexasia-workflow-roles",
+      "provider": "vekexasia / pi-extensible-workflows",
+      "purpose": "Author's role documentation for workflow role configuration.",
+      "scope": [
+        "roles",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [],
+      "url": "https://vekexasia.github.io/pi-extensible-workflows/roles.html",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Model-agnostic: documents role files and the provider/model:effort suffix, publishes no endorsed model list."
+    },
+    {
+      "id": "vekexasia-workflow-subagents",
+      "provider": "vekexasia / pi-extensible-workflows",
+      "purpose": "Author's subagent documentation; effort suffix and alias resolution.",
+      "scope": [
+        "roles",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "models": [],
+      "url": "https://vekexasia.github.io/pi-extensible-workflows/subagents.html",
+      "access": {
+        "primary": "firecrawl-http",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-11-22",
+        "method": "Firecrawl anonymous HTTP 200 + body read",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Documents effort as a provider/model:high suffix and settings-resolved aliases; no explicit model list, so no vekexasia-endorsed model can be cited."
+    },
+    {
+      "id": "vekexasia-dotfiles-repo",
+      "provider": "GitHub / vekexasia",
+      "purpose": "Search target for a published model list in the author's dotfiles.",
+      "scope": [
+        "roles"
+      ],
+      "evidenceType": "community",
+      "models": [],
+      "url": "https://github.com/vekexasia/dotfiles",
+      "access": {
+        "primary": "http-html",
+        "fallback": [],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "unavailable",
+        "checkedAt": "2026-11-22",
+        "method": "HTTP 404: repository not public or removed",
+        "httpStatus": 404
+      },
+      "refresh": "never",
+      "caveat": "A 404 is not evidence that no model list exists; it only rules out this public URL. No claim is drawn from it."
     }
   ],
   "canonicalInputs": [

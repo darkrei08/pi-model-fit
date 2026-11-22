@@ -6,6 +6,16 @@ Work in the pi-model-fit skill root: `/root/git/personale/pi.dev/pi-model-fit`.
 
 Scope: ${1:-all}.
 
+**0. Plan inventory gate** (SKILL.md "Plan Inventory Gate"; never skipped):
+
+- enumerate every visible CLIProxyAPI and OpenCode plan (`node scripts/plan.mjs`, `node scripts/quota.mjs --table`, `node scripts/inventory.mjs`) before choosing any model;
+- compare each plan's billing boundary, published weekly/monthly window, per-model allowance, opaque vs dollar-metered status, context/output limits, effort ladder and observed usage;
+- prioritize CLIProxyAPI subscription models when catalog and route evidence support them, and keep direct `opencode-go/*` routes for long output and verified free models (`opencode-go/beam-free`, `opencode-go/hy4-flash-free`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`);
+- treat a published weekly window as a hard selection constraint only when published; an opaque plan stays `UNKNOWN` and never becomes an invented token number;
+- apply the user's OpenCode policy: `opencode-go/deepseek-v4.1-flash` for high-frequency work, `opencode-go/deepseek-v4-pro` for contested or deep reasoning, free routes as explicit fallbacks where capability allows;
+- rollback rule: when a newer model is reported worse, lower effort first, then return to the previous pinned model only with task-matched evidence or strong multi-source feedback; weak social signal alone is a hypothesis, not proof;
+- keep entitlement, inference and quota gates separate in every table and recommendation.
+
 **1. Evidence scripts** (keep output bounded: counts, the table itself, `--stat`):
 
 Read `references/source-index.json` first. It is the fixed source registry for this and every later price/model refresh. Preserve each record's provider, scope, evidence type, URL or deployment template, access method, verification status, access date, refresh cadence, and caveat. Follow the registry's fallbackOrder, each source's primary/fallback access fields, and the detailed hierarchy in step 2; use the data-search stack and Agent Reach when available. Never commit a deployment hostname or token.
