@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "indexId": "pi-model-fit-provider-index",
+  "updatedAt": "2026-11-23",
+  "purpose": "Stable registry of providers, subscription tiers, model families, billing boundaries and published quota windows used by pi-model-fit.",
+  "refreshPolicy": {
+    "readEveryRun": true,
+    "snapshotAccessDate": true,
+    "preserveUnknowns": true,
+    "neverTreatCatalogAsEntitlement": true,
+    "neverConvertAllowanceToTokens": true,
+    "fallbackOrder": ["http", "firecrawl-local", "crawl4ai", "scrape01", "agent-reach", "lightpanda", "browseros-authorized"]
+  },
+  "fields": {
+    "id": "Stable provider id.",
+    "routePrefixes": "Pi route prefixes that spend this provider's account.",
+    "tiers": "Plan families: go, plus, pro, free, api.",
+    "modelFamilies": "Model families observed for this provider.",
+    "billingBoundary": "Which account or subscription pays.",
+    "quotaWindow": "Published window, or UNKNOWN when opaque.",
+    "evidenceSourceIds": "Ids that must exist in source-index.json.",
+    "accessDate": "Date the evidence was read.",
+    "confidence": "high for published structure, medium for web-only prices, low for inference."
+  },
+  "providers": [
+    {
+      "id": "cliproxyapi",
+      "name": "CLIProxyAPI gateway",
+      "routePrefixes": ["cliproxyapi/", "cliproxyapi/go/"],
+      "tiers": ["api"],
+      "modelFamilies": ["GPT-6.x Luna/Sol/Astra", "Gemini 3.5-4.x", "Claude Sonnet/Opus 4.6", "DeepSeek", "gpt-oss-120b"],
+      "billingBoundary": "Each route bills the upstream credential domain; /billing reports gateway spend and /models/accessible is caller-scoped routing only.",
+      "quotaWindow": "UNKNOWN (inherited from the upstream domain; gateway publishes none)",
+      "evidenceSourceIds": ["cliproxyapi-user-api-docs", "cliproxyapi-management-api-docs", "cliproxyapi-models-endpoint"],
+      "accessDate": "2026-11-22",
+      "confidence": "high for contract, none for quota",
+      "caveats": ["Gateway prefix is a routing declaration, not entitlement or inference proof."]
+    },
+    {
+      "id": "opencode-go",
+      "name": "OpenCode Go",
+      "routePrefixes": ["opencode-go/", "cliproxyapi/go/"],
+      "tiers": ["go", "plus", "free"],
+      "modelFamilies": ["DeepSeek V4.1 Flash", "DeepSeek V4 Pro", "GPT-6/5.6 Luna", "Kimi K3.1 Pro", "GLM-5.3", "GLM-5.3-Flash", "Qwen3.8", "MiniMax M3.1", "MiMo V2.6", "Claude Haiku 5.5", "Gemini 4 Argon", "grok-4.7", "beam-free", "hy4-flash-free", "iceman-contributor-free", "longcat-2.5-free"],
+      "billingBoundary": "One dollar-metered key; native and cliproxyapi/go routes share it.",
+      "quotaWindow": "5h 20%, week 50%, month 100% of each model's monthly USD where published; free routes UNKNOWN",
+      "evidenceSourceIds": ["opencode-go-models", "opencode-go-pricing-and-plans"],
+      "accessDate": "2026-11-22",
+      "confidence": "high for allowance accounting; free-route quota UNKNOWN",
+      "caveats": ["Do not change OpenCode routes in this refresh."]
+    },
+    {
+      "id": "openai-codex",
+      "name": "OpenAI ChatGPT / Codex",
+      "routePrefixes": ["openai-codex/", "cliproxyapi/gpt-"],
+      "tiers": ["plus", "pro"],
+      "modelFamilies": ["GPT-6 Luna", "GPT-6 Sol", "GPT-6 Astra", "GPT-6.1 Sol", "GPT-6.2 Sol", "GPT-5.6 Luna", "gpt-oss-120b"],
+      "billingBoundary": "Opaque subscription account; Codex and ChatGPT Work share one allowance. API list price is a separate boundary.",
+      "quotaWindow": "Plus 5h + weekly; Pro weekly only; no published token numbers",
+      "evidenceSourceIds": ["openai-models", "openai-pricing", "codex-issue-62195"],
+      "accessDate": "2026-11-23",
+      "confidence": "high for tier structure; quota UNVERIFIED",
+      "caveats": ["The user term 'Open Eye' is interpreted as OpenAI, not OpenCode."]
+    },
+    {
+      "id": "google-antigravity",
+      "name": "Google Antigravity / Gemini",
+      "routePrefixes": ["google/", "cliproxyapi/gemini-"],
+      "tiers": ["free", "plus", "pro"],
+      "modelFamilies": ["Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite", "Gemini 4 Argon", "Gemini 4 Carbon", "Gemini 4 Hydrogen", "Gemini 4 Neon", "gemini-pro-latest"],
+      "billingBoundary": "Gateway-managed projectId per account; a tripped cap can block the account.",
+      "quotaWindow": "Free weekly; paid 5h + weekly, work-based, no published token numbers",
+      "evidenceSourceIds": ["google-gemini-models", "google-gemini-pricing", "google-gemini-pricing-aistudio", "google-gemini-argon-docs"],
+      "accessDate": "2026-11-23",
+      "confidence": "high for model and price structure; quota UNVERIFIED",
+      "caveats": ["AI Ultra 5x and 20x are mapped to the pro family in this index."]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic Claude",
+      "routePrefixes": ["anthropic/", "cliproxyapi/claude-"],
+      "tiers": ["plus", "pro"],
+      "modelFamilies": ["Claude Fable 5.2", "Claude Opus 5.5", "Claude Opus 4.6 Thinking", "Claude Sonnet 4.6", "Claude Haiku 5.5"],
+      "billingBoundary": "Opaque subscription; native OAuth is expired locally, gateway routes bill the Anthropic domain.",
+      "quotaWindow": "5h session + weekly across models; no published token numbers",
+      "evidenceSourceIds": ["anthropic-models", "anthropic-pricing", "anthropic-model-versions"],
+      "accessDate": "2026-11-23",
+      "confidence": "high for tier structure; quota UNVERIFIED; native entitlement unavailable",
+      "caveats": ["Native re-login is required before any Anthropic candidate can be promoted."]
+    },
+    {
+      "id": "zhipu-glm",
+      "name": "Zhipu / Z.ai GLM",
+      "routePrefixes": ["cliproxyapi/go/glm-", "opencode-go/glm-"],
+      "tiers": ["plus", "pro"],
+      "modelFamilies": ["GLM-5.3", "GLM-5.3-Flash", "GLM-5.3-FlashX"],
+      "billingBoundary": "Three distinct boundaries: GLM Coding Plan, GLM API key, OpenCode Go dollar allowance.",
+      "quotaWindow": "UNKNOWN (plan windows not published in indexed evidence)",
+      "evidenceSourceIds": ["zai-glm-53-docs", "zai-glm-53-flash-docs", "opencode-go-pricing-and-plans"],
+      "accessDate": "2026-11-23",
+      "confidence": "high for API limits and prices; medium for plan prices; quota UNKNOWN",
+      "caveats": ["GLM-5.2 is deprecated; keep GLM-5.3 as the latest generation."]
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "routePrefixes": ["deepseek/", "opencode-go/deepseek-", "cliproxyapi/go/deepseek-"],
+      "tiers": ["api"],
+      "modelFamilies": ["DeepSeek V4.1 Flash", "DeepSeek V4 Pro"],
+      "billingBoundary": "Direct API prepaid; the same models under OpenCode Go use a different dollar boundary.",
+      "quotaWindow": "No monthly cap on direct API; peak Mon-Fri 01:00-04:00 and 06:00-10:00 UTC",
+      "evidenceSourceIds": ["deepseek-pricing", "opencode-go-pricing-and-plans"],
+      "accessDate": "2026-11-23",
+      "confidence": "high for prices and windows",
+      "caveats": ["API id deepseek-flash and route id deepseek-v4.1-flash are distinct and must not be collapsed."]
+    }
+  ],
+  "caveats": [
+    "Tier names here are normalized families, not exact vendor SKU names.",
+    "Quota is UNKNOWN for every opaque subscription; no token number is derived from API prices.",
+    "Provider presence never proves entitlement, inference or quota on a specific route."
+  ]
+}
