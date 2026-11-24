@@ -6,17 +6,21 @@ import { truncate, wrapWords, terminalWidth } from "./lib/table.mjs";
 
 const exec = promisify(execFile);
 const timeoutMs = 2_000;
+// A functional probe renders a real page, so it gets a wider budget than a liveness check.
+const capabilityTimeoutMs = 8_000;
+// The probe page carries no model data: it proves transport, extraction and authorization only.
+const capabilityProbeUrl = "https://example.com";
 
 export const layers = [
   { id: "firecrawl-mcp", layer: "http", kind: "mcp", target: "http://127.0.0.1:3010/mcp", purpose: "Firecrawl MCP", absence: "Firecrawl MCP research is unavailable." },
   { id: "firecrawl-api", layer: "http", kind: "http", target: "http://127.0.0.1:3002", purpose: "Firecrawl API", absence: "Firecrawl API crawling is unavailable." },
-  { id: "crawl4ai", layer: "crawl", kind: "http", target: "http://127.0.0.1:11235", purpose: "Crawl4AI crawler", absence: "Crawl4AI crawling is unavailable." },
+  { id: "crawl4ai", layer: "crawl", kind: "http", target: "http://127.0.0.1:11235/health", functional: "crawl4ai-md", purpose: "Crawl4AI crawler", absence: "Crawl4AI crawling is unavailable." },
   { id: "agent-reach", layer: "crawl", kind: "agent-reach", target: process.env.AGENT_REACH_BIN ?? "agent-reach", purpose: "Agent Reach fallback", absence: "Agent Reach fallback research is unavailable." },
   { id: "lightpanda-cdp", layer: "cdp", kind: "tcp", target: "127.0.0.1:9222", purpose: "Lightpanda CDP", absence: "CDP-based browser control is unavailable." },
   { id: "browseros-neo", layer: "browser", kind: "mcp", target: "http://127.0.0.1:9010/mcp", purpose: "BrowserOS Neo MCP", absence: "BrowserOS interactive browser research is unavailable." },
-  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000/health", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
+  { id: "playwright-chromium", layer: "browser", kind: "http", target: "http://127.0.0.1:3000/health", functional: "playwright-scrape", purpose: "Playwright Chromium", absence: "The Playwright browser fallback is not proven available." },
   { id: "bladebro", layer: "browser", kind: "command", target: "bladebro", purpose: "Bladebro host browser adapter", absence: "Bladebro host browser fallback is unavailable." },
-  { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
+  { id: "scrape01", layer: "crawl", kind: "http", target: "http://127.0.0.1:8787", functional: "scrape01-summary", purpose: "Scrape01 service", absence: "Scrape01 crawling is unavailable." },
   { id: "cpa-usage-keeper", layer: "billing", kind: "http", target: "http://127.0.0.1:8080", purpose: "CPA Usage Keeper", absence: "CPA Usage Keeper billing data is unavailable." },
   { id: "container-firecrawl-mcp", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-mcp-1", purpose: "Firecrawl MCP container", absence: "The Firecrawl MCP container is not running." },
   { id: "container-firecrawl-api", layer: "http", kind: "docker-container", target: "data-research-stack-firecrawl-api-1", purpose: "Firecrawl API container", absence: "The Firecrawl API container is not running." },
@@ -96,6 +100,83 @@ export async function probeMcp(target) {
   }
 }
 
+// A credential must never reach a terminal, a report or a JSON dump.
+export function redactSecrets(text, secrets = []) {
+  let safe = String(text);
+  for (const secret of secrets) if (secret) safe = safe.split(secret).join("[redacted]");
+  return safe.replace(/(bearer|token|api[_-]?key|secret|password)\s*[:=]?\s*[^\s,;]+/gi, "$1 [redacted]");
+}
+
+// Liveness is reachability; capability is one real request of the work the layer exists to do.
+async function probeWork(url, { method = "GET", headers = {}, body, secrets = [], accept } = {}) {
+  try {
+    const response = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(capabilityTimeoutMs) });
+    const text = await response.text();
+    if (response.status === 401 || response.status === 403) return { capability: "unproven", evidence: redactSecrets(`HTTP ${response.status} (authorization refused)`, secrets) };
+    if (response.status >= 400) return { capability: "unproven", evidence: redactSecrets(`HTTP ${response.status} (endpoint not usable)`, secrets) };
+    return accept(text);
+  } catch (error) {
+    const detail = error.name === "TimeoutError" || error.name === "AbortError" ? `timeout after ${capabilityTimeoutMs / 1000}s` : error.cause?.code ?? error.message;
+    return { capability: "unproven", evidence: redactSecrets(detail, secrets) };
+  }
+}
+
+export async function probeCrawl4aiMd(target, { token = process.env.CRAWL4AI_API_TOKEN, url = capabilityProbeUrl } = {}) {
+  if (!token) return { capability: "unproven", evidence: "CRAWL4AI_API_TOKEN is not set, so POST /md would answer 401" };
+  return probeWork(new URL("/md", target).toString(), {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ url }),
+    secrets: [token],
+    accept: (text) => text.trim()
+      ? { capability: "usable", evidence: `POST /md returned ${text.length} bytes of markdown` }
+      : { capability: "unproven", evidence: "POST /md returned an empty body" },
+  });
+}
+
+export async function probePlaywrightScrape(target, { url = capabilityProbeUrl } = {}) {
+  return probeWork(new URL("/scrape", target).toString(), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url }),
+    accept: (text) => isJson(text)
+      ? { capability: "usable", evidence: `POST /scrape rendered ${text.length} bytes` }
+      : { capability: "unproven", evidence: "POST /scrape returned a body that is not JSON" },
+  });
+}
+
+export async function probeScrape01Summary(target) {
+  return probeWork(new URL("/api/summary", target).toString(), {
+    accept: (text) => isJson(text)
+      ? { capability: "usable", evidence: `GET /api/summary returned ${text.length} bytes of JSON` }
+      : { capability: "unproven", evidence: "GET /api/summary returned a body that is not JSON" },
+  });
+}
+
+function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const capabilityProbes = {
+  "crawl4ai-md": probeCrawl4aiMd,
+  "playwright-scrape": probePlaywrightScrape,
+  "scrape01-summary": probeScrape01Summary,
+};
+
+// A layer that is not reachable cannot be capable, and a layer with no functional probe makes no claim.
+export async function probeCapability(entry, { liveness = "up", probed = true } = {}) {
+  const probe = entry.functional ? capabilityProbes[entry.functional] : null;
+  if (!probe) return { capability: "not-checked", evidence: "no functional probe defined for this layer" };
+  if (!probed) return { capability: "unproven", evidence: "not probed (--no-network)" };
+  if (liveness !== "up") return { capability: "unavailable", evidence: `not probed: liveness is ${liveness}` };
+  return probe(entry.target);
+}
+
 function probeTcp(target) {
   return new Promise((resolve) => {
     const split = target.lastIndexOf(":");
@@ -145,9 +226,9 @@ export async function runDoctor({ noNetwork = false } = {}) {
   }
 
   const results = await Promise.all(layers.map(async (entry) => {
-    if (noNetwork) return { ...entry, state: "missing", evidence: "not probed (--no-network)", consequence: entry.absence };
     let result;
-    if (entry.kind === "http") result = await probeHttp(entry.target);
+    if (noNetwork) result = { state: "missing", evidence: "not probed (--no-network)" };
+    else if (entry.kind === "http") result = await probeHttp(entry.target);
     else if (entry.kind === "mcp") result = await probeMcp(entry.target);
     else if (entry.kind === "tcp") result = await probeTcp(entry.target);
     else if (entry.kind === "command") result = await probeCommand(entry.target);
@@ -158,7 +239,8 @@ export async function runDoctor({ noNetwork = false } = {}) {
         ? { state: /^Up\b/.test(state) ? "up" : "down", evidence: state }
         : { state: "down", evidence: dockerFailure ? `docker ps failed: ${dockerFailure}` : "not present in docker ps" };
     }
-    return { ...entry, ...result, consequence: result.state === "up" ? "No capability lost." : entry.absence };
+    const capability = await probeCapability(entry, { liveness: result.state, probed: !noNetwork });
+    return { ...entry, ...result, capability: capability.capability, capabilityEvidence: capability.evidence, consequence: result.state === "up" ? "No capability lost." : entry.absence };
   }));
 
   const byId = Object.fromEntries(results.map((entry) => [entry.id, entry.state]));
@@ -198,9 +280,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (options.json) process.stdout.write(`${JSON.stringify({ results: selected, verdict }, null, 2)}\n`);
     else {
       const width = options.width;
-      for (const { id, layer, state, target, evidence, consequence } of selected) {
+      for (const { id, layer, state, target, evidence, consequence, capability, capabilityEvidence } of selected) {
+        const proven = capability && capability !== "not-checked" ? ` Capability ${capability}: ${capabilityEvidence}.` : "";
         // One probe, one physical line: a wrapped detail is what makes a narrow pane unreadable.
-        process.stdout.write(`${truncate(`${state.toUpperCase().padEnd(7)} ${id} [${layer}] ${target}: ${evidence}. ${consequence}`, width)}\n`);
+        process.stdout.write(`${truncate(`${state.toUpperCase().padEnd(7)} ${id} [${layer}] ${target}: ${evidence}.${proven} ${consequence}`, width)}\n`);
       }
       for (const line of wrapWords(verdict.line, width)) process.stdout.write(`${line}\n`);
     }

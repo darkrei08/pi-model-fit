@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "id": "pi-model-fit-skillopt-evidence",
+  "purpose": "Shape of the evidence record pi-model-fit keeps for one SkillOpt-Sleep dry-run, so a staged proposal is auditable without storing the runner streams.",
+  "producer": "scripts/skillopt.mjs (runSkillOptDryRun, parseSkillOptEvidence)",
+  "source": {
+    "command": ["<runner>", "dry-run", "--project", "<project>", "--source", "pi", "--target-skill-path", "<skill>", "--backend", "mock", "--json"],
+    "payload": [
+      "night",
+      "accepted",
+      "gate_action",
+      "no_edits_reason",
+      "baseline",
+      "candidate",
+      "n_tasks",
+      "n_sessions",
+      "n_accepted_edits",
+      "n_rejected_edits",
+      "gate_no_regression",
+      "staging_dir",
+      "staged_skills",
+      "adopted",
+      "notes"
+    ]
+  },
+  "states": {
+    "status": ["OK", "FAILED", "UNAVAILABLE"],
+    "note": "OK means the runner answered with a dry-run payload. FAILED means it answered with an error payload, exited non-zero, timed out, or emitted no JSON. UNAVAILABLE means no runner was found."
+  },
+  "fields": {
+    "schemaVersion": "number, this schema's version",
+    "status": "OK | FAILED | UNAVAILABLE",
+    "ok": "boolean, true only for status OK",
+    "action": "string, always dry-run",
+    "night": "number | null, engine night counter",
+    "accepted": "boolean | null, whether the gate accepted the candidate",
+    "gateAction": "string | null, the gate's own verdict label",
+    "baseline": "number | null, held-out baseline score",
+    "candidate": "number | null, held-out candidate score",
+    "tasks": "number | null, mined tasks replayed",
+    "sessions": "number | null, harvested sessions",
+    "acceptedEdits": "number | null, edits the gate accepted",
+    "rejectedEdits": "number | null, edits the gate rejected",
+    "gateNoRegression": "boolean | null, runner claim that the baseline did not regress",
+    "stagingDir": "string | null, staging directory relative to the project",
+    "stagedSkills": "string[], skill names staged, never adopted by this run",
+    "adopted": "boolean | null, false for a dry-run; a true value only echoes the runner claim",
+    "reason": "string | null, why the run failed or was unavailable; redacted",
+    "notes": "string[], runner notes, redacted"
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "ok",
+    "action",
+    "night",
+    "accepted",
+    "gateAction",
+    "baseline",
+    "candidate",
+    "tasks",
+    "sessions",
+    "acceptedEdits",
+    "rejectedEdits",
+    "gateNoRegression",
+    "stagingDir",
+    "stagedSkills",
+    "adopted",
+    "reason"
+  ],
+  "rules": [
+    "Never store runner stdout or stderr verbatim; keep only the mapped fields.",
+    "Redact bearer tokens, API keys, secrets and passwords before writing or printing evidence.",
+    "A staged proposal is not an adopted change: adopted records the runner claim only.",
+    "A failed or unavailable run keeps every measured field null rather than zero."
+  ]
+}
