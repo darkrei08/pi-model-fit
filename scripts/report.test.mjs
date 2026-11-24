@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
+const repoRoot = join(import.meta.dirname, "..");
+const reportOutDir = () => mkdtempSync(join(repoRoot, "reports", ".tmp-report-test-"));
+
 test("report derives role and matrix recommendations from current runtime routes", () => {
-  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-report-"));
+  const dir = reportOutDir();
   const output = join(dir, "report.md");
   try {
     const result = spawnSync(process.execPath, ["scripts/report.mjs", "--out", output], {
@@ -36,7 +39,8 @@ test("report follows the runtime role binding and normalizes suffixed role route
   const agentDir = join(dir, "agent");
   const rolesDir = join(agentDir, "pi-ext-roles", "roles");
   const binDir = join(dir, "bin");
-  const output = join(dir, "report.md");
+  const outDir = reportOutDir();
+  const output = join(outDir, "report.md");
   try {
     mkdirSync(rolesDir, { recursive: true });
     mkdirSync(binDir, { recursive: true });
@@ -80,7 +84,7 @@ test("report follows the runtime role binding and normalizes suffixed role route
     assert.match(report, /\| \*\*reviewer\*\* \| `cliproxyapi\/gpt-6\.2-sol` \| Pi-listed;/);
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
 
-    const jsonOutput = join(dir, "report.json");
+    const jsonOutput = join(outDir, "report.json");
     const jsonResult = spawnSync(process.execPath, ["scripts/report.mjs", "--json", "--out", jsonOutput], {
       encoding: "utf8",
       timeout: 180_000,
@@ -105,5 +109,40 @@ test("report follows the runtime role binding and normalizes suffixed role route
     assert.equal(inventoryRole.effort, "high");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("report refuses an output path outside a git worktree or installed skill directory", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-outside-"));
+  const output = join(dir, "report.md");
+  try {
+    const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--out", output], {
+      encoding: "utf8",
+      timeout: 180_000,
+    });
+    assert.notEqual(result.status, 0, "report must refuse an output path outside every allowed root");
+    assert.match(result.stderr, /outside a git worktree or installed skill directory/);
+    assert.equal(existsSync(output), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("report writes the default report inside the repository report directory", () => {
+  const date = new Date().toISOString().slice(0, 10);
+  const expected = join(repoRoot, "reports", `${date}.md`);
+  const preexisting = existsSync(expected);
+  try {
+    const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs")], {
+      encoding: "utf8",
+      timeout: 180_000,
+      cwd: tmpdir(),
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.match(result.stdout, new RegExp(`Report written to ${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    assert.equal(existsSync(expected), true);
+  } finally {
+    if (!preexisting) rmSync(expected, { force: true });
   }
 });
