@@ -6,8 +6,8 @@
 // Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json]
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { loadRoleGroupMap, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
@@ -369,9 +369,33 @@ ${renderBenchmarkMarkdown(benchmark)}
 const isJson = process.argv.includes("--json");
 const isStdout = process.argv.includes("--stdout");
 const outArgIndex = process.argv.indexOf("--out");
+const skillRoot = join(import.meta.dirname, "..");
 const targetPath = outArgIndex !== -1 && process.argv[outArgIndex + 1]
-  ? process.argv[outArgIndex + 1]
-  : join(import.meta.dirname, "..", "reports", `${dateStr}.md`);
+  ? resolve(process.argv[outArgIndex + 1])
+  : join(skillRoot, "reports", `${dateStr}.md`);
+
+// Reports belong to a controlled root: the git worktree of a local checkout, or an installed
+// skill directory. Any other --out path is refused instead of scattering local-only state.
+const isInside = (root, target) => {
+  const rel = relative(root, target);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+const gitRoot = (() => {
+  try {
+    return execFileSync("git", ["-C", skillRoot, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+})();
+const installedSkillRoot = existsSync(join(skillRoot, "SKILL.md")) ? skillRoot : null;
+const allowedRoots = [gitRoot, installedSkillRoot].filter(Boolean);
+if (!allowedRoots.some((root) => isInside(root, targetPath))) {
+  console.error(`report: refusing to write ${targetPath}: outside a git worktree or installed skill directory. Pass --out with a path inside the repository.`);
+  process.exit(1);
+}
 
 mkdirSync(dirname(targetPath), { recursive: true });
 
