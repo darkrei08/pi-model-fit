@@ -80,6 +80,13 @@ node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry 
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 ```
 
+`report.mjs` resolves its default target from the skill root, not the current
+directory: `reports/YYYY-MM-DD.md` beside `SKILL.md`. The default and any
+`--out` target must resolve inside the git worktree of a local checkout or an
+installed skill directory. Any other target is refused with exit status 1 and
+nothing is written, so a refresh cannot scatter report state outside the
+repository.
+
 `preflight.mjs` always invokes the full `pi --list-models` catalog without a
 pipe-separated filter. It writes a mode `0600` cache atomically, records only
 provider/model capability metadata, and marks provider/model routes as
