@@ -129,6 +129,16 @@ Quota status after the 2026-11-22 refresh: OpenCode Go remains the only domain w
 - Whether the GPT-6.2 and Gemini 4 Argon feedback survives a task-matched measurement; until then it drives no numeric cell.
 - Configuration application of 3a: the live matrix still routes authoring and operations work through `cliproxyapi/go/*`, so the 16.4K output ceiling still applies there.
 
+### 3d. Applied control-route substitution 2026-11-24
+
+Human authorization: "Implementa anche route". The control roles moved from `cliproxyapi/gemini-3.8-flash-high` to `cliproxyapi/gemini-4-hydrogen-xhigh`. Effort is embedded in the model id; no `:effort` suffix is appended. `gemini-3.8-flash-high` remains a dated fallback only until 2026-11-30. DeepSeek routes and all other role assignments are unchanged.
+
+| Target | Route:effort | Evidence state | Why | Overturned by |
+|---|---|---|---|---|
+| reviewer, oracle, security, verifier | `cliproxyapi/gemini-4-hydrogen-xhigh` | Pi-listed 2026-11-24; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN; 65.5K output | Only Gemini 4 route present in the live gateway catalog and Pi list; Antigravity removes Gemini 3.8 Flash on 2026-11-30 | measured failure or user-authorized replacement |
+
+Application surfaces: live `/root/.pi/agent/pi-ext-roles/settings.json`, live `/root/.pi/agent/settings.json` enabledModels, live `/root/.pi/agent/ha.json` reviewer primary, and dotenv canonical mirrors. Dotenv commit: `141b06e`.
+
 ## 4. How the table stays true
 
 The snapshot is a reading, not a source. Refresh it only through the research stack defined in [`research-toolchain.md`](research-toolchain.md), and only with the interactive comparison pages read in their real state: set the vendor's own filters, pick the same effort level on both sides, expand the same columns, then record the filter state next to the numbers. A comparison captured from a default page view is not comparable with one captured from a filtered view, and both must say which they were.

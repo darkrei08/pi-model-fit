@@ -35,7 +35,8 @@ The full 24-parameter registry is in `parameter-index.md`. These eight parameter
 
 | Model / route family | Context | Max output | API price in/out per 1M | Effort levels | Plan availability | Evidence gate | Verdict |
 |---|---:|---:|---|---|---|---|---|
-| `cliproxyapi/gemini-3.8-flash-high` | 1.0M | 65.5K | $0.75 / $3.75 | embedded high | Google paid plans via gateway | pi-listed, user-confirmed; entitlement/quota UNVERIFIED | KEEP reviewer/oracle/security/verifier |
+| `cliproxyapi/gemini-4-hydrogen-xhigh` | 1.0M | 65.5K | $1.50 / $7.50 | embedded xhigh | Google paid plans via gateway | pi-listed, user-confirmed; entitlement/quota UNVERIFIED | APPLIED to reviewer/oracle/security/verifier |
+| `cliproxyapi/gemini-3.8-flash-high` | 1.0M | 65.5K | $0.75 / $3.75 | embedded high | Google paid plans via gateway | pi-listed; entitlement/quota UNVERIFIED | dated fallback until 2026-11-30 |
 | Gemini 4 Argon | 1M unified budget | UNKNOWN (unified) | $2/$10 intro, $4/$20 from 2026-12-01 | catalog map UNKNOWN | Google AI Pro | catalog-listed; output UNRESOLVED | no replacement |
 | Gemini 4 Carbon / Neon | 1M | UNKNOWN | $2/$10 or $3/$15 | low/medium/high, xhigh on Neon | Ultra / Pro | catalog-listed | no replacement without measured probe |
 | `gpt-6.2-sol` | 1.05M vendor, 500K route cap | 128K | $2 / $10 | minimal to max | Codex Plus/Pro | catalog-listed; route/vendor conflict | no promotion |
