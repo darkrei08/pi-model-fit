@@ -8,3 +8,5 @@
 Added `.ai/` under the `ai-memory-kit` contract: `CONTEXT.md`, `conventions.md`, `directives.md`, `todo.md`, `problems.md`, `changelog.md`, `decisions/0001-wayfinder-implementation.md`, `manifest.yml` with `engram_name: pi-model-fit`. Reason: the evidence rules, domain ownership, backup contract, route authorization and memory arbitration existed only in sessions and wayfinder maps.
 
 The contract states that `.ai/` is authoritative and Engram is a cache, that evidence and decisions belong to this repository while runtime, secrets, and usage belong to the gateway stack, the store and the keeper, that backup is local restic plus a verified restore drill, and that the Gemini control-route substitution is the only route change currently authorized. `.engram/chunks/` is not populated yet; `aimem sync` is tracked in `.ai/todo.md`.
+
+- 2026-11-24: applied the authorized control-route substitution to `cliproxyapi/gemini-4-hydrogen-xhigh`, merged report/memory/research work units, and recorded Wayfinder implementation evidence.

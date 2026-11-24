@@ -1,0 +1,2542 @@
+[
+  {
+    "id": "gpt-6-chat-thinking",
+    "route": "cliproxyapi/gpt-6-chat-thinking",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-6.2-sol",
+    "route": "cliproxyapi/gpt-6.2-sol",
+    "providerType": "gateway",
+    "context": 500000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6.2-astra",
+    "route": "cliproxyapi/gpt-6.2-astra",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "cost": {
+          "input": 8,
+          "output": 40,
+          "cache_read": 0.4,
+          "cache_write": 10,
+          "tiers": [
+            {
+              "input": 16,
+              "output": 60,
+              "cache_read": 0.8,
+              "cache_write": 20,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 16,
+            "output": 60,
+            "cache_read": 0.8,
+            "cache_write": 20
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "cost": {
+          "input": 8,
+          "output": 40,
+          "cache_read": 0.4,
+          "cache_write": 10,
+          "tiers": [
+            {
+              "input": 16,
+              "output": 60,
+              "cache_read": 0.8,
+              "cache_write": 20,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 16,
+            "output": 60,
+            "cache_read": 0.8,
+            "cache_write": 20
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "cost": {
+          "input": 8,
+          "output": 40,
+          "cache_read": 0.4,
+          "cache_write": 10,
+          "tiers": [
+            {
+              "input": 16,
+              "output": 60,
+              "cache_read": 0.8,
+              "cache_write": 20,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 16,
+            "output": 60,
+            "cache_read": 0.8,
+            "cache_write": 20
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-17",
+        "lastUpdated": "2026-11-17"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6.1-terra",
+    "route": "cliproxyapi/gpt-6.1-terra",
+    "providerType": "gateway",
+    "context": 500000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6.1-terra",
+        "name": "GPT-6.1 Terra",
+        "cost": {
+          "input": 1,
+          "output": 5,
+          "cache_read": 0.05,
+          "cache_write": 1.25,
+          "tiers": [
+            {
+              "input": 2,
+              "output": 7.5,
+              "cache_read": 0.1,
+              "cache_write": 2.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 2,
+            "output": 7.5,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-10-26",
+        "lastUpdated": "2026-10-26"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-6.1-terra",
+        "name": "GPT-6.1 Terra",
+        "cost": {
+          "input": 1,
+          "output": 5,
+          "cache_read": 0.05,
+          "cache_write": 1.25,
+          "tiers": [
+            {
+              "input": 2,
+              "output": 7.5,
+              "cache_read": 0.1,
+              "cache_write": 2.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 2,
+            "output": 7.5,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-10-26",
+        "lastUpdated": "2026-10-26"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-6.1-terra",
+        "name": "GPT-6.1 Terra",
+        "cost": {
+          "input": 1,
+          "output": 5,
+          "cache_read": 0.05,
+          "cache_write": 1.25,
+          "tiers": [
+            {
+              "input": 2,
+              "output": 7.5,
+              "cache_read": 0.1,
+              "cache_write": 2.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 2,
+            "output": 7.5,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-10-26",
+        "lastUpdated": "2026-10-26"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6.1-sol",
+    "route": "cliproxyapi/gpt-6.1-sol",
+    "providerType": "gateway",
+    "context": 500000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6.1-sol",
+        "name": "GPT-6.1 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-29",
+        "lastUpdated": "2026-09-29"
+      },
+      {
+        "provider": "synthorai",
+        "id": "gpt-6.1-sol",
+        "name": "GPT-6.1 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-29",
+        "lastUpdated": "2026-09-29"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-6.1-sol",
+        "name": "GPT-6.1 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.2,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.2,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-29",
+        "lastUpdated": "2026-09-29"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6-astra",
+    "route": "cliproxyapi/gpt-6-astra",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6-astra",
+        "name": "GPT-6 Astra",
+        "cost": {
+          "input": 10,
+          "output": 50,
+          "cache_read": 1,
+          "cache_write": 12.5,
+          "tiers": [
+            {
+              "input": 20,
+              "output": 75,
+              "cache_read": 2,
+              "cache_write": 25,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 20,
+            "output": 75,
+            "cache_read": 2,
+            "cache_write": 25
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-04",
+        "lastUpdated": "2026-09-04"
+      },
+      {
+        "provider": "frogbot",
+        "id": "gpt-6-astra",
+        "name": "GPT-6 Astra",
+        "cost": {
+          "input": 10,
+          "output": 50,
+          "cache_read": 1,
+          "cache_write": 12.5
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-04",
+        "lastUpdated": "2026-09-04"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-6-astra",
+        "name": "GPT-6 Astra",
+        "cost": {
+          "input": 10,
+          "output": 50,
+          "cache_read": 1,
+          "cache_write": 12.5,
+          "tiers": [
+            {
+              "input": 20,
+              "output": 75,
+              "cache_read": 2,
+              "cache_write": 25,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 20,
+            "output": 75,
+            "cache_read": 2,
+            "cache_write": 25
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-04",
+        "lastUpdated": "2026-09-04"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6-sol",
+    "route": "cliproxyapi/gpt-6-sol",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6-sol",
+        "name": "GPT-6 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.4,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.4,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "synthorai",
+        "id": "gpt-6-sol",
+        "name": "GPT-6 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.4,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.4
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "frogbot",
+        "id": "gpt-6-sol",
+        "name": "GPT-6 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "cache_write": 2.5
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      }
+    ]
+  },
+  {
+    "id": "gpt-6-luna",
+    "route": "cliproxyapi/gpt-6-luna",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125,
+          "tiers": [
+            {
+              "input": 0.2,
+              "output": 0.75,
+              "cache_read": 0.02,
+              "cache_write": 0.25,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.2,
+            "output": 0.75,
+            "cache_read": 0.02,
+            "cache_write": 0.25
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "synthorai",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "tiers": [
+            {
+              "input": 0.2,
+              "output": 0.75,
+              "cache_read": 0.02,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.2,
+            "output": 0.75,
+            "cache_read": 0.02
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "frogbot",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      }
+    ]
+  },
+  {
+    "id": "gpt-5.6-sol",
+    "route": "cliproxyapi/gpt-5.6-sol",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-5.6-sol",
+        "name": "GPT-5.6 Sol",
+        "cost": {
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.4,
+          "cache_write": 5,
+          "tiers": [
+            {
+              "input": 8,
+              "output": 30,
+              "cache_read": 0.8,
+              "cache_write": 10,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 8,
+            "output": 30,
+            "cache_read": 0.8,
+            "cache_write": 10
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-5.6-sol",
+        "name": "GPT-5.6 Sol",
+        "cost": {
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.4,
+          "cache_write": 5,
+          "tiers": [
+            {
+              "input": 8,
+              "output": 30,
+              "cache_read": 0.8,
+              "cache_write": 10,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 8,
+            "output": 30,
+            "cache_read": 0.8,
+            "cache_write": 10
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "bumo",
+        "id": "gpt-5.6-sol",
+        "name": "GPT-5.6 Sol",
+        "cost": {
+          "input": 4.24,
+          "output": 21.2,
+          "cache_read": 0.424,
+          "cache_write": 5.3,
+          "tiers": [
+            {
+              "input": 8.48,
+              "output": 31.8,
+              "cache_read": 0.848,
+              "cache_write": 10.6,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 8.48,
+            "output": 31.8,
+            "cache_read": 0.848,
+            "cache_write": 10.6
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      }
+    ]
+  },
+  {
+    "id": "gpt-5.6-terra",
+    "route": "cliproxyapi/gpt-5.6-terra",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-5.6-terra",
+        "name": "GPT-5.6 Terra",
+        "cost": {
+          "input": 2,
+          "output": 12,
+          "cache_read": 0.2,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 18,
+              "cache_read": 0.4,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 18,
+            "cache_read": 0.4,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-5.6-terra",
+        "name": "GPT-5.6 Terra",
+        "cost": {
+          "input": 2,
+          "output": 12,
+          "cache_read": 0.2,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 18,
+              "cache_read": 0.4,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 18,
+            "cache_read": 0.4,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "bumo",
+        "id": "gpt-5.6-terra",
+        "name": "GPT-5.6 Terra",
+        "cost": {
+          "input": 2.12,
+          "output": 12.72,
+          "cache_read": 0.212,
+          "cache_write": 2.65,
+          "tiers": [
+            {
+              "input": 4.24,
+              "output": 19.08,
+              "cache_read": 0.424,
+              "cache_write": 5.3,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4.24,
+            "output": 19.08,
+            "cache_read": 0.424,
+            "cache_write": 5.3
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      }
+    ]
+  },
+  {
+    "id": "gpt-5.6-luna",
+    "route": "cliproxyapi/gpt-5.6-luna",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-5.6-luna",
+        "name": "GPT-5.6 Luna",
+        "cost": {
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write": 0.25,
+          "tiers": [
+            {
+              "input": 0.4,
+              "output": 1.8,
+              "cache_read": 0.04,
+              "cache_write": 0.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.4,
+            "output": 1.8,
+            "cache_read": 0.04,
+            "cache_write": 0.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gpt-5.6-luna",
+        "name": "GPT-5.6 Luna",
+        "cost": {
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write": 0.25,
+          "tiers": [
+            {
+              "input": 0.4,
+              "output": 1.8,
+              "cache_read": 0.04,
+              "cache_write": 0.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.4,
+            "output": 1.8,
+            "cache_read": 0.04,
+            "cache_write": 0.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      },
+      {
+        "provider": "opencode-go",
+        "id": "gpt-5.6-luna",
+        "name": "GPT-5.6 Luna",
+        "cost": {
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write": 0.25,
+          "tiers": [
+            {
+              "input": 0.4,
+              "output": 1.8,
+              "cache_read": 0.04,
+              "cache_write": 0.5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.4,
+            "output": 1.8,
+            "cache_read": 0.04,
+            "cache_write": 0.5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-07-09",
+        "lastUpdated": "2026-07-09"
+      }
+    ]
+  },
+  {
+    "id": "codex-auto-review",
+    "route": "cliproxyapi/codex-auto-review",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": 128000,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "beam-free",
+    "route": "cliproxyapi/beam-free",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "beam-free",
+        "name": "Beam Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-05",
+        "lastUpdated": "2026-10-16"
+      },
+      {
+        "provider": "opencode",
+        "id": "beam-free",
+        "name": "Beam Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-05",
+        "lastUpdated": "2026-10-16"
+      }
+    ]
+  },
+  {
+    "id": "go/beam-free",
+    "route": "cliproxyapi/go/beam-free",
+    "providerType": "opencode-go",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "beam-free",
+        "name": "Beam Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-05",
+        "lastUpdated": "2026-10-16"
+      },
+      {
+        "provider": "opencode",
+        "id": "beam-free",
+        "name": "Beam Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-05",
+        "lastUpdated": "2026-10-16"
+      }
+    ]
+  },
+  {
+    "id": "claude-opus-4-6-thinking",
+    "route": "cliproxyapi/claude-opus-4-6-thinking",
+    "providerType": "gateway",
+    "context": 200000,
+    "maxOutput": 64000,
+    "effort": [],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "claude-sonnet-4-6",
+    "route": "cliproxyapi/claude-sonnet-4-6",
+    "providerType": "gateway",
+    "context": 200000,
+    "maxOutput": 64000,
+    "effort": [],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "anthropic",
+    "prices": [
+      {
+        "provider": "anthropic",
+        "id": "claude-sonnet-4-6",
+        "name": "Claude Sonnet 4.6",
+        "cost": {
+          "input": 3,
+          "output": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-02-17",
+        "lastUpdated": "2026-03-13"
+      },
+      {
+        "provider": "frogbot",
+        "id": "claude-sonnet-4-6",
+        "name": "Claude Sonnet 4.6",
+        "cost": {
+          "input": 3,
+          "output": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        },
+        "limit": {
+          "context": 200000,
+          "output": 128000
+        },
+        "releaseDate": "2026-02-17",
+        "lastUpdated": "2026-03-13"
+      },
+      {
+        "provider": "concentrate",
+        "id": "claude-sonnet-4-6",
+        "name": "Claude Sonnet 4.6",
+        "cost": {
+          "input": 3,
+          "output": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-02-17",
+        "lastUpdated": "2026-03-13"
+      }
+    ]
+  },
+  {
+    "id": "deepseek-v4-pro",
+    "route": "cliproxyapi/deepseek-v4-pro",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "cost": {
+          "input": 0.66,
+          "output": 1.98,
+          "cache_read": 0.022
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-04-24",
+        "lastUpdated": "2026-04-24"
+      },
+      {
+        "provider": "deepseek",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "cost": {
+          "input": 0.66,
+          "output": 1.98,
+          "reasoning": 1.98,
+          "cache_read": 0.022
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "releaseDate": "2026-08-13",
+        "lastUpdated": "2026-08-22"
+      },
+      {
+        "provider": "synthorai",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro 0813",
+        "cost": {
+          "input": 1.32,
+          "output": 3.96,
+          "cache_read": 0.132
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 393216
+        },
+        "releaseDate": "2026-08-13",
+        "lastUpdated": "2026-08-22"
+      }
+    ]
+  },
+  {
+    "id": "go/deepseek-v4-pro",
+    "route": "cliproxyapi/go/deepseek-v4-pro",
+    "providerType": "opencode-go",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "cost": {
+          "input": 0.66,
+          "output": 1.98,
+          "cache_read": 0.022
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-04-24",
+        "lastUpdated": "2026-04-24"
+      },
+      {
+        "provider": "deepseek",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "cost": {
+          "input": 0.66,
+          "output": 1.98,
+          "reasoning": 1.98,
+          "cache_read": 0.022
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 393216
+        },
+        "releaseDate": "2026-08-13",
+        "lastUpdated": "2026-08-22"
+      },
+      {
+        "provider": "synthorai",
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro 0813",
+        "cost": {
+          "input": 1.32,
+          "output": 3.96,
+          "cache_read": 0.132
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 393216
+        },
+        "releaseDate": "2026-08-13",
+        "lastUpdated": "2026-08-22"
+      }
+    ]
+  },
+  {
+    "id": "deepseek-v4.1-flash",
+    "route": "cliproxyapi/deepseek-v4.1-flash",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "cost": {
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.003
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-10-17",
+        "lastUpdated": "2026-10-17"
+      },
+      {
+        "provider": "synthorai",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "cost": {
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.006
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 393216
+        },
+        "releaseDate": "2026-09-10",
+        "lastUpdated": "2026-09-10"
+      },
+      {
+        "provider": "alibaba-token-plan",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-09-10",
+        "lastUpdated": "2026-09-10"
+      }
+    ]
+  },
+  {
+    "id": "go/deepseek-v4.1-flash",
+    "route": "cliproxyapi/go/deepseek-v4.1-flash",
+    "providerType": "opencode-go",
+    "context": 1048576,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "cost": {
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.003
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-10-17",
+        "lastUpdated": "2026-10-17"
+      },
+      {
+        "provider": "synthorai",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "cost": {
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.006
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 393216
+        },
+        "releaseDate": "2026-09-10",
+        "lastUpdated": "2026-09-10"
+      },
+      {
+        "provider": "alibaba-token-plan",
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 384000
+        },
+        "releaseDate": "2026-09-10",
+        "lastUpdated": "2026-09-10"
+      }
+    ]
+  },
+  {
+    "id": "gemini-3-flash",
+    "route": "cliproxyapi/gemini-3-flash",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65536,
+    "effort": [
+      "minimal",
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode",
+    "prices": [
+      {
+        "provider": "opencode",
+        "id": "gemini-3-flash",
+        "name": "Gemini 3 Flash",
+        "cost": {
+          "input": 0.5,
+          "output": 3,
+          "cache_read": 0.05
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2025-12-17",
+        "lastUpdated": "2025-12-17"
+      },
+      {
+        "provider": "neon",
+        "id": "gemini-3-flash",
+        "name": "Gemini 3 Flash Preview",
+        "cost": {
+          "input": 0.5,
+          "output": 3,
+          "cache_read": 0.05,
+          "input_audio": 1
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2025-12-17",
+        "lastUpdated": "2025-12-17"
+      }
+    ]
+  },
+  {
+    "id": "gemini-3.1-flash-image",
+    "route": "cliproxyapi/gemini-3.1-flash-image",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "minimal",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "google",
+    "prices": [
+      {
+        "provider": "google",
+        "id": "gemini-3.1-flash-image",
+        "name": "Nano Banana 2",
+        "cost": {
+          "input": 0.5,
+          "output": 3
+        },
+        "limit": {
+          "context": 131072,
+          "output": 32768
+        },
+        "releaseDate": "2026-05-28",
+        "lastUpdated": "2026-05-28"
+      },
+      {
+        "provider": "google-vertex",
+        "id": "gemini-3.1-flash-image",
+        "name": "Nano Banana 2",
+        "cost": {
+          "input": 0.5,
+          "output": 3,
+          "cache_read": 0.05
+        },
+        "limit": {
+          "context": 131072,
+          "output": 32768
+        },
+        "releaseDate": "2026-05-28",
+        "lastUpdated": "2026-05-28"
+      },
+      {
+        "provider": "aihubmix",
+        "id": "gemini-3.1-flash-image",
+        "name": "Nano Banana 2",
+        "cost": {
+          "input": 0.5,
+          "output": 3
+        },
+        "limit": {
+          "context": 131072,
+          "output": 32768
+        },
+        "releaseDate": "2026-05-28",
+        "lastUpdated": "2026-05-28"
+      }
+    ]
+  },
+  {
+    "id": "gemini-3.1-flash-lite",
+    "route": "cliproxyapi/gemini-3.1-flash-lite",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65535,
+    "effort": [
+      "minimal",
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "google",
+    "prices": [
+      {
+        "provider": "google",
+        "id": "gemini-3.1-flash-lite",
+        "name": "Gemini 3.1 Flash Lite",
+        "cost": {
+          "input": 0.25,
+          "output": 1.5,
+          "cache_read": 0.025,
+          "input_audio": 0.5
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-05-07",
+        "lastUpdated": "2026-05-07"
+      },
+      {
+        "provider": "llmgateway",
+        "id": "gemini-3.1-flash-lite",
+        "name": "Gemini 3.1 Flash Lite",
+        "cost": {
+          "input": 0.25,
+          "output": 1.5,
+          "cache_read": 0.025,
+          "cache_write": 0.08333
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-05-07",
+        "lastUpdated": "2026-05-07"
+      },
+      {
+        "provider": "google-vertex",
+        "id": "gemini-3.1-flash-lite",
+        "name": "Gemini 3.1 Flash Lite",
+        "cost": {
+          "input": 0.25,
+          "output": 1.5,
+          "cache_read": 0.025,
+          "input_audio": 0.5
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-05-07",
+        "lastUpdated": "2026-05-07"
+      }
+    ]
+  },
+  {
+    "id": "gemini-3.5-flash-lite",
+    "route": "cliproxyapi/gemini-3.5-flash-lite",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65535,
+    "effort": [
+      "minimal",
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "google",
+    "prices": [
+      {
+        "provider": "google",
+        "id": "gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash Lite",
+        "cost": {
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03,
+          "input_audio": 0.3
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-07-21",
+        "lastUpdated": "2026-07-21"
+      },
+      {
+        "provider": "concentrate",
+        "id": "gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash Lite",
+        "cost": {
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-07-21",
+        "lastUpdated": "2026-07-21"
+      },
+      {
+        "provider": "dothoosh",
+        "id": "gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash Lite",
+        "cost": {
+          "input": 0.385001,
+          "output": 3.208337,
+          "cache_read": 0.038502
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 65536
+        },
+        "releaseDate": "2026-07-21",
+        "lastUpdated": "2026-07-21"
+      }
+    ]
+  },
+  {
+    "id": "gemini-3.8-flash-high",
+    "route": "cliproxyapi/gemini-3.8-flash-high",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65536,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gemini-3.8-flash-tiered",
+    "route": "cliproxyapi/gemini-3.8-flash-tiered",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65536,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gemini-4-hydrogen-xhigh",
+    "route": "cliproxyapi/gemini-4-hydrogen-xhigh",
+    "providerType": "gateway",
+    "context": 1048576,
+    "maxOutput": 65536,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-image-1.5",
+    "route": "cliproxyapi/gpt-image-1.5",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-image-1.5",
+        "name": "gpt-image-1.5",
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
+        "limit": {
+          "context": 0,
+          "input": 0,
+          "output": 0
+        },
+        "releaseDate": "2025-11-25",
+        "lastUpdated": "2025-11-25"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-image-1.5",
+        "name": "GPT-Image-1.5",
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2025-11-25",
+        "lastUpdated": "2025-11-25"
+      },
+      {
+        "provider": "aihubmix",
+        "id": "gpt-image-1.5",
+        "name": "GPT-Image-1.5",
+        "cost": {
+          "input": 5,
+          "output": 10
+        },
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2025-11-25",
+        "lastUpdated": "2025-11-25"
+      }
+    ]
+  },
+  {
+    "id": "gpt-image-2",
+    "route": "cliproxyapi/gpt-image-2",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-image-2",
+        "name": "gpt-image-2",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "input": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-04-21",
+        "lastUpdated": "2026-04-21"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-image-2",
+        "name": "GPT-Image-2",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-04-21",
+        "lastUpdated": "2026-04-21"
+      },
+      {
+        "provider": "aihubmix",
+        "id": "gpt-image-2",
+        "name": "GPT-Image-2",
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-04-21",
+        "lastUpdated": "2026-04-21"
+      }
+    ]
+  },
+  {
+    "id": "gpt-image-2.5",
+    "route": "cliproxyapi/gpt-image-2.5",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-image-2.5-flare",
+    "route": "cliproxyapi/gpt-image-2.5-flare",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "azure-cognitive-services",
+    "prices": [
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-image-2.5-flare",
+        "name": "GPT Image 2.5 Flare",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      },
+      {
+        "provider": "aihubmix",
+        "id": "gpt-image-2.5-flare",
+        "name": "GPT Image 2.5 Flare",
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      },
+      {
+        "provider": "azure",
+        "id": "gpt-image-2.5-flare",
+        "name": "GPT Image 2.5 Flare",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      }
+    ]
+  },
+  {
+    "id": "gpt-image-2.5-sunburst",
+    "route": "cliproxyapi/gpt-image-2.5-sunburst",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "azure-cognitive-services",
+    "prices": [
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-image-2.5-sunburst",
+        "name": "GPT Image 2.5 Sunburst",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      },
+      {
+        "provider": "aihubmix",
+        "id": "gpt-image-2.5-sunburst",
+        "name": "GPT Image 2.5 Sunburst",
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      },
+      {
+        "provider": "azure",
+        "id": "gpt-image-2.5-sunburst",
+        "name": "GPT Image 2.5 Sunburst",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
+        },
+        "releaseDate": "2026-09-08",
+        "lastUpdated": "2026-09-08"
+      }
+    ]
+  },
+  {
+    "id": "gpt-image-2.6",
+    "route": "cliproxyapi/gpt-image-2.6",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-image-2.6-flare",
+    "route": "cliproxyapi/gpt-image-2.6-flare",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-image-2.6-sunburst",
+    "route": "cliproxyapi/gpt-image-2.6-sunburst",
+    "providerType": "gateway",
+    "context": 272000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "gpt-oss-120b-medium",
+    "route": "cliproxyapi/gpt-oss-120b-medium",
+    "providerType": "gateway",
+    "context": 114000,
+    "maxOutput": 32768,
+    "effort": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": null,
+    "prices": []
+  },
+  {
+    "id": "go/iceman-contributor-free",
+    "route": "cliproxyapi/go/iceman-contributor-free",
+    "providerType": "opencode-go",
+    "context": 262144,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "iceman-contributor-free",
+        "name": "Iceman Contributor Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 262144,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-24",
+        "lastUpdated": "2026-10-24"
+      }
+    ]
+  },
+  {
+    "id": "iceman-contributor-free",
+    "route": "cliproxyapi/iceman-contributor-free",
+    "providerType": "gateway",
+    "context": 262144,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "opencode-go",
+    "prices": [
+      {
+        "provider": "opencode-go",
+        "id": "iceman-contributor-free",
+        "name": "Iceman Contributor Free",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0
+        },
+        "limit": {
+          "context": 262144,
+          "output": 131072
+        },
+        "releaseDate": "2026-10-24",
+        "lastUpdated": "2026-10-24"
+      }
+    ]
+  }
+]
