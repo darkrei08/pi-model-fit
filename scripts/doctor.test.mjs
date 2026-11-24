@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeVerdict, layers, parseDockerPs, probeAgentReach, probeHttp, probeMcp, runDoctor } from "./doctor.mjs";
+import { capabilityProbes, computeVerdict, layers, parseDockerPs, probeAgentReach, probeCapability, probeCrawl4aiMd, probeHttp, probeMcp, probePlaywrightScrape, probeScrape01Summary, runDoctor } from "./doctor.mjs";
 
 test("parses container states from docker ps output", () => {
   assert.deepEqual(parseDockerPs([
@@ -108,4 +108,110 @@ test("missing Agent Reach binary is reported as missing, not up", async () => {
   const error = Object.assign(new Error("spawn agent-reach ENOENT"), { code: "ENOENT" });
   const result = await probeAgentReach({ enabled: "1", execImpl: async () => { throw error; } });
   assert.deepEqual(result, { state: "missing", evidence: "Agent Reach binary not found on PATH" });
+});
+
+function withFetch(stub, run) {
+  const original = globalThis.fetch;
+  globalThis.fetch = stub;
+  return run().finally(() => { globalThis.fetch = original; });
+}
+
+test("only Crawl4AI, Playwright and Scrape01 declare a capability probe", () => {
+  const functional = Object.fromEntries(layers.filter((entry) => entry.functional).map((entry) => [entry.id, entry.functional]));
+  assert.deepEqual(functional, { crawl4ai: "crawl4ai-md", "playwright-chromium": "playwright-scrape", scrape01: "scrape01-summary" });
+  assert.equal(layers.find((entry) => entry.id === "crawl4ai").target, "http://127.0.0.1:11235/health");
+});
+
+test("Crawl4AI capability stays unproven without a token and sends no request", async () => {
+  let calls = 0;
+  const result = await withFetch(async () => { calls += 1; return { status: 200, text: async () => "# ok" }; }, () => probeCrawl4aiMd("http://127.0.0.1:11235", { token: "" }));
+  assert.equal(result.capability, "unproven");
+  assert.match(result.evidence, /CRAWL4AI_API_TOKEN/);
+  assert.equal(calls, 0);
+});
+
+test("authenticated Crawl4AI POST /md proves the layer usable without printing the token", async () => {
+  const seen = [];
+  const result = await withFetch(async (url, init) => {
+    seen.push({ url, init });
+    return { status: 200, text: async () => "# Example Domain\n\nillustrative content" };
+  }, () => probeCrawl4aiMd("http://127.0.0.1:11235", { token: "t0ken-value" }));
+  assert.equal(result.capability, "usable");
+  assert.equal(seen[0].url, "http://127.0.0.1:11235/md");
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(seen[0].init.headers.authorization, "Bearer t0ken-value");
+  assert.equal(JSON.parse(seen[0].init.body).url, "https://example.com");
+  assert.doesNotMatch(result.evidence, /t0ken-value/);
+});
+
+test("a rejected Crawl4AI token is unproven, not usable", async () => {
+  const result = await withFetch(async () => ({ status: 401, text: async () => "Authentication required" }), () => probeCrawl4aiMd("http://127.0.0.1:11235", { token: "t0ken-value" }));
+  assert.equal(result.capability, "unproven");
+  assert.match(result.evidence, /HTTP 401/);
+});
+
+test("a probe failure message never leaks the token", async () => {
+  const result = await withFetch(async () => { throw new Error("connect failed for Bearer t0ken-value"); }, () => probeCrawl4aiMd("http://127.0.0.1:11235", { token: "t0ken-value" }));
+  assert.equal(result.capability, "unproven");
+  assert.doesNotMatch(result.evidence, /t0ken-value/);
+});
+
+test("Playwright capability comes from POST /scrape, not from /health", async () => {
+  const seen = [];
+  const result = await withFetch(async (url, init) => {
+    seen.push({ url, init });
+    return { status: 200, text: async () => JSON.stringify({ title: "Example Domain", content: "<h1>Example</h1>" }) };
+  }, () => probePlaywrightScrape("http://127.0.0.1:3000"));
+  assert.equal(result.capability, "usable");
+  assert.equal(seen[0].url, "http://127.0.0.1:3000/scrape");
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(JSON.parse(seen[0].init.body).url, "https://example.com");
+});
+
+test("a Playwright /scrape endpoint that does not exist is unproven", async () => {
+  const result = await withFetch(async () => ({ status: 404, text: async () => "not found" }), () => probePlaywrightScrape("http://127.0.0.1:3000"));
+  assert.equal(result.capability, "unproven");
+  assert.match(result.evidence, /HTTP 404/);
+});
+
+test("Scrape01 capability comes from GET /api/summary", async () => {
+  const seen = [];
+  const result = await withFetch(async (url, init) => {
+    seen.push({ url, init });
+    return { status: 200, text: async () => JSON.stringify({ datasets: [] }) };
+  }, () => probeScrape01Summary("http://127.0.0.1:8787"));
+  assert.equal(result.capability, "usable");
+  assert.equal(seen[0].url, "http://127.0.0.1:8787/api/summary");
+  assert.equal(seen[0].init.method, "GET");
+});
+
+test("a Scrape01 summary response that is not JSON is unproven", async () => {
+  const result = await withFetch(async () => ({ status: 200, text: async () => "<html>dashboard</html>" }), () => probeScrape01Summary("http://127.0.0.1:8787"));
+  assert.equal(result.capability, "unproven");
+  assert.match(result.evidence, /not JSON/);
+});
+
+test("a layer whose liveness is down is never reported usable", async () => {
+  let calls = 0;
+  const result = await withFetch(async () => { calls += 1; return { status: 200, text: async () => "{}" }; }, () => probeCapability({ functional: "scrape01-summary", target: "http://127.0.0.1:8787" }, { liveness: "down" }));
+  assert.equal(result.capability, "unavailable");
+  assert.match(result.evidence, /liveness/i);
+  assert.equal(calls, 0);
+});
+
+test("a layer without a functional probe reports no capability claim", async () => {
+  const result = await probeCapability({ target: "http://127.0.0.1:3002" }, { liveness: "up" });
+  assert.equal(result.capability, "not-checked");
+  assert.match(result.evidence, /no functional probe/);
+  assert.deepEqual(Object.keys(capabilityProbes).sort(), ["crawl4ai-md", "playwright-scrape", "scrape01-summary"]);
+});
+
+test("--no-network separates liveness from capability and still probes nothing", async () => {
+  const { results } = await runDoctor({ noNetwork: true });
+  for (const id of ["crawl4ai", "playwright-chromium", "scrape01"]) {
+    const row = results.find((entry) => entry.id === id);
+    assert.equal(row.state, "missing");
+    assert.equal(row.capability, "unproven");
+    assert.match(row.capabilityEvidence, /not probed/);
+  }
 });
