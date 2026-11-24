@@ -1,0 +1,33 @@
+# .ai/manifest.yml — declarative memory manifest
+# Read by `aimem bootstrap`. Human-facing and diffable. No secrets here.
+schema: 1
+
+project:
+  # Engram derives the project name from the checkout directory basename, which
+  # breaks in isolated worktrees. Pin the canonical name here.
+  engram_name: pi-model-fit
+
+memory:
+  markdown_root: .ai       # human source of truth (authoritative)
+  engram_chunks: .engram   # machine-readable cache derived from .ai/
+
+sync:
+  transport: git           # git (default, offline, zero-infra)
+  cloud:
+    enabled: false         # opt-in only
+    server: ""             # ENGRAM_CLOUD_SERVER when enabled
+    project: ""            # project slug enrolled with `engram cloud enroll`
+
+# Local, NON-committed state to (re)generate at bootstrap.
+regenerate:
+  - name: engram-cache
+    what: "Rehydrate ~/.engram from committed .engram/chunks/"
+    how: "engram sync --import (run automatically by aimem bootstrap)"
+
+# Secrets are NEVER committed. This repository holds none: credentials belong to
+# the store domain (`auth.json`, `ha.json`) and to the operator environment.
+secrets: []
+
+staleness:
+  # Memory entries older than this are advisory-only; confirm against code.
+  review_after_days: 180
