@@ -22,12 +22,12 @@ S7. Delivery boundary: data-research-stack repair remains committed locally but 
 
 ## Tasks
 
-T1 | S1,S3,S5 | parent inline | in_progress | install pinned npm prebuilt and Rust toolchain, verify doctor and version
-T2 | S1,S4 | parent inline | pending | register global MCP server and verify registration without exposing secrets
-T3 | S1,S2,S5,S6 | parent inline + developer | pending | add reusable scan/report pipeline and dotenv setup integration
-T4 | S1,S2 | parent inline | pending | enumerate all local Git repos, run doctor/scan safely and collect optimization candidates
-T5 | S1,S2 | parent inline | pending | write dated report with candidates for pi-model-fit and pi-herdr-orchestration
-T6 | S1-S7 | parent inline | pending | tests, config checks, commits where authorized and final report
+T1 | S1,S3,S5 | parent inline | done | fast-anything 0.7.0 and rustc 1.88.0 installed and verified per L4; evidence commit `eca1c28`
+T2 | S1,S4 | parent inline | done | global MCP server registered, rechecked connected per L4, still listed in `/root/.pi/agent/mcp.json`; evidence commit `eca1c28`
+T3 | S1,S2,S5,S6 | parent inline + developer | done | `scripts/fast-anything.mjs` and its tests in worktree commit `dbdb30a` (branch `perf/fast-anything-integration`, unmerged)
+T4 | S1,S2 | parent inline | done | 15 worktrees enumerated and scanned, per-repo commits in L6; scan evidence in `dbdb30a`
+T5 | S1,S2 | parent inline | done | `reports/2026-11-22-fast-anything-scan.md` in worktree commit `dbdb30a`
+T6 | S1-S7 | parent inline | done | GGA PASS on every worktree commit (L6) and independent verifier PASS (L8), both recorded in `eca1c28`; no push or PR was requested
 
 ## Log
 

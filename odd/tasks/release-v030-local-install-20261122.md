@@ -18,7 +18,7 @@ T2 | S1-S5 | parent inline | done | ODD ledger created before first source write
 T3 | S3 | parent inline | done | tag v0.3.0 and GitHub release published at da08ff8; pushed
 T4 | S4 | parent inline | done | Skills CLI installed v0.3.0; installed SKILL.md/README/scripts hash-identical to repo
 T5 | S5 | parent inline | done | setup_env.sh pinned v0.3.0, docs updated, live settings canonical refs restored
-T6 | S1,S4,S5 | parent inline | in_progress | push pending, needs human authorization: 2b58bc7 is not on origin/main (origin/main da08ff8)
+T6 | S1,S4,S5 | parent inline | done | push completed: `2b58bc7` is an ancestor of `origin/main` (verified in the complete-model-research ledger L5); npm registry publication stays NOT RUN per L3
 
 ## Log
 

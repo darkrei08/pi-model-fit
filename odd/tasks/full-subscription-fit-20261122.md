@@ -29,7 +29,7 @@ S10. Evidence rules from SKILL.md and playbook: keep catalog-listed, Pi-listed, 
 ## Tasks
 
 T1 | S1-S10 | parent inline | done | open ODD ledger before first write and map the fit stack
-T2 | S1,S3-S5 | parent inline | in_progress | run local fit stack: doctor, preflight, inventory, plan, quota, usage, catalog, matrix, opencode-go and CLIProxyAPI catalogs
+T2 | S1,S3-S5 | parent inline | done | full stack run per L4 (doctor, inventory, plan, usage, drift, sync and both catalogs); commit `53206bf`
 T3 | S3,S6,S7,S10 | delegated researcher + parent | done | official sources, feedback, version regressions and vekexasia research saved in source index and report
 T4 | S8 | parent inline | done | plan-first directive added to SKILL.md, prompt and installed copy; hashes identical
 T5 | S2-S7 | parent inline + verifier | done | DeepSeek flash/pro and free fallback choices, Gemini control route and GPT/Gemini rollbacks recorded in canon and allowances

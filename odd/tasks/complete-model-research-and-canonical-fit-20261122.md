@@ -25,7 +25,7 @@ T2 | S1,S3 | delegated researcher + parent | done | Bladebro v4.8.3 installed wi
 T3 | S3 | delegated researcher + parent | done | 24 models researched, 29 source records saved in source index and report
 T4 | S4 | parent inline + verifier | done | control roles set to cliproxyapi/gemini-3.8-flash-high in canon, aliases, HA and dotenv checkers
 T5 | S5 | parent inline + verifier | done | developer/tests-expert moved to direct opencode-go/deepseek-v4.1-flash:high with verified 384K output
-T6 | S1-S5 | parent inline | in_progress | committed and reviewed main work units; two dotenv fixes remain blocked by GGA findings outside this decision scope
+T6 | S1-S5 | parent inline | blocked | main work units are committed and reviewed (L10), but the two dotenv fixes are still uncommitted: `git -C /root/git/personale/dotenv status --short` lists `setup_env.sh`, `pi/agent/extensions/model-preflight.mjs` and `model-preflight.test.mjs` modified, and the GGA findings in L10/L11 stay outside this scope
 
 ## Log
 
