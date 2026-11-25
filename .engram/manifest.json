@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "chunks": [
+    {
+      "id": "152f8f38",
+      "created_by": "root",
+      "created_at": "2026-10-24T08:32:56.224155026Z",
+      "sessions": 39,
+      "memories": 53,
+      "prompts": 0
+    },
+    {
+      "id": "4cb738c3",
+      "created_by": "root",
+      "created_at": "2026-11-25T14:22:47.799900383Z",
+      "sessions": 70,
+      "memories": 210,
+      "prompts": 0
+    }
+  ]
+}
