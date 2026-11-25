@@ -121,6 +121,8 @@ After editing, run JSON parsing, `preflight`, `inventory`, `matrix --table --ali
 
 Durable task directives live in [`directives/`](directives). This repository had no dedicated directive folder, so that folder is the declared home for new directives. [`directives/cliproxyapi-live-sync.md`](directives/cliproxyapi-live-sync.md) defines live CLIProxyAPI detection and the price/model sync; run `node scripts/cliproxyapi-sync.mjs` before changing a route, and keep its dated output under `references/gateway-sync/`. Cost, benchmark and quota criteria stay in the Prompt System references (`prompts/model-fit-refresh.md`, `references/comparison-canon.md`, `references/plan-quota-matrix.md`).
 
+Repository memory, when a root has `.ai/`, is checked by `node scripts/memory-arbitration.mjs [root]`. It reports a `CONTRADICTION` for a precedence or authoritative-root claim that disagrees with `.ai/decisions/`, and for a decision the directives or conventions cite but do not have. Exit 0 means the memory agrees, 1 means a contradiction, 2 means no `.ai/` at that root. The check is read-only: it does not rewrite memory, and it does not own runtime compaction.
+
 ## Commands
 
 These prompt templates ship in [`prompts/`](prompts) and are linked into the active harness prompt directory. They are deterministic entry points over the scripts above; they never mutate aliases, roles or credentials.

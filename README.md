@@ -22,6 +22,7 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
 - `scripts/opencode-go-fit.mjs` reads a configured, authenticated CLIProxyAPI `/v1/models` endpoint, filters free OpenCode Go entries, and scores them against the Pi role rubric without changing consumer defaults.
 - `scripts/cliproxyapi-catalog.mjs` reads the authenticated gateway catalog, normalizes every upstream provider family, and reports exact gateway routes, limits, prices, modalities, and evidence gates without changing consumer defaults.
+- `scripts/memory-arbitration.mjs [root]` checks the repository memory for contradictions: it compares the arbitration precedence and the authoritative memory root claimed by `.ai/decisions/` against `.ai/directives.md`, `.ai/conventions.md` and `.ai/CONTEXT.md`, and flags a cited decision that does not exist. Exit 0 when the memory agrees, 1 with one `CONTRADICTION <kind>` line per disagreement, 2 when the root has no `.ai/`. It reads memory only and rewrites nothing.
 
 ## Commands
 
@@ -78,6 +79,7 @@ node scripts/inventory.mjs --table           # role view without a model in the 
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
 node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
+node scripts/memory-arbitration.mjs          # .ai/ decisions vs directives/conventions; exit 1 on contradiction
 ```
 
 `report.mjs` resolves its default target from the skill root, not the current
