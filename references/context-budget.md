@@ -2,6 +2,10 @@
 
 Treat model context and output token limits as finite, measurable runtime constraints. Measure effective limits for the exact `provider/model` before recommending a model for an agent role; never infer limits from marketing names or upstream family claims.
 
+## Compaction Ownership
+
+Compaction belongs to the runtime, not to this skill. The Pi runtime and the `@router-for-me/pi-cliproxyapi-provider` extension own the trigger, the reserve, the message-history rewrite and the WebSocket reset; this repository only computes and documents the numbers, so a recommendation states the reserve a role needs and never claims that anything here compacts, schedules or verifies a session. An operator who observes a missing or mistimed compaction raises it against the runtime, not against these references.
+
 ## Core Formula and Compaction Trigger
 
 For runtimes running Pi or `@router-for-me/pi-cliproxyapi-provider`, automatic proactive compaction triggers when:

@@ -16,3 +16,5 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-25: confirmed the release note Non verificato state and residual risk; no push, tag, release, live probe, backup write or OAuth login was performed.
 
 - 2026-11-25: published the v0.4.1 release cycle with verified gateway/price refresh, real restic backup plus restore drill, clean-session 132/132 suite, today report, and explicit non-verified OAuth/Gemini probe state. npm publish failed because this repository has no package.json; v0.4.0 was not rewritten.
+
+- 2026-11-25: cleared the draft-era memory debt. The v0.4.1 note is cited as published (tag on `origin`), the restore drill is cited with its date, command, dump and restic snapshot, the stale `.ai/` draft worktree is recorded as superseded by merge `7be1cfc`, and runtime compaction is declared out of scope here: `AGENTS.md` now requires reading `.ai/manifest.yml` before an Engram write.
