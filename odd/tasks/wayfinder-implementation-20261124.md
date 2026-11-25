@@ -26,7 +26,8 @@ T4 | S1 | workflow pi-model-fit doctor/skills | doctor health probes, SkillOpt e
 T5 | S2,S7 | parent | apply canonical control-route substitution with backups | done | commit: dotenv 141b06e; canon docs this branch
 T6 | S3,S4 | workflow gateway stack | memory drift, backup timer/drill, keeper queue, OAuth normalizer | done | commit: 073123b
 T7 | S5,S6 | workflow setup-ai memory | first-class ai-memory module and CLI hardening | done | commit: b5fd996
-T8 | S1,S2,S3,S4,S5,S6 | parent verifier | quality gates and report | commit: pending
+T8 | S1,S2,S3,S4,S5,S6 | parent verifier | quality gates and report | done | verifier PASS 8/8, run f9a49d33-e335-4e07-b7aa-0140cd640833
+T9 | S1 | parent | local merge and release note | done | commit: this release-cycle commit
 
 ## Log
 
@@ -40,3 +41,4 @@ L7. T4 hardened doctor capability probes, SkillOpt evidence parsing and SKILL.md
 L8. T5 applied the authorized control-route substitution: reviewer/oracle/security/verifier now use `cliproxyapi/gemini-4-hydrogen-xhigh`; live settings, enabledModels, reviewer HA primary and dotenv mirrors updated with backups. Dotenv commit 141b06e passed GGA and 4/4 focused tests. DeepSeek unchanged.
 L9. T6 delivered local restic backup wrapper, restore drill and isolated OAuth login in cliproxy-stack commit 073123b; real restore drill PASS, 14/14 focused tests. T7 delivered setup-ai ai-memory module in commit b5fd996; full container matrix 7/7 PASS.
 L10. Work-unit branches merged into `docs/v040-model-indexes`. Remaining work is final quality gates, independent verification and delivery report.
+L11. Release cycle: merged `docs/v040-model-indexes` into local `main` with `git merge --ff-only`; added `RELEASE_NOTES.md` for a local `v0.4.1` draft and recorded the Non verificato state. No push, tag, GitHub release, live probe, backup-local write or OAuth login was performed.
