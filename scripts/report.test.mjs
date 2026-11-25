@@ -132,7 +132,7 @@ test("report refuses an output path outside a git worktree or installed skill di
 test("report writes the default report inside the repository report directory", () => {
   const date = new Date().toISOString().slice(0, 10);
   const expected = join(repoRoot, "reports", `${date}.md`);
-  const preexisting = existsSync(expected);
+  const original = existsSync(expected) ? readFileSync(expected) : null;
   try {
     const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs")], {
       encoding: "utf8",
@@ -143,6 +143,9 @@ test("report writes the default report inside the repository report directory", 
     assert.match(result.stdout, new RegExp(`Report written to ${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     assert.equal(existsSync(expected), true);
   } finally {
-    if (!preexisting) rmSync(expected, { force: true });
+    //NOTE: a dated report is tracked state; restore it so a suite run leaves the worktree clean.
+    if (original) writeFileSync(expected, original);
+    else rmSync(expected, { force: true });
   }
+  if (original) assert.deepEqual(readFileSync(expected), original, "the suite must leave a preexisting dated report byte-identical");
 });
