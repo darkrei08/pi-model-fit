@@ -1,8 +1,6 @@
-# Release note corrente
+# v0.4.1
 
-Versione: `v0.4.1` - draft locale, senza tag e senza GitHub release.
-
-La release pubblicata `v0.4.0` resta invariata e continua a puntare a `eca1c28`. Questa nota descrive il lavoro confluito localmente in `main` dopo `v0.4.0`.
+Release data: 2026-11-25 (UTC). `v0.4.0` non e stato riscritto: il tag annotato resta `9bc4600` e punta al commit `eca1c28`.
 
 ## Contenuto
 
@@ -15,35 +13,33 @@ La release pubblicata `v0.4.0` resta invariata e continua a puntare a `eca1c28`.
 - Route DeepSeek invariate: `opencode-go/deepseek-v4.1-flash:high` per scout, developer e tests-expert; `opencode-go/deepseek-v4-pro:high` per architect, debugger, release e sre.
 - Work unit correlati completati nei repository collegati: backup locale e restore drill in `cliproxy-stack`; modulo `ai-memory` first-class in `setup-ai`; specchio configurazione e guardrail aggiornati in `dotenv`.
 
-## Commits inclusi
+## Verificato
 
-- `pi-model-fit`: `e8448e8`, `0078154`, `a442d6a`, `46a587a`, `9de5bc5`, `3853553` e i merge dei work unit.
-- `dotenv`: `141b06e`.
-- `cliproxy-stack`: `073123b`.
-- `setup-ai`: `b5fd996`.
-
-## Verifiche locali
-
-- `pi-model-fit`: `node --test scripts/*.test.mjs` PASS, 132/132.
+- `pi-model-fit`: `node --test scripts/*.test.mjs` PASS, 132/132, eseguito in sessione Piagent pulita con workflow `clean-session-full-suite`.
+- `pi-model-fit`: `git diff --check` PASS; controlli contrattuali focalizzati 21/21 PASS.
 - `dotenv`: `node --test tests/medium-effort-policy.test.mjs` PASS, 4/4.
 - `cliproxy-stack`: `node --test scripts/local-ops.test.mjs` PASS, 14/14; restore drill reale PASS.
 - `setup-ai`: `bash tests/container-matrix.sh` PASS, matrice container 7/7.
-- Verifier indipendente: PASS 8/8, run `f9a49d33-e335-4e07-b7aa-0140cd640833`.
+- Verifier indipendente precedente: PASS 8/8, run `f9a49d33-e335-4e07-b7aa-0140cd640833`.
+- Refresh gateway: `docker compose pull` ha aggiornato CLIProxyAPI e PostgreSQL ma e uscito 18 tentando di pullare `cpa-usage-keeper:local`, immagine locale; `docker compose up -d` e il force-recreate del Keeper sono riusciti. Gateway HTTP 200 e Keeper HTTP 200.
+- Refresh prezzi: `node scripts/cliproxyapi-sync.mjs` ha scritto `references/gateway-sync/2026-11-25/` con 38 modelli e 27 price match. `node scripts/prices.mjs --json` ha completato con fonti models.dev, LiteLLM e Pi.dev/opencode-go ok; Pi.dev/google-antigravity HTTP 404.
+- Backup reale: ruolo PostgreSQL `backup` creato con grant aggiuntivi sulle sequenze; `./scripts/backup-local.sh` exit 0, dump `data/backups/keeper-20261125T080251Z.dump`, snapshot restic `01fa0ff4`, retention 30 daily.
+- Restore drill reale: `./scripts/restore-drill.sh` exit 0, 2216 file verificati, dump e GitStore config restaurati dall'ultimo snapshot.
+- Report di oggi: `reports/2026-11-25.md` generato con 28 modelli CLIProxyAPI mappati, 21 ruoli e matrice GGA.
 
 ## Non verificato
 
-- Procedi: Non verificato - Inferenza live sulle nuove route Gemini 4.
-- Procedi: Non verificato - Esecuzione reale di backup-local.sh con scrittura in data/**.
-- Procedi: Non verificato - Login OAuth reale con account attivo.
-- Procedi: Non verificato - Windows e macOS nativi per setup-ai: solo container matrix Linux eseguita.
-- Release/tag v0.4.1: differito perché fuori dallo scope approvato della mappa.
+- Inferenza live su `cliproxyapi/gemini-4-hydrogen-xhigh`: due probe sequentiali con timeout, nessuna risposta assistant.
+- Login OAuth reale con account attivo: cinque tentativi Antigravity; il browser non raggiunge `localhost:51121` e il callback incollato e arrivato dopo il timeout del CLI.
+- Windows e macOS nativi per `setup-ai`: solo container matrix Linux eseguita.
+- Entitlement, quota e latenza per le route catalogate restano sconosciuti.
 
-## Stato consegna
+## Pubblicazione e limiti
 
-Nessun blocco operativo per merge e release note.
+- `npm publish` NON RUN: il repository non ha `package.json` e il comando e fallito con `ENOENT`. La distribuzione resta Git tag piu Skills CLI, come da evidenza preesistente.
+- Tag annotato `v0.4.0` e GitHub release `v0.4.0` non modificati.
+- Nessun file `.env`, token, chiave o password e stato stampato o committato.
 
-Ho saltato push, tag, GitHub release, probe live, backup reale e login OAuth. Non eseguo quelle azioni.
+## Rischio residuo
 
-Rischio residuo: la configurazione live è già sulla nuova route Gemini 4. Il codice e le note di rilascio non sono ancora pubblicati.
-
-Nessun push eseguito. Il merge in `main` è locale e i commit dei repository collegati restano sui rispettivi branch locali. La release `v0.4.0` non è stata riscritta.
+La configurazione live e gia sulla nuova route Gemini 4, ma il probe di inferenza e andato in timeout: il codice puo essere pubblicato mentre l'entitlement e la salute della route restano non dimostrati.

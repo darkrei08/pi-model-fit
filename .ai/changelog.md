@@ -14,3 +14,5 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-24: merged the Wayfinder release branch into local `main` and added `RELEASE_NOTES.md` for an untagged `v0.4.1` draft with the Non verificato state.
 
 - 2026-11-25: confirmed the release note Non verificato state and residual risk; no push, tag, release, live probe, backup write or OAuth login was performed.
+
+- 2026-11-25: published the v0.4.1 release cycle with verified gateway/price refresh, real restic backup plus restore drill, clean-session 132/132 suite, today report, and explicit non-verified OAuth/Gemini probe state. npm publish failed because this repository has no package.json; v0.4.0 was not rewritten.
