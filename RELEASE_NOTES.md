@@ -32,12 +32,18 @@ La release pubblicata `v0.4.0` resta invariata e continua a puntare a `eca1c28`.
 
 ## Non verificato
 
-- Inferenza live sulle nuove route Gemini 4.
-- Esecuzione reale di backup-local.sh con scrittura in data/**.
-- Login OAuth reale con account attivo.
-- Windows e macOS nativi per setup-ai: solo container matrix Linux eseguita.
+- Procedi: Non verificato - Inferenza live sulle nuove route Gemini 4.
+- Procedi: Non verificato - Esecuzione reale di backup-local.sh con scrittura in data/**.
+- Procedi: Non verificato - Login OAuth reale con account attivo.
+- Procedi: Non verificato - Windows e macOS nativi per setup-ai: solo container matrix Linux eseguita.
 - Release/tag v0.4.1: differito perché fuori dallo scope approvato della mappa.
 
 ## Stato consegna
+
+Nessun blocco operativo per merge e release note.
+
+Ho saltato push, tag, GitHub release, probe live, backup reale e login OAuth. Non eseguo quelle azioni.
+
+Rischio residuo: la configurazione live è già sulla nuova route Gemini 4. Il codice e le note di rilascio non sono ancora pubblicati.
 
 Nessun push eseguito. Il merge in `main` è locale e i commit dei repository collegati restano sui rispettivi branch locali. La release `v0.4.0` non è stata riscritta.
