@@ -4,7 +4,7 @@
 
 ## Open
 
-- [ ] Populate and commit `.engram/chunks/` with `aimem sync`. Until then `.ai/` is the only durable layer and a fresh clone rehydrates nothing.
+- [x] Populate and commit `.engram/chunks/` with `aimem sync`. Delivered in `6815a5c`: `.engram/manifest.json` and two chunk files are tracked, so a fresh clone rehydrates the cache contract.
 - [x] Current release note added in `RELEASE_NOTES.md`; `v0.4.0` tag and GitHub release remain unchanged.
 - [x] `RELEASE_NOTES.md` holds the published `v0.4.1` note, not a draft: annotated tag `v0.4.1` (`9fdf29c`) points at `98e9057` and is on `origin`, so the evidence delta is public. `v0.4.0` stays annotated tag `9bc4600` on commit `eca1c28` and was not rewritten.
 - [x] Backup restore drill cited (evidence owned by the gateway stack domain): 2026-11-25, `./scripts/backup-local.sh` then `./scripts/restore-drill.sh` in `cliproxy-stack`, exit 0, dump `data/backups/keeper-20261125T080251Z.dump`, restic snapshot `01fa0ff4` tagged `dump:20261125T080251Z` and present in `data/backups/restic-repo`. The drill script ships in `cliproxy-stack` commit `073123b`; this repository only records the result.
@@ -12,7 +12,7 @@
 
 ## Tech debt
 
-- [ ] Memory arbitration is prose only; a `aimem` check that flags an ADR/`.ai/` contradiction would make it testable.
+- [x] Memory arbitration is prose only; a `aimem` check that flags an ADR/`.ai/` contradiction would make it testable. Delivered in `46db7b9` as `scripts/memory-arbitration.mjs` with `scripts/memory-arbitration.test.mjs`, cited by `README.md` and `SKILL.md`; `node scripts/memory-arbitration.mjs` exits 0 with no contradiction recorded in the memory files.
 - [ ] Engram project naming depends on the checkout basename; `worktree-*` checkouts resolve to a different name unless `manifest.yml` is read. `AGENTS.md` now requires reading it before an Engram write; paid off when the rule proves itself in a worktree session.
 
 ## Out of scope
