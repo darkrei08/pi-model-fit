@@ -33,6 +33,7 @@ S12. "Non considerare un controllo riuscito senza verificare l’output dei coma
 - T1 (S1-S6): Map the repository, configured tooling, main flows, prior audit evidence, and coverage gaps. Commit: f9e96e0.
 - T2 (S7-S10): Reproduce confirmed bugs and apply only narrow fixes with regression tests. Commit: f9e96e0.
 - T3 (S11-S12): Rerun focused and full checks, independent verification, and report unresolved risks. Commit: f9e96e0.
+- T4 (S11-S12): Close the remaining verification gaps without changing package-publication scope: rerun full container/report checks with Pi runtime and catalog state, rerun the scratch differential where the shell guard permits, record exact commands and outcomes, and keep unavailable checks explicitly UNVERIFIED. Route: follow-up verification; commit: pending.
 
 ## Log
 
@@ -47,3 +48,5 @@ L4. Narrow fixes added regression tests: nested price unwrapping and `go/` recog
 L5. Verification evidence: host `npm test` 143/143, `npm run package:check`, `git diff --check`, and `npm pack --dry-run --json` privacy scan passed. Focused regression tests and width tests passed in Node 22 Bookworm and Alpine containers. `lint`, `typecheck`, and `build` are not configured; `tsc` is unavailable. Full container suite report tests remain environment-dependent because they need Pi runtime/catalog state; read-only mounts also fail tests that intentionally write reports.
 
 L6. The independent verifier was blocked by the shell guard while attempting a scratch differential run and was closed; no independent-agent PASS is claimed.
+
+L7. Remote issue inspection found no exact audit follow-up ticket in `darkrei08/pi-model-fit`; issue #49 remains the exact package-publication ticket and was not duplicated. T4 is therefore recorded as a local follow-up ticket for the remaining audit verification gaps; no code or package-publication files were changed.
