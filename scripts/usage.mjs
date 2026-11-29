@@ -69,54 +69,60 @@ function* readLines(path) {
   }
 }
 
+function* sessionFiles(root) {
+  const pending = [root];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) pending.push(path);
+      else if (entry.isFile() && entry.name.endsWith(".jsonl")) yield path;
+    }
+  }
+}
+
 export function collectUsage({ sessionsDir, days = 30, now = Date.now() } = {}) {
   const dir = sessionsDir ?? join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"), "sessions");
   const cutoff = now - days * 24 * HOUR;
   const routes = {};
   let files = 0;
   let entries = 0;
-  let projectDirs = [];
   try {
-    projectDirs = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    if (!statSync(dir).isDirectory()) return { dir, days, files: 0, entries: 0, routes: [], domains: {}, missing: true };
   } catch {
     return { dir, days, files: 0, entries: 0, routes: [], domains: {}, missing: true };
   }
-  for (const projectDir of projectDirs) {
+  for (const path of sessionFiles(dir)) {
     if (files >= MAX_FILES) break;
-    const projectPath = join(dir, projectDir.name);
-    let names = [];
     try {
-      names = readdirSync(projectPath).filter((name) => name.endsWith(".jsonl"));
+      if (statSync(path).mtimeMs < cutoff) continue;
     } catch {
       continue;
     }
-    for (const name of names) {
-      if (files >= MAX_FILES) break;
-      const path = join(projectPath, name);
+    files += 1;
+    for (const line of readLines(path)) {
+      let entry;
       try {
-        if (statSync(path).mtimeMs < cutoff) continue;
+        entry = JSON.parse(line);
       } catch {
         continue;
       }
-      files += 1;
-      for (const line of readLines(path)) {
-        let entry;
-        try {
-          entry = JSON.parse(line);
-        } catch {
-          continue;
-        }
-        const message = entry?.message;
-        if (message?.role !== "assistant" || !message.usage || !message.model) continue;
-        const timestamp = Date.parse(entry.timestamp ?? message.timestamp ?? "");
-        if (!Number.isFinite(timestamp) || timestamp < cutoff) continue;
-        entries += 1;
-        const route = `${message.provider ?? "unknown"}/${message.model}`;
-        const record = (routes[route] ??= { route, ...empty(), windows: windowCells() });
-        add(record, message.usage);
-        for (const [name, span] of windows) {
-          if (timestamp >= now - span) add(record.windows[name], message.usage);
-        }
+      const message = entry?.message;
+      if (message?.role !== "assistant" || !message.usage || !message.model) continue;
+      const timestamp = Date.parse(entry.timestamp ?? message.timestamp ?? "");
+      if (!Number.isFinite(timestamp) || timestamp < cutoff) continue;
+      entries += 1;
+      const route = `${message.provider ?? "unknown"}/${message.model}`;
+      const record = (routes[route] ??= { route, ...empty(), windows: windowCells() });
+      add(record, message.usage);
+      for (const [name, span] of windows) {
+        if (timestamp >= now - span) add(record.windows[name], message.usage);
       }
     }
   }
@@ -197,7 +203,7 @@ const fitColumns = [
 ];
 
 export function renderUsage(usage, allowances, width = terminalWidth(), plans = {}) {
-  if (usage.missing) return `No session logs found at ${usage.dir}.`;
+  if (usage.missing) return wrapWords(`No session logs found at ${usage.dir}.`, width).join("\n");
   const lines = wrapWords(`Observed usage: last ${usage.days} days, ${usage.files} session files, ${usage.entries} assistant messages (${usage.dir}).`, width);
   const cache = (record) => {
     const total = record.input + record.cacheRead;

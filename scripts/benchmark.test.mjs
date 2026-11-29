@@ -45,6 +45,32 @@ test("builds a fail-closed static benchmark without pretending inference ran", (
   assert.equal(snapshot.benchmarks.inference.status, "NOT RUN");
 });
 
+test("empty route evidence is unknown rather than a correctness pass", () => {
+  const snapshot = buildBenchmarkSnapshot({
+    inventory: { roles: [], aliases: {}, modelsMetadata: {} },
+    preflight: { models: [] },
+    history: { files: [], previous: [], missingVersions: 0 },
+    now: "2026-10-21T12:00:00.000Z",
+  });
+  assert.deepEqual(snapshot.routes, []);
+  assert.equal(snapshot.benchmarks.correctness.status, "UNKNOWN");
+});
+
+test("role-specific output floors allow the summarizer policy", () => {
+  const snapshot = buildBenchmarkSnapshot({
+    inventory: {
+      roles: [{ role: "summarizer", model: "provider/summarizer" }],
+      aliases: {},
+      modelsMetadata: { "provider/summarizer": { provider: "provider", context: "128K", maxOut: "8K" } },
+    },
+    preflight: { models: [{ id: "provider/summarizer" }] },
+    history: { files: [], previous: [], missingVersions: 0 },
+    now: "2026-10-21T12:00:00.000Z",
+  });
+  assert.equal(snapshot.routes[0].context.status, "PASS");
+  assert.equal(snapshot.benchmarks.correctness.status, "PASS");
+});
+
 test("loads current and two prior dated reports and reports missing history explicitly", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-history-"));
   writeFileSync(join(dir, "2026-10-19.md"), "# Model Evaluation & Role Fit Report (2026-10-19)\n| **developer** | `old/model` | medium |\n");

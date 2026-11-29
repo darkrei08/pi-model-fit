@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +43,13 @@ export function comparePrices(local, matches, statuses, peak = null) {
 const dollars = (input, output) => input == null || output == null ? "—" : `$${Number(input).toFixed(2)}/$${Number(output).toFixed(2)}`;
 const columns = ["Model", "Local $ in/out", "models.dev", "LiteLLM", "pi.dev", "Verdict"];
 const cell = (value) => String(value ?? "—").replace(/\|/g, "\\|");
+
+export function findRoleSource(piDirectory) {
+  for (const source of ["pi-ext-roles", "pi-extensible-workflows"]) {
+    if (existsSync(join(piDirectory, source, "roles"))) return source;
+  }
+  return null;
+}
 
 export function buildPriceRows({ inventory, allowances = allowanceData, catalogs }) {
   const uniqueModels = new Map();
@@ -92,7 +99,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const safePiDir = mkdtempSync(join(tmpdir(), "pi-model-fit-inventory-"));
     let inventory;
     try {
-      symlinkSync(join(piDir, "pi-ext-roles"), join(safePiDir, "pi-ext-roles"), "dir");
+      const source = findRoleSource(piDir);
+      if (source) symlinkSync(join(piDir, source), join(safePiDir, source), "dir");
       inventory = JSON.parse(execFileSync("node", [join(root, "inventory.mjs")], {
         cwd: dirname(root), encoding: "utf8", env: { ...process.env, PI_CODING_AGENT_DIR: safePiDir }, stdio: ["ignore", "pipe", "pipe"],
       }));
