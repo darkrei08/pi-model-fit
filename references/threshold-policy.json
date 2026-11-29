@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-29",
+  "source": "references/threshold-policy.json",
+  "defaults": {
+    "contextFloor": 200000,
+    "compactContextFloor": 128000,
+    "researchContextFloor": 272000,
+    "outputFloor": 32768,
+    "preferredOutput": 64000,
+    "lightOutputFloor": 16384,
+    "reserveFloor": 16384,
+    "triggerTarget": 0.85,
+    "triggerFloor": 0.8
+  },
+  "roles": {
+    "scout": { "context": 200000, "output": 16000, "effort": "low", "needsReasoning": false },
+    "developer": { "context": 200000, "output": 32768, "effort": "medium", "needsReasoning": false },
+    "tests-expert": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "reviewer": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "oracle": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "researcher": { "context": 272000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "architect": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "security": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "debugger": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "verifier": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "market-researcher": { "context": 272000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "marketing-strategist": { "context": 272000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "sre": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "release": { "context": 200000, "output": 32768, "effort": "high", "needsReasoning": true },
+    "summarizer": { "context": 128000, "output": 8000, "effort": "low", "needsReasoning": false }
+  },
+  "floorRoles": ["developer", "tests-expert", "reviewer", "oracle", "security", "verifier"],
+  "localOrchestration": {
+    "status": "LOCAL OPERATIONAL POLICY",
+    "maxContextTokens": 300000,
+    "targetTriggerTokens": 276000,
+    "minimumTriggerTokens": 256000,
+    "precedence": ["reserveTokens", "compactPercent", "compactAtTokens"],
+    "source": "pi-herdr-orchestration/config/context-window.json"
+  },
+  "reporting": {
+    "advisoryFormat": "ADVISORY <parameter> <observed> <recommended> <source>",
+    "thresholdFailure": "ADVISORY"
+  },
+  "sources": [
+    { "id": "pi-compaction", "url": "https://docs.pi.dev/latest/compaction", "accessed": "2026-11-29", "states": "compaction formula and reserveTokens default" },
+    { "id": "pi-vcc", "url": "https://pi.dev/packages/%40monotykamary/pi-vcc", "accessed": "2026-11-29", "states": "compactPercent and compactAtTokens precedence" },
+    { "id": "local-rubric", "url": "references/rubric.md", "accessed": "2026-11-29", "states": "role context and output recommendations" },
+    { "id": "local-orchestration", "url": "pi-herdr-orchestration/config/context-window.json", "accessed": "2026-11-29", "states": "local operational ceiling and trigger target" }
+  ]
+}

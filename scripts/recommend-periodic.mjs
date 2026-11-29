@@ -4,8 +4,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadThresholdPolicy } from "./threshold-policy.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const thresholdPolicy = loadThresholdPolicy();
 const ROLE_TYPE = {
   scout: "scout",
   developer: "developer", "data-engineer": "developer", debugger: "developer", qa: "developer",
@@ -18,8 +20,8 @@ const ROLE_TYPE = {
 const CONTROL_ROLES = new Set(["reviewer", "oracle", "verifier", "security"]);
 const WRITER_ROLES = Object.keys(ROLE_TYPE).filter((role) => !CONTROL_ROLES.has(role));
 const RUBRIC_ROLES = new Set(["scout", "developer", "tests-expert", "reviewer", "oracle", "researcher", "architect", "security", "sre", "release", "summarizer"]);
-const CONTROL_MIN_CONTEXT = 200000;
-const CONTROL_MIN_OUTPUT = 32768;
+const CONTROL_MIN_CONTEXT = thresholdPolicy.defaults.contextFloor;
+const CONTROL_MIN_OUTPUT = thresholdPolicy.defaults.outputFloor;
 const MEASUREMENT_DATE = "2026-11-21";
 const WEIGHTS = [
   ["Official vendor model and pricing pages", "1.00", "OpenAI, Anthropic, Google, OpenCode", "defines vendor context, output, effort and list price"],

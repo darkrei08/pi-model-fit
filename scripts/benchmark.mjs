@@ -6,8 +6,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { compareHistory, loadHistory } from "./history.mjs";
 import { normalizeRoleRoutes } from "./role-routes.mjs";
-import { ROLE_REQUIREMENTS } from "./opencode-go-fit.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
+import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
 
 export function parseTokenCount(value) {
   const match = String(value ?? "").trim().match(/^(\d+(?:\.\d+)?)\s*([KkMm])?$/);
@@ -16,14 +16,14 @@ export function parseTokenCount(value) {
   return Math.round(Number(match[1]) * multiplier);
 }
 
-const defaultRequirements = { context: 200_000, output: 32_000 };
-const roleRequirements = new Map(ROLE_REQUIREMENTS.map(({ role, context, output }) => [role, { context, output }]));
+const thresholdPolicy = loadThresholdPolicy();
+const defaultRequirements = { context: thresholdPolicy.defaults.contextFloor, output: thresholdPolicy.defaults.outputFloor };
 
 function budget(meta, requirements = defaultRequirements) {
   const context = parseTokenCount(meta?.context);
   const maxOut = parseTokenCount(meta?.maxOut);
   if (!context || !maxOut) return { status: "UNKNOWN", context, maxOut, reserve: null, trigger: null };
-  const reserve = Math.max(maxOut, 16_384);
+  const reserve = Math.max(maxOut, thresholdPolicy.defaults.reserveFloor);
   return { status: context >= requirements.context && maxOut >= requirements.output ? "PASS" : "FAIL", context, maxOut, reserve, trigger: context - reserve };
 }
 
@@ -48,7 +48,7 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
   const routes = routeRows(inventory, preflight).map((row) => {
     const meta = inventory.modelsMetadata?.[row.model];
     const requirements = row.source.startsWith("role:")
-      ? roleRequirements.get(row.source.slice("role:".length))
+      ? roleRequirement(thresholdPolicy, row.source.slice("role:".length))
       : undefined;
     const context = budget(meta, requirements);
     return {
@@ -78,7 +78,7 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
     routes,
     benchmarks: {
       correctness: { status: correctnessStatus, method: "exact route shape, provider identity, and role-specific context/output policy" },
-      contextSafety: { status: routes.length && routes.every((row) => row.context.status === "PASS") ? "PASS" : "UNKNOWN", method: "role-specific context/output requirements, reserve >= max(maxOut, 16384)" },
+      contextSafety: { status: routes.length && routes.every((row) => row.context.status === "PASS") ? "PASS" : "UNKNOWN", method: `role-specific context/output requirements, reserve >= max(maxOut, ${thresholdPolicy.defaults.reserveFloor})` },
       efficiency: { status: "NOT RUN", reason: "requires an authorized inference workload" },
       latency: { status: "NOT RUN", reason: "requires an authorized inference workload" },
       inference: { status: "NOT RUN", reason: "no inference request was authorized" },

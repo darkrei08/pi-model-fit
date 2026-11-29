@@ -17,7 +17,8 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `references/comparison-table.md` is the durable subscription-tier and model-family comparison table; per-route canonical values stay in `references/comparison-canon.md`.
 - `scripts/sources.mjs` derives its public catalog URLs from `references/source-index.json` and fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
 - `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, cross-checks aliases and roles against the three public catalogs, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
-- `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
+- `references/threshold-policy.json` is the single machine-readable home for context, output, reserve and trigger defaults. Edit this file or pass `--threshold-policy PATH` to `report.mjs`; do not duplicate defaults in code.
+- `references/context-budget.md` specifies context window measurement, reserve calculation formulas, and proactive compaction handling; numeric defaults live in `references/threshold-policy.json`.
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
 - `scripts/opencode-go-fit.mjs` reads a configured, authenticated CLIProxyAPI `/v1/models` endpoint, filters free OpenCode Go entries, and scores them against the Pi role rubric without changing consumer defaults.
@@ -121,7 +122,8 @@ node scripts/inventory.mjs   # installed and logged-in providers, usable models,
 node scripts/plan.mjs        # OpenAI and Anthropic plan
 node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
-node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
+node scripts/report.mjs      # cross-check catalogs and save reports/YYYY-MM-DD.md; accepts --threshold-policy PATH
+node scripts/threshold-policy.mjs  # validate the canonical threshold policy
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/cliproxyapi-catalog.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
@@ -133,9 +135,11 @@ node --test scripts/sources.test.mjs          # source-index schema and URL wiri
 node scripts/doctor.mjs                      # research stack availability and verdict
 node scripts/inventory.mjs --table           # role view without a model in the loop
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
+node scripts/health-probe.mjs --json          # one bounded no-tool probe per canonical primary; exit 2 on UNKNOWN
 node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 node scripts/memory-arbitration.mjs          # .ai/ decisions vs directives/conventions; exit 1 on contradiction
+node scripts/skill-parity.mjs                # compare repo tracked tree vs deployed skill; --refresh copies repo -> deployed
 ```
 
 `report.mjs` resolves its default target from the skill root, not the current
