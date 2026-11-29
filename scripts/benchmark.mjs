@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { compareHistory, loadHistory } from "./history.mjs";
 import { normalizeRoleRoutes } from "./role-routes.mjs";
+import { ROLE_REQUIREMENTS } from "./opencode-go-fit.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
 
 export function parseTokenCount(value) {
@@ -15,12 +16,15 @@ export function parseTokenCount(value) {
   return Math.round(Number(match[1]) * multiplier);
 }
 
-function budget(meta) {
+const defaultRequirements = { context: 200_000, output: 32_000 };
+const roleRequirements = new Map(ROLE_REQUIREMENTS.map(({ role, context, output }) => [role, { context, output }]));
+
+function budget(meta, requirements = defaultRequirements) {
   const context = parseTokenCount(meta?.context);
   const maxOut = parseTokenCount(meta?.maxOut);
   if (!context || !maxOut) return { status: "UNKNOWN", context, maxOut, reserve: null, trigger: null };
   const reserve = Math.max(maxOut, 16_384);
-  return { status: context >= 200_000 && maxOut >= 32_000 ? "PASS" : "FAIL", context, maxOut, reserve, trigger: context - reserve };
+  return { status: context >= requirements.context && maxOut >= requirements.output ? "PASS" : "FAIL", context, maxOut, reserve, trigger: context - reserve };
 }
 
 function routeFromModel(model, effort) {
@@ -43,7 +47,10 @@ function routeRows(inventory, preflight) {
 export function buildBenchmarkSnapshot({ inventory, preflight, history, now = new Date().toISOString(), reportsDir } = {}) {
   const routes = routeRows(inventory, preflight).map((row) => {
     const meta = inventory.modelsMetadata?.[row.model];
-    const context = budget(meta);
+    const requirements = row.source.startsWith("role:")
+      ? roleRequirements.get(row.source.slice("role:".length))
+      : undefined;
+    const context = budget(meta, requirements);
     return {
       route: row.route,
       source: row.source,
@@ -60,7 +67,8 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
       },
     };
   });
-  const staticChecks = routes.every((row) => row.route && row.model && row.context.status !== "FAIL");
+  const staticChecks = routes.length > 0 && routes.every((row) => row.route && row.model && row.context.status !== "FAIL");
+  const correctnessStatus = routes.length === 0 ? "UNKNOWN" : staticChecks ? "PASS" : "FAIL";
   const current = { date: now.slice(0, 10), roles: Object.fromEntries(normalizeRoleRoutes(inventory.roles ?? []).filter((role) => role.model).map((role) => [role.role, role.model])) };
   const historical = history ?? (reportsDir ? loadHistory({ reportsDir, currentDate: current.date }) : { files: [], missingVersions: 2 });
   return {
@@ -69,8 +77,8 @@ export function buildBenchmarkSnapshot({ inventory, preflight, history, now = ne
     methodology: "Static route and context checks only; inference, latency, quota, and token consumption are not probed.",
     routes,
     benchmarks: {
-      correctness: { status: staticChecks ? "PASS" : "FAIL", method: "exact route shape, provider identity, and Pi listing separation" },
-      contextSafety: { status: routes.length && routes.every((row) => row.context.status === "PASS") ? "PASS" : "UNKNOWN", method: "context >= 200K, max output >= 32K, reserve >= max(maxOut, 16384)" },
+      correctness: { status: correctnessStatus, method: "exact route shape, provider identity, and role-specific context/output policy" },
+      contextSafety: { status: routes.length && routes.every((row) => row.context.status === "PASS") ? "PASS" : "UNKNOWN", method: "role-specific context/output requirements, reserve >= max(maxOut, 16384)" },
       efficiency: { status: "NOT RUN", reason: "requires an authorized inference workload" },
       latency: { status: "NOT RUN", reason: "requires an authorized inference workload" },
       inference: { status: "NOT RUN", reason: "no inference request was authorized" },

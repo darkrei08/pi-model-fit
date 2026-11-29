@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 const DEFAULT_URL = process.env.CLIPROXYAPI_MODELS_URL ?? "";
 const DEFAULT_TOKEN_ENV = process.env.CLIPROXYAPI_TOKEN_ENV ?? "CLIPROXYAPI_TOKEN";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
-const ROLES = [
+export const ROLE_REQUIREMENTS = [
   { role: "scout", context: 200_000, output: 16_000, effort: "low", needsReasoning: false },
   { role: "developer", context: 200_000, output: 32_000, effort: "medium", needsReasoning: false },
   { role: "tests-expert", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
@@ -55,8 +55,10 @@ function pricingIsFree(model) {
   if (model.free === true || model.is_free === true) return true;
   const pricing = model.pricing ?? model.cost;
   if (pricing && typeof pricing === "object") {
+    const priceValue = (value) => value && typeof value === "object" ? value.price : value;
     const values = [pricing.input, pricing.output, pricing.prompt, pricing.completion]
-      .filter((value) => value !== undefined && value !== null);
+      .filter((value) => value !== undefined && value !== null)
+      .map(priceValue);
     if (values.length > 0 && values.every((value) => Number(value) === 0)) return true;
   }
   return /(^|[/:_-])free([/:_-]|$)/i.test(String(model.id ?? model.name ?? ""));
@@ -67,7 +69,7 @@ function isOpenCodeGo(model) {
     .filter((value) => value !== undefined && value !== null)
     .map((value) => String(value).toLowerCase());
   const id = String(model.id ?? model.name ?? "").toLowerCase();
-  return providers.some((provider) => provider === "opencode-go" || provider === "opencodego") || id.startsWith("opencode-go/") || id.startsWith("opencodego/");
+  return providers.some((provider) => provider === "opencode-go" || provider === "opencodego") || id.startsWith("opencode-go/") || id.startsWith("opencodego/") || id.startsWith("go/");
 }
 
 function normalizeModel(model) {
@@ -178,7 +180,7 @@ function scoreModel(model, rule) {
 }
 
 export function recommendRoles(models) {
-  return ROLES.map((rule) => {
+  return ROLE_REQUIREMENTS.map((rule) => {
     const scored = models.map((model) => ({ model, ...scoreModel(model, rule) }))
       .sort((a, b) => b.score - a.score || (b.model.contextWindow ?? 0) - (a.model.contextWindow ?? 0));
     const best = scored[0];

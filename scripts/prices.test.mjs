@@ -1,11 +1,24 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import test from "node:test";
-import { comparePrices, renderPrices } from "./prices.mjs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { comparePrices, findRoleSource, renderPrices } from "./prices.mjs";
 
 const price = { input: 1, output: 2 };
 
 const row = { model: "opencode-go/deepseek-v4.1-flash", local: "$0.15/$0.60", modelsDev: "$0.15/$0.60", litellm: "$0.15/$0.60", piDev: "$0.15/$0.60", verdict: "DIFF" };
+
+test("findRoleSource supports the legacy workflow installation", () => {
+  const root = mkdtempSync(join(tmpdir(), "model-fit-prices-source-"));
+  try {
+    mkdirSync(join(root, "pi-extensible-workflows", "roles"), { recursive: true });
+    assert.equal(findRoleSource(root), "pi-extensible-workflows");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("renderPrices fits the width and never hides a blocked verdict silently", () => {
   const wide = renderPrices([row], 200);
