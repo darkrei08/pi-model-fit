@@ -11,6 +11,7 @@ test("publishes through npm Trusted Publishing on Node.js 24", () => {
   assert.match(workflow, /tags:\s*[\s\S]*- "v\*"/);
   assert.match(workflow, /id-token:\s+write/);
   assert.match(workflow, /node-version:\s+"24\.x"/);
+  assert.doesNotMatch(workflow, /package-manager-cache/);
   assert.match(workflow, /environment:\s*\n\s+name:\s+npm-publish/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
   assert.match(workflow, /npm publish --access public --provenance/);
