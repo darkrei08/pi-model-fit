@@ -3,27 +3,14 @@
 // Usage: node scripts/opencode-go-fit.mjs [--url URL] [--token-env NAME] [--input FILE] [--json]
 
 import { readFile } from "node:fs/promises";
+import { loadThresholdPolicy } from "./threshold-policy.mjs";
 
 const DEFAULT_URL = process.env.CLIPROXYAPI_MODELS_URL ?? "";
 const DEFAULT_TOKEN_ENV = process.env.CLIPROXYAPI_TOKEN_ENV ?? "CLIPROXYAPI_TOKEN";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
-export const ROLE_REQUIREMENTS = [
-  { role: "scout", context: 200_000, output: 16_000, effort: "low", needsReasoning: false },
-  { role: "developer", context: 200_000, output: 32_000, effort: "medium", needsReasoning: false },
-  { role: "tests-expert", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "reviewer", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "oracle", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "researcher", context: 272_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "architect", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "security", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "debugger", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "verifier", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "market-researcher", context: 272_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "marketing-strategist", context: 272_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "sre", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "release", context: 200_000, output: 32_000, effort: "high", needsReasoning: true },
-  { role: "summarizer", context: 128_000, output: 8_000, effort: "low", needsReasoning: false },
-];
+const thresholdPolicy = loadThresholdPolicy();
+export const ROLE_REQUIREMENTS = Object.entries(thresholdPolicy.roles)
+  .map(([role, rule]) => ({ role, ...rule }));
 
 const state = (status, reason, extra = {}) => ({ status, reason, ...extra });
 

@@ -12,6 +12,7 @@ import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { loadRoleGroupMap, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
+import { loadThresholdPolicy, thresholdAdvisories, thresholdPolicyPath } from "./threshold-policy.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -44,24 +45,27 @@ function classifySpeedTier(modelId) {
   return "Balanced / Standard";
 }
 
+const skillRootForPolicy = join(import.meta.dirname, "..");
+const thresholdPolicy = loadThresholdPolicy(thresholdPolicyPath(process.argv.slice(2), process.env, skillRootForPolicy));
+
 function computeContextBudget(contextStr, maxOutStr) {
   const c = parseTokenString(contextStr);
   const m = parseTokenString(maxOutStr);
   if (!c) return null;
 
-  const defaultReserve = 16384;
+  const defaultReserve = thresholdPolicy.defaults.reserveFloor;
   const defaultTrigger = c - defaultReserve;
   const defaultTriggerPct = ((defaultTrigger / c) * 100).toFixed(1);
 
   // Reserve tuning according to vekexasia formula:
-  // reserveTokens = C - floor(p * C); floor constraint: >= max(maxOut, 16384)
+  // reserveTokens = C - floor(p * C); floor constraint uses the policy reserveFloor.
   const calcReserve = (pct) => {
     const raw = c - Math.floor(pct * c);
     return Math.max(raw, m ?? 0, defaultReserve);
   };
 
-  const reserve85 = calcReserve(0.85);
-  const reserve80 = calcReserve(0.80);
+  const reserveTarget = calcReserve(thresholdPolicy.defaults.triggerTarget);
+  const reserveFloorTrigger = calcReserve(thresholdPolicy.defaults.triggerFloor);
 
   return {
     contextTokens: c,
@@ -69,11 +73,11 @@ function computeContextBudget(contextStr, maxOutStr) {
     defaultReserve,
     defaultTrigger,
     defaultTriggerPct: `${defaultTriggerPct}%`,
-    reserve85,
-    trigger85: c - reserve85,
-    reserve80,
-    trigger80: c - reserve80,
-    smallOutputWarning: m !== null && m < 32000,
+    reserveTarget,
+    triggerTarget: c - reserveTarget,
+    reserveFloorTrigger,
+    triggerFloor: c - reserveFloorTrigger,
+    smallOutputWarning: m !== null && m < thresholdPolicy.defaults.outputFloor,
   };
 }
 
@@ -165,6 +169,12 @@ const roleRecommendations = normalizedRoles.map((current) => ({
   nativeAlt: null,
   rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
 }));
+
+const roleThresholdRows = normalizedRoles.map((role) => {
+  const meta = inventory.modelsMetadata?.[role.model] ?? {};
+  return { role: role.role, context: meta.context, maxOut: meta.maxOut };
+});
+const thresholdAdvisoryLines = thresholdAdvisories(thresholdPolicy, roleThresholdRows);
 
 const roleGroupMap = loadRoleGroupMap(inventory.piDir);
 const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
@@ -272,20 +282,27 @@ This report evaluates models available in Pi across **CLIProxyAPI** and **native
 
 Under vekexasia's context-budget engineering discipline:
 - **Compaction Trigger**: Automatically fires when $\\text{contextTokens} > \\text{contextWindow} - \\text{reserveTokens}$.
-- **Default Reserve**: \`16,384\` tokens.
-- **Floor Constraint**: $\\text{reserveTokens} \\ge \\max(\\text{maxTokens}, 16384)$.
-- **Small Output Warning**: Models with $\\text{maxTokens} < 32\\text{K}$ (e.g. 8.2K on Claude 3.5 Haiku / 3.7 Sonnet) are disqualified from code generation, refactoring, and comprehensive review roles.
+- **Default Reserve**: \`${thresholdPolicy.defaults.reserveFloor.toLocaleString()}\` tokens from \`${thresholdPolicy.source}\`.
+- **Floor Constraint**: $\\text{reserveTokens} \\ge \\max(\\text{maxTokens}, ${thresholdPolicy.defaults.reserveFloor})$.
+- **Small Output Warning**: Models with $\\text{maxTokens} < ${thresholdPolicy.defaults.outputFloor}$ receive an advisory for code generation, refactoring, and comprehensive review roles.
+- **Local Orchestration Policy**: \`${thresholdPolicy.localOrchestration.status}\`: ceiling \`${thresholdPolicy.localOrchestration.maxContextTokens}\`, target trigger \`${thresholdPolicy.localOrchestration.targetTriggerTokens}\`, minimum trigger \`${thresholdPolicy.localOrchestration.minimumTriggerTokens}\`. Precedence: \`${thresholdPolicy.localOrchestration.precedence.join(" > ")}\`.
+
+### Threshold advisories
+
+${thresholdAdvisoryLines.length > 0 ? thresholdAdvisoryLines.map((line) => `- \`${line}\``).join("\n") : "- None"}
+
+Threshold advisories are recommendations, not \`FAIL\` evidence; entitlement, inference and quota gates remain separate.
 
 ### Context Budget Analysis Table
 
-| Model | Context ($C$) | Max Output | Default Trigger | 85% Trigger Reserve | 80% Trigger Reserve | Output Headroom Safety |
+| Model | Context ($C$) | Max Output | Default Trigger | Target Trigger Reserve | Floor Trigger Reserve | Output Headroom Safety |
 |---|---:|---:|---:|---:|---:|:---:|
 ${[...cliproxyModels, ...nativeModels]
   .filter((m) => m.budget)
   .slice(0, 25)
   .map(
     (m) =>
-      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserve85.toLocaleString()} | ${m.budget.reserve80.toLocaleString()} | ${m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
+      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserveTarget.toLocaleString()} | ${m.budget.reserveFloorTrigger.toLocaleString()} | ${m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
   )
   .join("\n")}
 
@@ -363,7 +380,7 @@ ${renderBenchmarkMarkdown(benchmark)}
 
 1. **Keep route sources aligned**: Ensure roles and settings remain sourced from the active \`pi-ext-roles/\` configuration.
 2. **Run authorized workload comparisons**: Compare current routes with candidates only when inference, latency, quota, and task-quality evidence can be recorded.
-3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the 80–85% rule from Section 2.
+3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the target/floor trigger policy from Section 2.
 `;
 
 const isJson = process.argv.includes("--json");
@@ -408,6 +425,8 @@ if (isJson) {
     nativeModels,
     roleRecommendations,
     ggaReviewer,
+    thresholdPolicy,
+    thresholdAdvisories: thresholdAdvisoryLines,
     benchmark,
     catalogSources: [catalogs.modelsDev, catalogs.litellm, catalogs.piDev].map(({ name, url, status, records, error, providers }) => ({
       name, url, status, records, error, providers: providers?.map(({ name: provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError }) => ({
