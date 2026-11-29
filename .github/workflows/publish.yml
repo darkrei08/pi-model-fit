@@ -51,4 +51,4 @@ jobs:
 
       - name: Publish package with npm Trusted Publishing
         if: steps.package-status.outputs.publish == 'true'
-        run: npm publish --access public --provenance
+        run: npm publish --access public

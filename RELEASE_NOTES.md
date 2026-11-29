@@ -1,12 +1,12 @@
-# v0.4.4
+# v0.4.5
 
-Release data: 2026-11-29 (UTC). This release fixes the clean-run report regression discovered by the failed `v0.4.3` workflow and keeps the npm Pi package workflow on Node.js 24 with npm Trusted Publishing through GitHub Actions OIDC.
+Release data: 2026-11-29 (UTC). This release keeps npm Trusted Publishing through GitHub Actions OIDC and removes the provenance flag that npm rejects for private GitHub source repositories.
 
 ## Contents
 
-- Isolated runtime fixtures keep report route assertions independent of local Pi configuration.
-- The extension treats a missing `reports/` directory as an empty report set.
-- GitHub Actions publication remains on `v*` tags with Node.js `24.x`, an optional `npm-publish` Environment gate, and npm Trusted Publishing.
+- npm publication remains on `v*` tags with Node.js `24.x` and the optional `npm-publish` Environment gate.
+- The workflow publishes with OIDC Trusted Publishing and `npm publish --access public`, without `--provenance`.
+- The deterministic report fixture and missing-`reports/` handling from `v0.4.4` remain included.
 
 ## Verified
 
@@ -17,8 +17,8 @@ Release data: 2026-11-29 (UTC). This release fixes the clean-run report regressi
 
 ## Publication and limits
 
-- The previous `v0.4.3` workflow failed at the report assertion before npm publication; npm has no `0.4.3` version.
-- This release is published only by the remote workflow after the `v0.4.4` tag passes its checks and any configured Environment approval.
+- The previous `v0.4.4` workflow passed all tests but npm rejected its provenance bundle because the GitHub source repository is private; npm has no `0.4.4` version.
+- This release is published only by the remote workflow after the `v0.4.5` tag passes its checks and any configured Environment approval.
 
 # v0.4.1
 
