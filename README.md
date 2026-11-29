@@ -47,7 +47,7 @@ The `/pi-model-fit` menu:
 
 ## Install
 
-Install with the Vercel Skills CLI (Node 22+; the repository is private, so `git` must be authenticated for GitHub):
+Install with the Vercel Skills CLI (Node 22+; the GitHub Actions release workflow uses Node.js 24; the repository is private, so `git` must be authenticated for GitHub):
 
 ```bash
 # Pi (global), same mechanism as Engineering Excellence
@@ -58,7 +58,48 @@ npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
   --agent codex claude-code antigravity antigravity-cli pi --global
 ```
 
-From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
+From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The root `SKILL.md` remains the source for this GitHub/Vercel Skills CLI installation.
+
+### npm/Pi package
+
+The npm package is the Pi package source and can appear in the gallery at [pi.dev/packages](https://pi.dev/packages); there is no separate Pi artifact registry. The `pi-package` keyword and the `pi` manifest make the package discoverable and load its extension and skill:
+
+```bash
+# Install the published package into Pi
+pi install npm:pi-model-fit@0.4.2
+
+# Install it as an npm package
+npm install pi-model-fit@0.4.2
+```
+
+Run these commands locally before publishing. `npm login` prompts interactively; never put an npm token in this repository or in a command argument:
+
+```bash
+npm login --registry=https://registry.npmjs.org/
+npm whoami --registry=https://registry.npmjs.org/
+npm run package:check
+npm test
+npm pack --dry-run
+```
+
+GitHub Actions publishes on tags matching `v*` using Node.js 24 and npm Trusted Publishing (OIDC). The workflow grants only `contents: read` and `id-token: write`; it does not read an npm token. If the `npm-publish` GitHub Environment has required reviewers configured, GitHub pauses the job until they approve it. Otherwise, a matching tag can publish automatically.
+
+Configure the release gate once:
+
+1. In GitHub, open **Settings > Environments > New environment** and create `npm-publish`.
+2. If GitHub exposes **Required reviewers** for this repository, enable it, add the maintainers who may approve releases, and save the protection rule. This is optional for npm Trusted Publishing.
+3. In npm package settings, add a GitHub Actions Trusted Publisher for owner `darkrei08`, repository `pi-model-fit`, workflow filename `publish.yml`, and environment `npm-publish` if npm asks for one. No `NPM_TOKEN` GitHub secret is required by this workflow; an existing secret can remain unused until it is removed manually.
+4. Create and push a tag only after the checks and release are ready:
+
+```bash
+# Example only: package.json must already contain version 0.4.2.
+git tag v0.4.2
+git push origin v0.4.2
+```
+
+The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, and then runs `npm publish --access public --provenance` only when that version is not already published. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
+
+The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
 
 ```bash
 node scripts/inventory.mjs   # installed and logged-in providers, usable models, alias/role resolution

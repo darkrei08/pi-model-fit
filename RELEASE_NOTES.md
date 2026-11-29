@@ -1,3 +1,24 @@
+# v0.4.2
+
+Release data: 2026-11-29 (UTC). This release adds the npm Pi package workflow for Node.js 24 and npm Trusted Publishing through GitHub Actions OIDC.
+
+## Contenuto
+
+- GitHub Actions publication on `v*` tags with Node.js `24.x`.
+- npm Trusted Publishing with `id-token: write` and `npm publish --access public --provenance`; no npm token is read by the workflow.
+- Package metadata and tests run before publication, with a registry check that skips an already published version.
+
+## Verificato
+
+- `node scripts/package-check.mjs`: PASS.
+- `node --test scripts/*.test.mjs`: PASS.
+- `npm pack --dry-run`: PASS.
+
+## Pubblicazione e limiti
+
+- The release has not been published by this local change.
+- npm Trusted Publisher configuration and GitHub Actions execution require the remote repository settings and a pushed `v0.4.2` tag.
+
 # v0.4.1
 
 Release data: 2026-11-25 (UTC). `v0.4.0` non e stato riscritto: il tag annotato resta `9bc4600` e punta al commit `eca1c28`.
