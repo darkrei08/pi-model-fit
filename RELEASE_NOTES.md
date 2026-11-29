@@ -1,3 +1,27 @@
+# v0.4.6
+
+Release data: 2026-11-29 (UTC). This cycle keeps the npm Trusted Publishing path unchanged and delivers the reusable package-verification action plus deterministic single-write alias proposals.
+
+## Contents
+
+- A root `action.yml` exposes a composite GitHub Action that runs the package metadata check and the full test suite with Node.js 24 and pinned npm 11.5.1; the publish workflow now calls it with `uses: ./`.
+- Periodic model/effort recommendation builds the alias map once from final decisions, so withdrawn control-role proposals cannot remain in the generated `settings.json` diff.
+- The audit ledger records the remaining environment-dependent verification gaps as follow-up work.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (150 tests).
+- `node --test scripts/recommend-periodic.test.mjs`: PASS (8 tests).
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
+- Reusable Action verification: focused tests PASS, workflow/static review PASS, GGA v2.10.1 `STATUS: PASSED`.
+
+## Publication
+
+- Published by the remote workflow after the `v0.4.6` tag passes its checks and any configured Environment approval.
+- The GitHub Action is delivered from the repository tag or branch containing `action.yml`; it is separate from the npm artifact.
+
 # v0.4.5
 
 Release data: 2026-11-29 (UTC). This release keeps npm Trusted Publishing through GitHub Actions OIDC and removes the provenance flag that npm rejects for private GitHub source repositories.
