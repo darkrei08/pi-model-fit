@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const workflow = readFileSync(`${root}/.github/workflows/publish.yml`, "utf8");
+
+test("publishes through npm Trusted Publishing on Node.js 24", () => {
+  assert.match(workflow, /tags:\s*[\s\S]*- "v\*"/);
+  assert.match(workflow, /id-token:\s+write/);
+  assert.match(workflow, /node-version:\s+"24\.x"/);
+  assert.match(workflow, /environment:\s*\n\s+name:\s+npm-publish/);
+  assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  assert.match(workflow, /npm publish --access public --provenance/);
+});
+
+test("checks the registry before publishing and skips an existing version", () => {
+  const check = workflow.indexOf("npm view");
+  const publish = workflow.indexOf("npm publish --access public --provenance");
+  assert.notEqual(check, -1);
+  assert.ok(check < publish);
+  assert.match(workflow, /publish=false/);
+  assert.match(workflow, /steps\.package-status\.outputs\.publish == 'true'/);
+});
