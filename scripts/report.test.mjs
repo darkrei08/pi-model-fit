@@ -10,11 +10,51 @@ const reportOutDir = () => mkdtempSync(join(repoRoot, "reports", ".tmp-report-te
 
 test("report derives role and matrix recommendations from current runtime routes", () => {
   const dir = reportOutDir();
+  const runtimeDir = mkdtempSync(join(tmpdir(), "pi-model-fit-runtime-"));
+  const piDir = join(runtimeDir, "agent");
+  const rolesDir = join(piDir, "pi-ext-roles", "roles");
+  const binDir = join(runtimeDir, "bin");
   const output = join(dir, "report.md");
   try {
+    mkdirSync(rolesDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(join(rolesDir, "developer.md"), "---\nmodel: cliproxyapi/go/deepseek-v4.1-flash\n---\n");
+    writeFileSync(join(rolesDir, "tests-expert.md"), "---\nmodel: opencode-go/deepseek-v4.1-flash\n---\n");
+    writeFileSync(join(rolesDir, "architect.md"), "---\nmodel: cliproxyapi/go/deepseek-v4-pro\n---\n");
+    writeFileSync(join(rolesDir, "reviewer.md"), "---\nmodel: cliproxyapi/gpt-6-sol\n---\n");
+    writeFileSync(join(piDir, "pi-ha-role-groups.json"), JSON.stringify({
+      roleGroups: { developer: "development", "tests-expert": "testing", architect: "architecture", reviewer: "review" },
+    }));
+    writeFileSync(join(piDir, "ha.json"), JSON.stringify({
+      groups: {
+        development: { entries: [{ id: "cliproxyapi/go/deepseek-v4.1-flash" }] },
+        testing: { entries: [{ id: "opencode-go/deepseek-v4.1-flash" }] },
+        architecture: { entries: [{ id: "cliproxyapi/go/deepseek-v4-pro" }, { id: "cliproxyapi/gpt-6-sol" }] },
+        review: { entries: [{ id: "cliproxyapi/gpt-6-sol" }] },
+      },
+    }));
+    const pi = join(binDir, "pi");
+    writeFileSync(pi, [
+      "#!/usr/bin/env bash",
+      "cat <<'OUT'",
+      "provider model context max-out thinking images",
+      "cliproxyapi go/deepseek-v4.1-flash 1000000 64000 yes no",
+      "opencode-go deepseek-v4.1-flash 384000 64000 yes no",
+      "cliproxyapi go/deepseek-v4-pro 1000000 64000 yes no",
+      "cliproxyapi gpt-6-sol 1000000 64000 yes no",
+      "OUT",
+    ].join("\n"));
+    chmodSync(pi, 0o755);
     const result = spawnSync(process.execPath, ["scripts/report.mjs", "--out", output], {
       encoding: "utf8",
       timeout: 180_000,
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH}`,
+        PI_CODING_AGENT_DIR: piDir,
+        PI_MODEL_PREFLIGHT_HA_CONFIG: join(piDir, "ha.json"),
+        PI_MODEL_PREFLIGHT_CACHE: join(runtimeDir, "preflight.json"),
+      },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const report = readFileSync(output, "utf8");
@@ -31,6 +71,7 @@ test("report derives role and matrix recommendations from current runtime routes
     assert.doesNotMatch(report, /All configured groups are reachable/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(runtimeDir, { recursive: true, force: true });
   }
 });
 
