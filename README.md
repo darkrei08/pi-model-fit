@@ -66,10 +66,10 @@ The npm package is the Pi package source and can appear in the gallery at [pi.de
 
 ```bash
 # Install the published package into Pi
-pi install npm:pi-model-fit@0.4.4
+pi install npm:pi-model-fit@0.4.5
 
 # Install it as an npm package
-npm install pi-model-fit@0.4.4
+npm install pi-model-fit@0.4.5
 ```
 
 Run these commands locally before publishing. `npm login` prompts interactively; never put an npm token in this repository or in a command argument:
@@ -92,12 +92,12 @@ Configure the release gate once:
 4. Create and push a tag only after the checks and release are ready:
 
 ```bash
-# Example only: package.json must already contain version 0.4.4.
-git tag v0.4.4
-git push origin v0.4.4
+# Example only: package.json must already contain version 0.4.5.
+git tag v0.4.5
+git push origin v0.4.5
 ```
 
-The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, and then runs `npm publish --access public --provenance` only when that version is not already published. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
+The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, and then runs `npm publish --access public` only when that version is not already published. It intentionally omits `--provenance`: npm cannot verify provenance bundles from a private GitHub source repository. Trusted Publishing still authenticates the publish through GitHub Actions OIDC. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
 
 The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
 

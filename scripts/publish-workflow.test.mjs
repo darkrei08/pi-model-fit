@@ -14,12 +14,13 @@ test("publishes through npm Trusted Publishing on Node.js 24", () => {
   assert.doesNotMatch(workflow, /package-manager-cache/);
   assert.match(workflow, /environment:\s*\n\s+name:\s+npm-publish/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
-  assert.match(workflow, /npm publish --access public --provenance/);
+  assert.match(workflow, /npm publish --access public/);
+  assert.doesNotMatch(workflow, /--provenance/);
 });
 
 test("checks the registry before publishing and skips an existing version", () => {
   const check = workflow.indexOf("npm view");
-  const publish = workflow.indexOf("npm publish --access public --provenance");
+  const publish = workflow.indexOf("npm publish --access public");
   assert.notEqual(check, -1);
   assert.ok(check < publish);
   assert.match(workflow, /publish=false/);
