@@ -1,24 +1,24 @@
-# v0.4.3
+# v0.4.4
 
-Release data: 2026-11-29 (UTC). This release publishes the npm Pi package workflow for Node.js 24 and npm Trusted Publishing through GitHub Actions OIDC, including the setup-node compatibility fix required by GitHub Actions.
+Release data: 2026-11-29 (UTC). This release fixes the clean-run report regression discovered by the failed `v0.4.3` workflow and keeps the npm Pi package workflow on Node.js 24 with npm Trusted Publishing through GitHub Actions OIDC.
 
-## Contenuto
+## Contents
 
-- GitHub Actions publication on `v*` tags with Node.js `24.x`.
-- npm Trusted Publishing with `id-token: write` and `npm publish --access public --provenance`; no npm token is read by the workflow.
-- Package metadata and tests run before publication, with a registry check that skips an already published version.
+- Isolated runtime fixtures keep report route assertions independent of local Pi configuration.
+- The extension treats a missing `reports/` directory as an empty report set.
+- GitHub Actions publication remains on `v*` tags with Node.js `24.x`, an optional `npm-publish` Environment gate, and npm Trusted Publishing.
 
-## Verificato
+## Verified
 
 - `node scripts/package-check.mjs`: PASS.
-- `node --test scripts/*.test.mjs`: PASS.
-- `npm pack --dry-run`: PASS.
+- `npm test`: PASS (145 tests).
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
 
-## Pubblicazione e limiti
+## Publication and limits
 
-- The release has not been published by this local change.
-- The prior `v0.4.2` workflow run failed before publication because `setup-node@v4` rejected an unsupported input; `v0.4.3` removes that input.
-- npm Trusted Publisher configuration and GitHub Actions execution require the remote repository settings and a pushed `v0.4.3` tag.
+- The previous `v0.4.3` workflow failed at the report assertion before npm publication; npm has no `0.4.3` version.
+- This release is published only by the remote workflow after the `v0.4.4` tag passes its checks and any configured Environment approval.
 
 # v0.4.1
 
