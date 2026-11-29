@@ -1,0 +1,19 @@
+name: Verify pi-model-fit package
+description: Run the package metadata check and test suite in a checked-out pi-model-fit repository
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "24.x"
+        registry-url: https://registry.npmjs.org
+    - name: Set up npm
+      shell: bash
+      run: npm install --global npm@11.5.1
+    - name: Validate package metadata
+      shell: bash
+      run: npm run package:check
+    - name: Run tests
+      shell: bash
+      run: npm test

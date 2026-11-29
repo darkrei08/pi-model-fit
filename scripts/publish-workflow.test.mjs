@@ -6,14 +6,16 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const workflow = readFileSync(`${root}/.github/workflows/publish.yml`, "utf8");
+const action = readFileSync(`${root}/action.yml`, "utf8");
 
 test("publishes through npm Trusted Publishing on Node.js 24", () => {
   assert.match(workflow, /tags:\s*[\s\S]*- "v\*"/);
   assert.match(workflow, /id-token:\s+write/);
-  assert.match(workflow, /node-version:\s+"24\.x"/);
-  assert.doesNotMatch(workflow, /package-manager-cache/);
+  assert.match(action, /node-version:\s+"24\.x"/);
+  assert.doesNotMatch(action, /package-manager-cache/);
   assert.match(workflow, /environment:\s*\n\s+name:\s+npm-publish/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  assert.match(workflow, /uses: \.\//);
   assert.match(workflow, /npm publish --access public/);
   assert.doesNotMatch(workflow, /--provenance/);
 });

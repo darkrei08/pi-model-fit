@@ -72,6 +72,21 @@ pi install npm:pi-model-fit@0.4.5
 npm install pi-model-fit@0.4.5
 ```
 
+### Reusable GitHub Action
+
+The repository also exposes a composite GitHub Action from `action.yml`. It expects the caller to check out this repository and runs `npm run package:check` followed by `npm test` with Node.js 24 and npm 11.5.1. It has no inputs or outputs and does not read npm credentials:
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+    with:
+      repository: darkrei08/pi-model-fit
+      ref: main
+  - uses: darkrei08/pi-model-fit@main
+```
+
+Use a branch or tag that contains `action.yml`; the npm package and the GitHub Action are separate delivery paths.
+
 Run these commands locally before publishing. `npm login` prompts interactively; never put an npm token in this repository or in a command argument:
 
 ```bash

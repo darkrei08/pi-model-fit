@@ -22,20 +22,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.x"
-          registry-url: https://registry.npmjs.org
-
-      - name: Set up npm
-        run: npm install --global npm@11.5.1
-
-      - name: Validate package metadata
-        run: npm run package:check
-
-      - name: Run tests
-        run: npm test
+      - name: Verify package
+        uses: ./
 
       - name: Check whether package version is already published
         id: package-status
