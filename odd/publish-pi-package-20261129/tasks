@@ -44,9 +44,9 @@ S18. "Non eseguire una pubblicazione reale."
 ## Tasks
 
 - T1 (S1-S2): Identify the npm registry and Pi package-gallery mechanism from repository evidence and authoritative docs. Commit: evidence confirmed; implementation proceeds.
-- T2 (S3-S6): Add npm/Pi package metadata, package checks, and installation/publishing documentation while preserving GitHub Skills CLI distribution. Commit: pending.
-- T3 (S7-S11): Run tests and package inspection, verify credentials without exposing them, publish only if all gates pass, and record the result. Commit: pending.
-- T4 (S12-S18): Update the Node.js 24 workflow, use npm Trusted Publishing OIDC, retain the GitHub Environment gate where available, document setup, and validate without publishing. Commit: pending.
+- T2 (S3-S6): Add npm/Pi package metadata, package checks, and installation/publishing documentation while preserving GitHub Skills CLI distribution. Commit: 26d6c9f.
+- T3 (S7-S11): Run tests and package inspection, verify credentials without exposing them, publish only if all gates pass, and record the result. Commit: 26d6c9f.
+- T4 (S12-S18): Update the Node.js 24 workflow, use npm Trusted Publishing OIDC, retain the GitHub Environment gate where available, document setup, and validate without publishing. Commit: 26d6c9f.
 
 ## Log
 
@@ -84,3 +84,5 @@ Spiega come configurare l’environment, i revisori richiesti e npm token nelle 
 Indica i comandi eseguiti, i risultati e ogni verifica non eseguibile.
 
 L5. The user selected the npm Trusted Publishing OIDC route used by `pi-herdr-orchestration`: retain `v*` tags and Node.js 24, grant `id-token: write`, publish with `npm publish --access public --provenance`, and avoid reading `NPM_TOKEN`. Add a pre-publish registry check so an already published version is skipped.
+
+L6. Commit `26d6c9f` contains the package metadata, Node.js 24 OIDC workflow, release documentation, package checks, and release task records. The slice is larger than 400 authored lines because it includes the previously untracked package foundation and required task evidence; keep delivery review focused on this package-release slice.
