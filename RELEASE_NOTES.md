@@ -1,6 +1,6 @@
-# v0.4.2
+# v0.4.3
 
-Release data: 2026-11-29 (UTC). This release adds the npm Pi package workflow for Node.js 24 and npm Trusted Publishing through GitHub Actions OIDC.
+Release data: 2026-11-29 (UTC). This release publishes the npm Pi package workflow for Node.js 24 and npm Trusted Publishing through GitHub Actions OIDC, including the setup-node compatibility fix required by GitHub Actions.
 
 ## Contenuto
 
@@ -17,7 +17,8 @@ Release data: 2026-11-29 (UTC). This release adds the npm Pi package workflow fo
 ## Pubblicazione e limiti
 
 - The release has not been published by this local change.
-- npm Trusted Publisher configuration and GitHub Actions execution require the remote repository settings and a pushed `v0.4.2` tag.
+- The prior `v0.4.2` workflow run failed before publication because `setup-node@v4` rejected an unsupported input; `v0.4.3` removes that input.
+- npm Trusted Publisher configuration and GitHub Actions execution require the remote repository settings and a pushed `v0.4.3` tag.
 
 # v0.4.1
 
