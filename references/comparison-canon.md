@@ -392,3 +392,53 @@ Sources accessed 2026-11-21:
 - User feedback: https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/, https://www.reddit.com/r/opencodeCLI/comments/1wfemqv/deepseek_v4_pro_on_opencode_go_was_amazing_until/, https://www.reddit.com/r/opencode/comments/1w0iv99/qwen38flash_is_now_available_in_opencode_go/
 
 All authenticated routes remain `catalog-listed`/`Pi-listed`; CLIProxyAPI `entitled`, `inference-verified`, and `quota-verified` states remain UNKNOWN unless separately proven.
+
+## 9. Refresh ledger 2026-11-29
+
+This refresh covers the four routes currently assigned by `scripts/matrix.mjs --json`: `opencode-go/deepseek-v4.1-flash:high`, `opencode-go/deepseek-v4-pro:high`, `cliproxyapi/go/deepseek-v4.1-flash:high`, and `cliproxyapi/gemini-4-hydrogen-xhigh`. No route, alias, `auth.json`, `ha.json`, or provider configuration was changed. The authoritative OpenCode model endpoint was fetched on 2026-11-29 and resolves the earlier `$80` documentation figure to `monthly_usage.go = 100` for both DeepSeek routes; therefore the canon keeps `$100/$50/$20` for Flash and `$15/$7.50/$3` for Pro.
+
+### 9a. Canonical parameter matrix
+
+Sources accessed 2026-11-29: `https://opencode.ai/inference/go/v1/models` (primary catalog), `https://api-docs.deepseek.com/quick_start/pricing/` and `https://api-docs.deepseek.com/news/news260910/` (primary vendor), `https://dev.opencode.ai/v2/docs/console/go` (primary plan documentation), `https://cloud.google.com/model-garden/pricing`, `https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-hydrogen`, `https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-4-hydrogen`, and `https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention` (primary upstream). Local evidence came from `preflight --json --refresh`, `catalog.mjs --json`, `prices.mjs --json`, `benchmark.mjs --json`, and `matrix.mjs --json` on 2026-11-29. Historical speed/benchmark values remain dated as recorded and were not re-measured.
+
+| Parameter | `opencode-go/deepseek-v4.1-flash:high` | `opencode-go/deepseek-v4-pro:high` | `cliproxyapi/go/deepseek-v4.1-flash:high` | `cliproxyapi/gemini-4-hydrogen-xhigh` |
+|---|---|---|---|---|
+| `pi-route` | exact, Pi-listed | exact, Pi-listed | exact, Pi-listed | exact, Pi-listed; effort embedded in model id |
+| `effort-level` | `high` | `high` | `high` | `xhigh` embedded; no suffix appended |
+| `accepted-effort-levels` | `low`, `high`, `max` | `high`, `max` | upstream `low`, `high`, `max`; exact route map UNVERIFIED | upstream `low`, `medium`, `high`, `xhigh`; `minimal`/thinking budget rejected; exact route map UNVERIFIED |
+| `billing-domain` | `opencode-go` | `opencode-go` | `opencode-go` upstream; gateway billing UNVERIFIED | `google-antigravity` |
+| `plan-tier` | Go `$10/month`; local detected tier UNKNOWN | Go `$10/month`; local detected tier UNKNOWN | upstream Go; gateway plan UNVERIFIED | opaque Antigravity plan |
+| `subscription-price-usd-month` | Go `$10`, Go Plus `$40`, Go Teams `$20/member` | Go `$10`, Go Plus `$40`, Go Teams `$20/member` | upstream Go prices; gateway price UNVERIFIED | UNKNOWN (not published) |
+| `five-hour-window` | `$20` (20% of `$100`) | `$3` (20% of `$15`) | upstream `$20`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `weekly-window` | `$50` (50% of `$100`) | `$7.50` (50% of `$15`) | upstream `$50`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `monthly-allowance-usd` | `$100` current API | `$15` current API | upstream `$100`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `vendor-request-estimate` | `216,670` historical estimate, not quota | `5,200` historical estimate, not quota | upstream historical estimate only | UNKNOWN |
+| `price-input-per-mtok` | `$0.15` off-peak, `$0.30` peak | `$0.66` off-peak, `$1.32` peak | local catalog `$0.15`; upstream peak `$0.30`; gateway billing UNVERIFIED | upstream `$1.50`; gateway billing UNVERIFIED |
+| `price-output-per-mtok` | `$0.60` off-peak, `$1.20` peak | `$1.98` off-peak, `$3.96` peak | local catalog `$0.60`; upstream peak `$1.20`; gateway billing UNVERIFIED | upstream `$7.50`; gateway billing UNVERIFIED |
+| `cache-read-price` | `$0.003` off-peak, `$0.006` peak | `$0.022` off-peak, `$0.044` peak | local/upstream `$0.003` off-peak; gateway billing UNVERIFIED | upstream `$0.075`; gateway billing UNVERIFIED |
+| `cache-write-price` | UNKNOWN (not published) | UNKNOWN (not published) | UNKNOWN (not published) | UNKNOWN (not published) |
+| `peak-offpeak-variant` | 2x weekdays 01:00-04:00 and 06:00-10:00 UTC | 2x weekdays 01:00-04:00 and 06:00-10:00 UTC | upstream same window; gateway applicability UNVERIFIED | none published |
+| `context-window` | `1,000,000` | `1,000,000` | `1,000,000` local | `1,000,000` local; upstream `1,048,576` |
+| `max-output-tokens` | `384,000` | `384,000` | `16,400` local; upstream `384,000` | `65,500` local; upstream `65,536` foreground, continuation up to `1,048,576` |
+| `decode-tokens-per-second` | `182.1` high, 2026-11-19 | UNKNOWN (no measurement read) | `182.1` upstream historical, route-level UNVERIFIED | UNKNOWN (no measurement read) |
+| `ttft-answer-seconds` | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) |
+| `coding-index` | `56.6`, 2026-11-19 | Terminal-Bench 4.0 `21` at high, 2026-11-21 | `56.6` upstream historical, route-level UNVERIFIED | UNKNOWN as coding index; primary CWE-bench v2 `68.1% Pass@1` has no established post-2026-11-21 date |
+| `intelligence-index` | UNKNOWN (no measurement read) | `23` max, `21` high, 2026-11-21 | UNKNOWN (no route-level measurement) | UNKNOWN (no measurement read) |
+| `evidence-state` | Pi-listed; primary catalog verified 2026-11-29; inference NOT RUN this cycle; quota UNKNOWN | Pi-listed; primary catalog verified 2026-11-29; inference NOT RUN this cycle; quota UNKNOWN | Pi-listed; local benchmark correctness FAIL for 32K output floor; gateway price/quota UNVERIFIED; inference NOT RUN | Pi-listed; upstream limits verified 2026-11-29; gateway price/quota/entitlement UNVERIFIED; inference NOT RUN |
+| `provenance` | OpenCode API + DeepSeek pricing + local preflight/catalog/benchmark, 2026-11-29 | OpenCode API + DeepSeek pricing/news + local scripts, 2026-11-29 | local scripts + upstream sources; route-level gateway source missing | Google primary docs + local preflight/benchmark, 2026-11-29 |
+| `retention-and-training` | Disputed: OpenCode API `training:false`, `zdr:true`; DeepSeek policy states users can opt out of training use; no universal API-level zero-retention claim established | Same dispute as Flash | Same upstream dispute; gateway handling UNVERIFIED | Upstream: no training/fine-tuning without permission; abuse-monitoring prompts retained; Search grounding up to 3 days, Deep Research up to 7 days; gateway handling UNVERIFIED |
+
+### 9b. Material changes and decisions
+
+- No active route was changed. `scripts/benchmark.mjs` reports correctness `FAIL` because `cliproxyapi/go/deepseek-v4.1-flash` exposes only `16,400` local max output tokens while several assigned roles require the 32K output floor. This is an evidence finding, not an authorized alias rewrite.
+- `opencode-go/deepseek-v4-pro` is still assigned to architecture, debugging, release and SRE roles. DeepSeek's 2026-09-14 notice says V4 Pro requests are routed to V4.1 Flash, while the 2026-11-29 OpenCode API still lists distinct IDs and limits. Keep the discrepancy visible; do not infer a retirement.
+- Peak pricing and cache-read prices for both DeepSeek routes are now explicit. The 5-hour/weekly/monthly spending ceilings remain ceilings, not token quotas.
+- `cliproxyapi/gemini-4-hydrogen-xhigh` keeps its GA upstream limits and retention exceptions, but the gateway price, entitlement, quota, and exact thinking-level registration stay UNVERIFIED.
+
+### 9c. Open items
+
+- Authenticated CLIProxyAPI route-level price, enabled model map, entitlement, and quota for `cliproxyapi/go/deepseek-v4.1-flash` and `cliproxyapi/gemini-4-hydrogen-xhigh`: UNVERIFIED.
+- Bounded inference for all four routes: NOT RUN. Catalog visibility is not entitlement or inference proof.
+- Post-2026-11-21 task-matched independent benchmark for the four routes: UNVERIFIED.
+- DeepSeek training/retention conflict and the V4 Pro routing notice versus distinct OpenCode entries: UNRESOLVED.
+- 16.4K gateway output floor versus assigned role requirements: confirmed by the local benchmark; no route substitution is authorized.
