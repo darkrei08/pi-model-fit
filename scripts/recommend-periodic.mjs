@@ -212,6 +212,15 @@ function socialRows(sourceIndex, sourceMd) {
   return rows;
 }
 
+export function buildProposedAliases(roles, recommendations) {
+  const next = JSON.parse(JSON.stringify(roles));
+  const aliases = next.modelAliases ?? {};
+  const finalByAlias = new Map();
+  for (const r of recommendations) if (r.alias in aliases) finalByAlias.set(r.alias, r.proposed);
+  for (const [alias, proposed] of finalByAlias) if (proposed) aliases[alias] = proposed;
+  return next;
+}
+
 function main() {
   const opts = args(process.argv.slice(2));
   const canonPath = join(ROOT, "references/comparison-canon.md");
@@ -269,9 +278,7 @@ function main() {
       r.sourceKind = "writer change rejected to preserve reviewer independence";
     }
   }
-  const proposedAliases = JSON.parse(JSON.stringify(roles));
-  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
-  const writers = writerProviders(proposedAliases, identity);
+  const writers = writerProviders(buildProposedAliases(roles, recommendations), identity);
   for (const r of recommendations) {
     if (!CONTROL_ROLES.has(r.role) || staleMeasurement) continue;
     if (writers.blocked || writers.unverified.length) {
@@ -294,7 +301,7 @@ function main() {
       r.sourceKind = "proposal withheld: no verified independent control candidate";
     }
   }
-  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
+  const proposedAliases = buildProposedAliases(roles, recommendations);
   const finalWriters = writerProviders(proposedAliases, identity);
   const proposedAliasText = JSON.stringify(proposedAliases, null, 2) + "\n";
   const canonDiff = unified("references/comparison-canon.md", canonText, proposeCanon(canonText, recommendations));

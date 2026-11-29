@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildProposedAliases } from "./recommend-periodic.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "scripts/recommend-periodic.mjs");
@@ -73,6 +74,39 @@ test("periodic recommendation is deterministic and does not touch canonical file
     assert.match(stale.report, /STALE/);
     for (const r of stale.payload.recommendations) assert.equal(r.proposed, r.current, `${r.role} changed on stale measurement`);
     assert.deepEqual([hash(canon), hash(observations), hash(allowances), hash(rolesPath)], before, "canonical or role fixture changed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("proposed aliases are written once from final recommendations", () => {
+  const roles = { modelAliases: { "reviewer-model": "cliproxyapi/old-reviewer:high", "developer-model": "cliproxyapi/old-developer:high" } };
+  const recommendations = [
+    { alias: "reviewer-model", proposed: "cliproxyapi/first-reviewer:high" },
+    { alias: "developer-model", proposed: "cliproxyapi/new-developer:low" },
+    { alias: "reviewer-model", proposed: null },
+  ];
+  assert.deepEqual(buildProposedAliases(roles, recommendations).modelAliases, {
+    "reviewer-model": "cliproxyapi/old-reviewer:high",
+    "developer-model": "cliproxyapi/new-developer:low",
+  });
+});
+
+test("alias diff contains only final proposed routes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "periodic-fit-aliases-"));
+  try {
+    const { diff, payload } = generate(dir, "alias-diff", {
+      "developer-model": "cliproxyapi/go/deepseek-v4.1-flash:high",
+      "reviewer-model": "cliproxyapi/gpt-6-sol:high",
+      "oracle-model": "cliproxyapi/gpt-6-sol:high",
+    });
+    const section = diff.split("--- a/.pi/agent/pi-ext-roles/settings.json")[1];
+    assert.ok(section, "missing alias diff section");
+    for (const [, alias, route] of section.matchAll(/^\+\s+"([^"]+-model)":\s+"([^"]+)",?$/gm)) {
+      const entry = payload.recommendations.find((r) => r.alias === alias);
+      assert.ok(entry, `unknown alias ${alias}`);
+      assert.equal(route, entry.proposed, `${alias} changed without a final recommendation`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -107,6 +107,8 @@ A refresh that is authorized to apply the matrix must update exactly these surfa
 
 Before writing, create a dated sibling backup for every target. Keep the settings blocks identical between local and dotenv. Do not edit credentials, `auth.json`, `ha.json`, provider configuration, or workflow ownership.
 
+Bulk refresh and periodic search must build the alias map once from the final per-role `provider/model:thinking` decisions. `scripts/recommend-periodic.mjs` uses `buildProposedAliases` for that reason: a proposal withdrawn during the independence check cannot remain in the generated `settings.json` diff, and one alias is written at most once. Consumers such as `pi-ext-roles`, `pi-extensible-workflows` and `pi-herdr-orchestration` resolve role aliases from that single map; do not add a second copy of a role or effort assignment in another rules file.
+
 For every applied alias or role route, enforce all of these gates:
 
 - The route is exactly `provider/model:thinking`; for CLIProxyAPI the provider is `cliproxyapi`, never `kilo`.
