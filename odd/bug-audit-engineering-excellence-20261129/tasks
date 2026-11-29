@@ -30,9 +30,9 @@ S12. "Non considerare un controllo riuscito senza verificare l’output dei coma
 
 ## Tasks
 
-- T1 (S1-S6): Map the repository, configured tooling, main flows, prior audit evidence, and coverage gaps. Commit: working tree.
-- T2 (S7-S10): Reproduce confirmed bugs and apply only narrow fixes with regression tests. Commit: working tree.
-- T3 (S11-S12): Rerun focused and full checks, independent verification, and report unresolved risks. Commit: working tree.
+- T1 (S1-S6): Map the repository, configured tooling, main flows, prior audit evidence, and coverage gaps. Commit: f9e96e0.
+- T2 (S7-S10): Reproduce confirmed bugs and apply only narrow fixes with regression tests. Commit: f9e96e0.
+- T3 (S11-S12): Rerun focused and full checks, independent verification, and report unresolved risks. Commit: f9e96e0.
 
 ## Log
 
