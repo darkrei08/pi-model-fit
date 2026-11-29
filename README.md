@@ -67,10 +67,10 @@ The npm package is the Pi package source and can appear in the gallery at [pi.de
 
 ```bash
 # Install the published package into Pi
-pi install npm:pi-model-fit@0.4.6
+pi install npm:pi-model-fit@0.4.7
 
 # Install it as an npm package
-npm install pi-model-fit@0.4.6
+npm install pi-model-fit@0.4.7
 ```
 
 ### Reusable GitHub Action
@@ -108,9 +108,9 @@ Configure the release gate once:
 4. Create and push a tag only after the checks and release are ready:
 
 ```bash
-# Example only: package.json must already contain version 0.4.6.
-git tag v0.4.6
-git push origin v0.4.6
+# Example only: package.json must already contain version 0.4.7.
+git tag v0.4.7
+git push origin v0.4.7
 ```
 
 The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, and then runs `npm publish --access public` only when that version is not already published. It intentionally omits `--provenance`: npm cannot verify provenance bundles from a private GitHub source repository. Trusted Publishing still authenticates the publish through GitHub Actions OIDC. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.

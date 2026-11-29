@@ -1,3 +1,29 @@
+# v0.4.7
+
+Release data: 2026-11-29 (UTC). This patch release packages the completed Wayfinder verification work and the canonical threshold policy without changing role routes or credentials.
+
+## Contents
+
+- Added a bounded, read-only `health-probe.mjs` CLI that classifies canonical primaries as healthy, dead or unknown, reports per billing family and exits 2 on any UNKNOWN.
+- Added `skill-parity.mjs` to compare the repository tracked tree with the deployed skill copy, name differing files and refresh one-way with a dated backup.
+- Centralized context, output, reserve and trigger defaults in `references/threshold-policy.json`; report, benchmark, role-fit, quota and periodic recommendation consumers read that file. Below-threshold cells are `ADVISORY`, never `FAIL`.
+- Recorded the Wayfinder map evidence, recovery-signal decision, quota-gate decisions, no-live-route policy and provider-inventory ADR/glossary.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (167 tests).
+- `node scripts/threshold-policy.mjs`: PASS.
+- Focused health-probe, skill-parity, threshold-policy and consumer tests: PASS.
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
+- GGA v2.10.1: PASSED on the three development commits.
+
+## Publication
+
+- Published by the remote `v0.4.7` tag workflow with npm Trusted Publishing (OIDC).
+- No local installation, local package install or credential file is part of this release.
+
 # v0.4.6
 
 Release data: 2026-11-29 (UTC). This cycle keeps the npm Trusted Publishing path unchanged and delivers the reusable package-verification action plus deterministic single-write alias proposals.
