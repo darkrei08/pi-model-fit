@@ -10,7 +10,7 @@ Scope: ${1:-all}.
 
 - enumerate every visible CLIProxyAPI and OpenCode plan (`node scripts/plan.mjs`, `node scripts/quota.mjs --table`, `node scripts/inventory.mjs`) before choosing any model;
 - compare each plan's billing boundary, published weekly/monthly window, per-model allowance, opaque vs dollar-metered status, context/output limits, effort ladder and observed usage;
-- prioritize CLIProxyAPI subscription models when catalog and route evidence support them, and keep direct `opencode-go/*` routes for long output and verified free models (`opencode-go/beam-free`, `opencode-go/hy4-flash-free`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`);
+- prioritize CLIProxyAPI subscription models when catalog and route evidence support them, and keep direct `opencode-go/*` routes for long output and verified free models (`opencode-go/beam-free`, `opencode-go/hy4-flash`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`);
 - treat a published weekly window as a hard selection constraint only when published; an opaque plan stays `UNKNOWN` and never becomes an invented token number;
 - apply the user's OpenCode policy: `opencode-go/deepseek-v4.1-flash` for high-frequency work, `opencode-go/deepseek-v4-pro` for contested or deep reasoning, free routes as explicit fallbacks where capability allows;
 - rollback rule: when a newer model is reported worse, lower effort first, then return to the previous pinned model only with task-matched evidence or strong multi-source feedback; weak social signal alone is a hypothesis, not proof;

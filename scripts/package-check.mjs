@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const requiredResources = [
+  ["extensions", "./extensions/pi-model-fit.ts"],
+  ["skills", "./SKILL.md"],
+];
+const requiredFiles = ["./scripts", "./references", "./prompts", "./directives"];
+const requiredExclusions = ["!references/benchmarks/**", "!references/gateway-sync/**", "!reports/**"];
+const forbiddenInclusions = [
+  "references/benchmarks/2026-11-21/mapping.json",
+  "references/benchmarks/2026-11-21/summary.json",
+  "references/gateway-sync/2026-11-25/catalog.json",
+  "references/gateway-sync/2026-11-25/sync.json",
+];
+
+export function readPackage(rootDirectory = root) {
+  return JSON.parse(readFileSync(resolve(rootDirectory, "package.json"), "utf8"));
+}
+
+function isListed(resource, files) {
+  const normalized = resource.replace(/^\.\//, "");
+  return files.some((entry) => {
+    const prefix = String(entry).replace(/^\.\//, "").replace(/\/$/, "");
+    return normalized === prefix || normalized.startsWith(`${prefix}/`);
+  });
+}
+
+export function validatePackage(rootDirectory = root) {
+  const pkg = readPackage(rootDirectory);
+  const errors = [];
+  const files = Array.isArray(pkg.files) ? pkg.files : [];
+
+  if (pkg.name !== "pi-model-fit") errors.push("name must be pi-model-fit");
+  if (!/^\d+\.\d+\.\d+$/.test(pkg.version ?? "")) errors.push("version must be semver");
+  if (pkg.type !== "module") errors.push("type must be module");
+  if (pkg.private === true) errors.push("private packages cannot be published");
+  if (!Array.isArray(pkg.keywords) || !pkg.keywords.includes("pi-package")) errors.push("keywords must include pi-package");
+  if (Object.keys(pkg.dependencies ?? {}).length > 0) errors.push("runtime dependencies are not allowed");
+
+  for (const [kind, resource] of requiredResources) {
+    if (!Array.isArray(pkg.pi?.[kind]) || !pkg.pi[kind].includes(resource)) {
+      errors.push(`pi.${kind} must include ${resource}`);
+      continue;
+    }
+    const path = resolve(rootDirectory, resource);
+    try {
+      statSync(path);
+    } catch {
+      errors.push(`missing resource ${resource}`);
+    }
+    if (!isListed(resource, files)) errors.push(`${resource} must be included by files`);
+  }
+
+  for (const resource of requiredFiles) {
+    try {
+      statSync(resolve(rootDirectory, resource));
+    } catch {
+      errors.push(`missing runtime directory ${resource}`);
+    }
+    if (!isListed(resource, files)) errors.push(`${resource} must be included by files`);
+  }
+
+  for (const exclusion of requiredExclusions) {
+    if (!files.includes(exclusion)) errors.push(`files must exclude ${exclusion}`);
+  }
+  for (const resource of forbiddenInclusions) {
+    if (files.includes(resource)) errors.push(`files must not explicitly include ${resource}`);
+  }
+
+  return errors;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const errors = validatePackage();
+  if (errors.length > 0) {
+    console.error(["Package metadata check failed:", ...errors.map((error) => `- ${error}`)].join("\n"));
+    process.exitCode = 1;
+  } else {
+    console.log("package metadata check passed");
+  }
+}

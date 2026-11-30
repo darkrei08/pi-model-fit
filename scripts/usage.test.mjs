@@ -38,6 +38,22 @@ test("collectUsage sums assistant messages per route and per window", () => {
   assert.equal(usage.domains["opencode-go"].windows.week.cost, 1);
 });
 
+test("collectUsage scans nested session directories", () => {
+  const root = mkdtempSync(join(tmpdir(), "model-fit-usage-nested-"));
+  mkdirSync(join(root, "project", "nested"), { recursive: true });
+  writeFileSync(join(root, "project", "nested", "session.jsonl"), JSON.stringify(assistant("2026-11-06T11:00:00.000Z", "nested-model", { input: 1, output: 2, totalTokens: 3 })));
+  const usage = collectUsage({ sessionsDir: root, days: 30, now: NOW });
+  assert.equal(usage.files, 1);
+  assert.equal(usage.entries, 1);
+  assert.equal(usage.routes[0].route, "opencode-go/nested-model");
+});
+
+test("collectUsage treats a non-directory source as missing", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "model-fit-usage-file-")), "sessions.jsonl");
+  writeFileSync(file, "");
+  assert.equal(collectUsage({ sessionsDir: file, days: 30, now: NOW }).missing, true);
+});
+
 test("a multi-model domain sums the published allowance only for published models", () => {
   const dir = fixture([
     assistant("2026-11-06T11:00:00.000Z", "deepseek-v4.1-flash", { input: 1, output: 1, totalTokens: 2, cost: { total: 1 } }),
@@ -75,5 +91,7 @@ test("renderUsage never exceeds the requested width and reports a missing source
   const rendered = renderUsage(usage, { domains: { "opencode-go": { kind: "dollar-metered", windows: { "5h": 0.2, week: 0.5, month: 1 }, models: { "deepseek-v4.1-flash": { monthlyUsd: 100 } } } } }, 70, {});
   for (const line of rendered.split("\n")) assert.ok(line.length <= 70, line);
   assert.match(rendered, /Effort is not recorded/);
-  assert.match(renderUsage({ missing: true, dir: "/nope" }, {}, 70), /No session logs found/);
+  const missing = renderUsage({ missing: true, dir: "/a/very/long/session/log/path" }, {}, 20);
+  for (const line of missing.split("\n")) assert.ok(line.length <= 20, line);
+  assert.match(missing, /No session\s+logs\s+found/);
 });

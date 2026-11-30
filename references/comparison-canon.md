@@ -52,17 +52,17 @@ One row per model, split across three tables so every parameter listed above app
 | `gemini-3.8-flash-tiered` | `cliproxyapi/gemini-3.8-flash-tiered` | low, medium, high | google-antigravity / UNKNOWN (per-account) | 1M | 65.5K | 120 | UNKNOWN | UNKNOWN | 41 or 59 (disputed) |
 | `gemini-3.5-flash-lite` | `cliproxyapi/gemini-3.5-flash-lite` | UNKNOWN (not read from the catalog) | google-antigravity / UNKNOWN | 1M | 65.5K | UNKNOWN | 6.6 | UNKNOWN | 12 |
 | `kimi-k3.1-pro` | `opencode-go/kimi-k3.1-pro` | UNKNOWN (not read from the catalog) | opencode-go / Go | 1M | 131K | 31 | 3.3 | UNKNOWN | 46 |
-| `grok-4.7` | `opencode-go/grok-4.7` | UNKNOWN (not read from the catalog) | opencode-go / Go | 500K | 500K | 78 | 32.6 | UNKNOWN | 35 |
+| `grok-4.7` | `opencode-go/grok-4.7` | UNKNOWN (not read from the catalog) | opencode-go / Go | 500K | UNKNOWN (vendor max output undocumented; 500K is context) | 78 | 32.6 | UNKNOWN | 35 |
 
 **2b. Cost and allowance**
 
 | Model | Price in/out per 1M | Cached read / write | Peak variant | Monthly allowance | Windows | Vendor request estimate |
 |---|---|---|---|---|---|---|
 | `deepseek-v4.1-flash` | $0.15/$0.60 | $0.003 / UNKNOWN | $0.30/$1.20, 01-04 and 06-10 UTC weekdays | $100 | 5h $20 / wk $50 / mo $100 | 216,670 |
-| `gpt-6-luna` | $0.10/$0.50 up to 272K | $0.01 / $0.125 | $0.20/$0.75 above 272K | $15 | 5h $3 / wk $7.50 | 21,130 |
+| `gpt-6-luna` | $0.10/$0.50 up to 272K | $0.01 / $0.125 | $0.20/$0.75 above 272K | UNKNOWN | 5h + week | UNKNOWN |
 | `gpt-6-sol` | API list $2.00/$10.00 (cache hit $0.20); Codex plan cost opaque | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
 | `gpt-6.1-sol` | UNKNOWN (Codex plan, opaque) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
-| `gpt-5.6-luna` | $0.20/$1.20 up to 272K | $0.02 / $0.25 | $0.40/$1.80 above 272K | $15 | 5h $3 / wk $7.50 | 10,250 |
+| `gpt-5.6-luna` | $0.20/$1.20 up to 272K | $0.02 / $0.25 | $0.40/$1.80 above 272K | UNKNOWN | 5h + week | UNKNOWN |
 | `gemini-3.8-flash-tiered` | UNKNOWN (gateway catalog $0.75/$3.75; plan cost opaque) | $0.075 / UNKNOWN | none published | UNKNOWN | 5h + week (Pro/Ultra) | UNKNOWN |
 | `gemini-3.5-flash-lite` | UNKNOWN (gateway catalog $0.30/$2.50) | UNKNOWN | none published | UNKNOWN | 5h + week | UNKNOWN |
 | `kimi-k3.1-pro` | $2.00/$10.00 | $0.20 / $2.00 | none published | $15 | 5h $3 / wk $7.50 | 735 |
@@ -88,7 +88,7 @@ Rows that matter for the decision: DeepSeek is the only route with a published, 
 
 One line per assignment: what runs, why, what the evidence actually proves, and what would overturn it. `alias` rows resolve through `settings.json` exactly like role rows, so both are listed. **Evidence state** keeps the four gates separate and never promotes one to another: a local dispatch that succeeded proves `inference-verified` only, while entitlement and quota remain `UNVERIFIED` until the vendor states them.
 
-| Target | Route:effort | Evidence state | Why | Overturned by |
+| Target | Route:effort (suffix unless effort embedded) | Evidence state | Why | Overturned by |
 |---|---|---|---|---|
 | `developer`, `tests-expert` | `opencode-go/deepseek-v4.1-flash:high` | Pi-listed; direct-provider bounded live probe OK 2026-11-21; entitlement and published quota UNVERIFIED | The 32K output floor decides this row: the direct provider exposes 384K max output while the `cliproxyapi/go/*` gateway exposes 16.4K, so long-output authoring and test writing keep their headroom | direct-route failure or a user-authorized policy change |
 | `architect`, `data-engineer`, `debugger`, `qa`, `product-designer`, `visual-designer` | `cliproxyapi/go/deepseek-v4.1-flash:high` | Pi-listed; inference-verified 2026-11-21 in 1.2-1.6 s; entitlement UNKNOWN; quota priced on OpenCode Go | Authoring and design now use the verified free Flash route on the $10 Go plan instead of the antigravity-saturated Claude route | gateway failure or a user-authorized policy change |
@@ -100,16 +100,16 @@ One line per assignment: what runs, why, what the evidence actually proves, and 
 
 Risk recorded 2026-11-21, revised after the same-day control-route decision: the 32K output floor no longer binds the long-output roles. `developer` and `tests-expert` now use the direct `opencode-go/deepseek-v4.1-flash` route (384K max output, bounded live probe OK) instead of the `cliproxyapi/go/*` gateway (16.4K), and `reviewer` uses `cliproxyapi/gemini-3.8-flash-high` (65.5K max output). This rewrite follows the explicit user instruction to prefer OpenCode Go free/DeepSeek routes for authoring. What remains open is evidence, not a floor violation: the Gemini control route is user-confirmed, not measured, because two bounded live probes timed out, so its entitlement and quota stay `UNVERIFIED`; every other `cliproxyapi/go/*` role keeps the 16.4K ceiling and must not be given long-output work there. No silent substitution is authorized.
 
-### 3a. Subscription-aware decisions 2026-11-22
+### 3a. Subscription-aware decisions 2026-11-22 (historical)
 
-Recorded after the full fit run (`/tmp/fit-run`, gateway sync `references/gateway-sync/2026-11-22/`). These are decisions, not an applied configuration: `scripts/quota.mjs` on 2026-11-22 still reads the live matrix as `cliproxyapi/go/deepseek-v4.1-flash` for every authoring, design and operations role, `cliproxyapi/deepseek-v4.1-flash` for `scout`, and `cliproxyapi/gemini-3.8-flash-high` for `reviewer`, `oracle` and `security`. Applying them is a separate work unit.
+Historical record as of 2026-11-22, recorded after the full fit run (`/tmp/fit-run`, gateway sync `references/gateway-sync/2026-11-22/`). These are decisions, not an applied configuration: `scripts/quota.mjs` on 2026-11-22 still reads the live matrix as `cliproxyapi/go/deepseek-v4.1-flash` for every authoring, design and operations role, `cliproxyapi/deepseek-v4.1-flash` for `scout`, and `cliproxyapi/gemini-3.8-flash-high` for `reviewer`, `oracle` and `security`. Applying them was a separate work unit; see §9 for current assignments.
 
-| Target | Route:effort | Evidence state | Why | Overturned by |
+| Target | Route:effort (suffix unless effort embedded) | Evidence state | Why | Overturned by |
 |---|---|---|---|---|
 | `developer`, `tests-expert`, `scout`, high-frequency authoring | `opencode-go/deepseek-v4.1-flash:high` | Pi-listed; 384K output; bounded live probe OK 2026-11-21; entitlement UNKNOWN; quota priced not verified | 384K output clears the 32K floor with the largest headroom of any paid route, and the published model allowance is $100/month = $50/week (5h $20) which the whole domain has drawn down by $0.71 in the last week | a measured failure, a route retirement, or a user-authorized policy change |
 | `architect`, `debugger`, `release`, `sre` | `opencode-go/deepseek-v4-pro:high` | Pi-listed; 384K output; entitlement UNKNOWN; quota priced not verified | Deep reasoning on the same billing domain at $15/month = $7.50/week, so it does not compete for the Flash ceiling; Artificial Analysis v5 reports 23 at max and 21 at high, quoted from the 2026-11-21 capture | quality regression against Flash on a task-matched measurement, or allowance exhaustion |
 | `reviewer`, `oracle`, `security`, `verifier` | `cliproxyapi/gemini-3.8-flash-high` | USER-CONFIRMED, not measured; two bounded live probes timed out 2026-11-21; entitlement and quota UNVERIFIED; 65.5K output | Control roles stay on the opposite provider domain; effort is part of the model id so no `:effort` suffix is appended. `verifier` joins this group under the same rule | a measured Gemini control route, or a user-confirmed replacement |
-| Free fallbacks | `opencode-go/beam-free`, `hy4-flash-free`, `iceman-contributor-free`, `longcat-2.5-free` | catalog-listed and Pi-listed only; entitlement, inference and quota UNKNOWN | $0 routes with 1M/131K, 1M/65K, 262K/131K and 1M/262K; used only as HA fallbacks, never as automatic primaries, because a $0 route with no published monthly figure has an UNVERIFIED ceiling | any of them passing a bounded live probe and publishing a window |
+| Free fallbacks | `opencode-go/beam-free`, `hy4-flash`, `iceman-contributor-free`, `longcat-2.5-free` | catalog-listed and Pi-listed only; entitlement, inference and quota UNKNOWN | $0 routes with 1M/131K, 1M/65K, 262K/131K and 1M/262K; used only as HA fallbacks, never as automatic primaries, because a $0 route with no published monthly figure has an UNVERIFIED ceiling | any of them passing a bounded live probe and publishing a window |
 
 ### 3b. Rollbacks 2026-11-22
 
@@ -124,16 +124,16 @@ Quota status after the 2026-11-22 refresh: OpenCode Go remains the only domain w
 ### 3c. Open items 2026-11-22
 
 - Remaining live allowance for every opaque plan, and any upstream weekly quota for Codex Plus, Anthropic and Google Antigravity: `UNVERIFIED`, not published.
-- Entitlement, inference and quota of `beam-free`, `hy4-flash-free`, `iceman-contributor-free` and `longcat-2.5-free`: catalog-listed only, `NOT RUN`.
+- Entitlement, inference and quota of `beam-free`, `hy4-flash`, `iceman-contributor-free` and `longcat-2.5-free`: catalog-listed only, `NOT RUN`.
 - Control-route measurement: two bounded probes of `cliproxyapi/gemini-3.8-flash-high` timed out on 2026-11-21 and were not retried; the route stays user-confirmed, not measured.
 - Whether the GPT-6.2 and Gemini 4 Argon feedback survives a task-matched measurement; until then it drives no numeric cell.
-- Configuration application of 3a: the live matrix still routes authoring and operations work through `cliproxyapi/go/*`, so the 16.4K output ceiling still applies there.
+- Configuration application of 3a (historical as of 2026-11-22): the pre-application live matrix still routed authoring and operations work through `cliproxyapi/go/*`, so the 16.4K output ceiling applied there; see §9 for current assignments.
 
 ### 3d. Applied control-route substitution 2026-11-24
 
 Human authorization: "Implementa anche route". The control roles moved from `cliproxyapi/gemini-3.8-flash-high` to `cliproxyapi/gemini-4-hydrogen-xhigh`. Effort is embedded in the model id; no `:effort` suffix is appended. `gemini-3.8-flash-high` remains a dated fallback only until 2026-11-30. DeepSeek routes and all other role assignments are unchanged.
 
-| Target | Route:effort | Evidence state | Why | Overturned by |
+| Target | Route:effort (suffix unless effort embedded) | Evidence state | Why | Overturned by |
 |---|---|---|---|---|
 | reviewer, oracle, security, verifier | `cliproxyapi/gemini-4-hydrogen-xhigh` | Pi-listed 2026-11-24; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN; 65.5K output | Only Gemini 4 route present in the live gateway catalog and Pi list; Antigravity removes Gemini 3.8 Flash on 2026-11-30 | measured failure or user-authorized replacement |
 
@@ -191,10 +191,10 @@ This refresh covers every current role/alias model and every catalog row flagged
 | `glm-5.3-flash` | `opencode-go/glm-5.3-flash` | low, high, max | opencode-go / Go | 1000K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
 | `gpt-5.6-luna` | `opencode-go/gpt-5.6-luna` | low, medium, high, xhigh, max | opencode-go / Go | 1050K | 128K | UNKNOWN (no measurement) | Intelligence 37; coding 75 older index (AA index version differs) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
 | `gpt-6-luna` | `opencode-go/gpt-6-luna` | off, low, medium, high, xhigh, max | opencode-go / Go | 1050K | 128K | UNKNOWN (no measurement) | Intelligence 28; TB4 13%; coding 57.4 older index (AA default view, max) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
-| `grok-4.7` | `opencode-go/grok-4.7` | low, medium, high, xhigh | opencode-go / Go | 500K | 500K | TTFT 32.59 s; decode 78.5 t/s (AA default view) | Intelligence 35 | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
+| `grok-4.7` | `opencode-go/grok-4.7` | low, medium, high, xhigh | opencode-go / Go | 500K | UNKNOWN (vendor max output undocumented; 500K is context) | TTFT 32.59 s; decode 78.5 t/s (AA default view) | Intelligence 35 | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: https://artificialanalysis.ai/models (default view) |
 | `hy3` | `opencode-go/hy3` | off, low, high | opencode-go / Go | 256K | 128K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
 | `hy4` | `opencode-go/hy4` | off, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
-| `hy4-flash-free` | `opencode-go/hy4-flash-free` | off, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
+| `hy4-flash` | `opencode-go/hy4-flash` | off, high | opencode-go / Go | 1049K | 66K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
 | `hy4-preview` | `opencode-go/hy4-preview` | off, high | opencode-go / Go | 1024K | 64K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
 | `iceman-contributor-free` | `opencode-go/iceman-contributor-free` | UNKNOWN (catalog map empty) | opencode-go / Go | 262K | 131K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
 | `kimi-k2.7-code` | `opencode-go/kimi-k2.7-code` | UNKNOWN (catalog map empty) | opencode-go / Go | 262K | 262K | UNKNOWN (no measurement) | UNKNOWN (no measurement) | catalog-listed; local Pi-listed UNKNOWN; entitlement UNKNOWN; inference NOT RUN; quota UNKNOWN | https://dev.opencode.ai/v2/docs/console/go; https://pi.dev/api/models/providers/opencode-go; independent: UNVERIFIED (no task-matched measurement read) |
@@ -245,12 +245,12 @@ This refresh covers every current role/alias model and every catalog row flagged
 | `glm-5.2` | $1.4/$4.4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `glm-5.3` | $1.4/$4.4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `glm-5.3-flash` | $0.15/$0.5 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
-| `gpt-5.6-luna` | $0.2/$1.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 10,250 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
+| `gpt-5.6-luna` | $0.2/$1.2 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (opaque plan; no token quota published) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `gpt-6-luna` | $0.1/$0.5 Pi.dev catalog; API/plan boundary separate | $0.01 / $0.125 | UNKNOWN (no variant read) | $15 | $3 / $7.50 / $15 (5h / week / month) | 21,130 (vendor estimate, not quota) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `grok-4.7` | $2/$6 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `hy3` | $0.14/$0.58 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `hy4` | $0.834/$2.501 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
-| `hy4-flash-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
+| `hy4-flash` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `hy4-preview` | $0.834/$2.501 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `iceman-contributor-free` | $0/$0 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
 | `kimi-k2.7-code` | $0.95/$4 Pi.dev catalog; API/plan boundary separate | UNKNOWN (vendor page not read for this candidate) | UNKNOWN (no variant read) | UNKNOWN (not published / not read) | UNKNOWN (vendor allowance not read for this candidate) | UNKNOWN (no vendor estimate) | UNKNOWN (route-specific vendor privacy claim not read) |
@@ -372,7 +372,7 @@ The authenticated OpenCode Go catalog endpoint `https://opencode.ai/inference/go
 | ZhipuAI/GLM | 2 | official gateway metadata only | none |
 | Unknown | 1 | provider family absent from response metadata | none |
 
-Complete model IDs returned: `deepseek-v4.1-flash`, `deepseek-v4-pro`, `glm-5.3`, `grok-4.7`, `muse-spark-1.2-contributor`, `muse-spark-1.3-contributor`, `glm-5.3-flash`, `gpt-5.6-luna`, `gpt-6-luna`, `claude-haiku-5-5`, `hy3`, `hy4-preview`, `kimi-k2.7-code`, `kimi-k3`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3`, `minimax-m3.1-flash`, `longcat-2.0`, `step-5-preview`, `beam-free`, `qwen3.8-max`, `qwen3.8-flash`, `qwen3.7-plus`, `kimi-k3.1-pro`, `iceman-contributor-free`, `gemini-4-argon`, `hy4`, `longcat-2.5-free`, `hy4-flash-free`, `qwen4-max`.
+Complete model IDs returned: `deepseek-v4.1-flash`, `deepseek-v4-pro`, `glm-5.3`, `grok-4.7`, `muse-spark-1.2-contributor`, `muse-spark-1.3-contributor`, `glm-5.3-flash`, `gpt-5.6-luna`, `gpt-6-luna`, `claude-haiku-5-5`, `hy3`, `hy4-preview`, `kimi-k2.7-code`, `kimi-k3`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3`, `minimax-m3.1-flash`, `longcat-2.0`, `step-5-preview`, `beam-free`, `qwen3.8-max`, `qwen3.8-flash`, `qwen3.7-plus`, `kimi-k3.1-pro`, `iceman-contributor-free`, `gemini-4-argon`, `hy4`, `longcat-2.5-free`, `hy4-flash`, `qwen4-max`.
 
 ### 8b. Evidence-weighted role decisions
 
@@ -392,3 +392,53 @@ Sources accessed 2026-11-21:
 - User feedback: https://www.reddit.com/r/opencode/comments/1xkyksb/deepseek_v41_flash_on_opencode_go_vs_the_official/, https://www.reddit.com/r/opencodeCLI/comments/1wfemqv/deepseek_v4_pro_on_opencode_go_was_amazing_until/, https://www.reddit.com/r/opencode/comments/1w0iv99/qwen38flash_is_now_available_in_opencode_go/
 
 All authenticated routes remain `catalog-listed`/`Pi-listed`; CLIProxyAPI `entitled`, `inference-verified`, and `quota-verified` states remain UNKNOWN unless separately proven.
+
+## 9. Refresh ledger 2026-11-29
+
+This refresh covers the four routes currently assigned by `scripts/matrix.mjs --json`: `opencode-go/deepseek-v4.1-flash:high`, `opencode-go/deepseek-v4-pro:high`, `cliproxyapi/go/deepseek-v4.1-flash:high`, and `cliproxyapi/gemini-4-hydrogen-xhigh`. No route, alias, `auth.json`, `ha.json`, or provider configuration was changed. The authoritative OpenCode model endpoint was fetched on 2026-11-29 and resolves the earlier `$80` documentation figure to `monthly_usage.go = 100` for both DeepSeek routes; therefore the canon keeps `$100/$50/$20` for Flash and `$15/$7.50/$3` for Pro.
+
+### 9a. Canonical parameter matrix
+
+Sources accessed 2026-11-29: `https://opencode.ai/inference/go/v1/models` (primary catalog), `https://api-docs.deepseek.com/quick_start/pricing/` and `https://api-docs.deepseek.com/news/news260910/` (primary vendor), `https://dev.opencode.ai/v2/docs/console/go` (primary plan documentation), `https://cloud.google.com/model-garden/pricing`, `https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-hydrogen`, `https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-4-hydrogen`, and `https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention` (primary upstream). Local evidence came from `preflight --json --refresh`, `catalog.mjs --json`, `prices.mjs --json`, `benchmark.mjs --json`, and `matrix.mjs --json` on 2026-11-29. Historical speed/benchmark values remain dated as recorded and were not re-measured.
+
+| Parameter | `opencode-go/deepseek-v4.1-flash:high` | `opencode-go/deepseek-v4-pro:high` | `cliproxyapi/go/deepseek-v4.1-flash:high` | `cliproxyapi/gemini-4-hydrogen-xhigh` |
+|---|---|---|---|---|
+| `pi-route` | exact, Pi-listed | exact, Pi-listed | exact, Pi-listed | exact, Pi-listed; effort embedded in model id |
+| `effort-level` | `high` | `high` | `high` | `xhigh` embedded; no suffix appended |
+| `accepted-effort-levels` | `low`, `high`, `max` | `high`, `max` | upstream `low`, `high`, `max`; exact route map UNVERIFIED | upstream `low`, `medium`, `high`, `xhigh`; `minimal`/thinking budget rejected; exact route map UNVERIFIED |
+| `billing-domain` | `opencode-go` | `opencode-go` | `opencode-go` upstream; gateway billing UNVERIFIED | `google-antigravity` |
+| `plan-tier` | Go `$10/month`; local detected tier UNKNOWN | Go `$10/month`; local detected tier UNKNOWN | upstream Go; gateway plan UNVERIFIED | opaque Antigravity plan |
+| `subscription-price-usd-month` | Go `$10`, Go Plus `$40`, Go Teams `$20/member` | Go `$10`, Go Plus `$40`, Go Teams `$20/member` | upstream Go prices; gateway price UNVERIFIED | UNKNOWN (not published) |
+| `five-hour-window` | `$20` (20% of `$100`) | `$3` (20% of `$15`) | upstream `$20`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `weekly-window` | `$50` (50% of `$100`) | `$7.50` (50% of `$15`) | upstream `$50`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `monthly-allowance-usd` | `$100` current API | `$15` current API | upstream `$100`; gateway applicability UNVERIFIED | UNKNOWN (not published) |
+| `vendor-request-estimate` | `216,670` historical estimate, not quota | `5,200` historical estimate, not quota | upstream historical estimate only | UNKNOWN |
+| `price-input-per-mtok` | `$0.15` off-peak, `$0.30` peak | `$0.66` off-peak, `$1.32` peak | local catalog `$0.15`; upstream peak `$0.30`; gateway billing UNVERIFIED | upstream `$1.50`; gateway billing UNVERIFIED |
+| `price-output-per-mtok` | `$0.60` off-peak, `$1.20` peak | `$1.98` off-peak, `$3.96` peak | local catalog `$0.60`; upstream peak `$1.20`; gateway billing UNVERIFIED | upstream `$7.50`; gateway billing UNVERIFIED |
+| `cache-read-price` | `$0.003` off-peak, `$0.006` peak | `$0.022` off-peak, `$0.044` peak | local/upstream `$0.003` off-peak; gateway billing UNVERIFIED | upstream `$0.075`; gateway billing UNVERIFIED |
+| `cache-write-price` | UNKNOWN (not published) | UNKNOWN (not published) | UNKNOWN (not published) | UNKNOWN (not published) |
+| `peak-offpeak-variant` | 2x weekdays 01:00-04:00 and 06:00-10:00 UTC | 2x weekdays 01:00-04:00 and 06:00-10:00 UTC | upstream same window; gateway applicability UNVERIFIED | none published |
+| `context-window` | `1,000,000` | `1,000,000` | `1,000,000` local | `1,000,000` local; upstream `1,048,576` |
+| `max-output-tokens` | `384,000` | `384,000` | `16,400` local; upstream `384,000` | `65,500` local; upstream `65,536` foreground, continuation up to `1,048,576` |
+| `decode-tokens-per-second` | `182.1` high, 2026-11-19 | UNKNOWN (no measurement read) | `182.1` upstream historical, route-level UNVERIFIED | UNKNOWN (no measurement read) |
+| `ttft-answer-seconds` | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) | UNKNOWN (no measurement read) |
+| `coding-index` | `56.6`, 2026-11-19 | Terminal-Bench 4.0 `21` at high, 2026-11-21 | `56.6` upstream historical, route-level UNVERIFIED | UNKNOWN as coding index; primary CWE-bench v2 `68.1% Pass@1` has no established post-2026-11-21 date |
+| `intelligence-index` | UNKNOWN (no measurement read) | `23` max, `21` high, 2026-11-21 | UNKNOWN (no route-level measurement) | UNKNOWN (no measurement read) |
+| `evidence-state` | Pi-listed; primary catalog verified 2026-11-29; inference NOT RUN this cycle; quota UNKNOWN | Pi-listed; primary catalog verified 2026-11-29; inference NOT RUN this cycle; quota UNKNOWN | Pi-listed; local benchmark correctness FAIL for 32K output floor; gateway price/quota UNVERIFIED; inference NOT RUN | Pi-listed; upstream limits verified 2026-11-29; gateway price/quota/entitlement UNVERIFIED; inference NOT RUN |
+| `provenance` | OpenCode API + DeepSeek pricing + local preflight/catalog/benchmark, 2026-11-29 | OpenCode API + DeepSeek pricing/news + local scripts, 2026-11-29 | local scripts + upstream sources; route-level gateway source missing | Google primary docs + local preflight/benchmark, 2026-11-29 |
+| `retention-and-training` | Disputed: OpenCode API `training:false`, `zdr:true`; DeepSeek policy states users can opt out of training use; no universal API-level zero-retention claim established | Same dispute as Flash | Same upstream dispute; gateway handling UNVERIFIED | Upstream: no training/fine-tuning without permission; abuse-monitoring prompts retained; Search grounding up to 3 days, Deep Research up to 7 days; gateway handling UNVERIFIED |
+
+### 9b. Material changes and decisions
+
+- No active route was changed. `scripts/benchmark.mjs` reports correctness `FAIL` because `cliproxyapi/go/deepseek-v4.1-flash` exposes only `16,400` local max output tokens while several assigned roles require the 32K output floor. This is an evidence finding, not an authorized alias rewrite.
+- `opencode-go/deepseek-v4-pro` is still assigned to architecture, debugging, release and SRE roles. DeepSeek's 2026-09-14 notice says V4 Pro requests are routed to V4.1 Flash, while the 2026-11-29 OpenCode API still lists distinct IDs and limits. Keep the discrepancy visible; do not infer a retirement.
+- Peak pricing and cache-read prices for both DeepSeek routes are now explicit. The 5-hour/weekly/monthly spending ceilings remain ceilings, not token quotas.
+- `cliproxyapi/gemini-4-hydrogen-xhigh` keeps its GA upstream limits and retention exceptions, but the gateway price, entitlement, quota, and exact thinking-level registration stay UNVERIFIED.
+
+### 9c. Open items
+
+- Authenticated CLIProxyAPI route-level price, enabled model map, entitlement, and quota for `cliproxyapi/go/deepseek-v4.1-flash` and `cliproxyapi/gemini-4-hydrogen-xhigh`: UNVERIFIED.
+- Bounded inference for all four routes: NOT RUN. Catalog visibility is not entitlement or inference proof.
+- Post-2026-11-21 task-matched independent benchmark for the four routes: UNVERIFIED.
+- DeepSeek training/retention conflict and the V4 Pro routing notice versus distinct OpenCode entries: UNRESOLVED.
+- 16.4K gateway output floor versus assigned role requirements: confirmed by the local benchmark; no route substitution is authorized.

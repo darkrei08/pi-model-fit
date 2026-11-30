@@ -1,0 +1,17 @@
+{
+  "note": "Which pi-ext-roles role each gentle-pi agent inherits its route from. gentle-pi cannot resolve pi-ext-roles aliases, so scripts/agent-routing.mjs projects the role route into <configHome>/models.json, the routing authority gentle-pi re-applies to agent frontmatter and subagents.json on every session start. review-refuter and review-validator are provider-mediated review roles routed by key with no agent file on purpose (gentle-pi PROVIDER_REVIEW_ROLES), so they belong here and are not dead entries. Edit the mapping, then re-run the report; `--apply` writes it.",
+  "agents": {
+    "gentle-ai-worker": "developer",
+    "gentle-ai-explore": "scout",
+    "gentle-ai-verify": "verifier",
+    "jd-fix-agent": "developer",
+    "jd-judge-a": "reviewer",
+    "jd-judge-b": "oracle",
+    "review-readability": "reviewer",
+    "review-reliability": "reviewer",
+    "review-resilience": "reviewer",
+    "review-risk": "reviewer",
+    "review-refuter": "reviewer",
+    "review-validator": "verifier"
+  }
+}

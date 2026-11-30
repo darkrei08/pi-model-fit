@@ -11,10 +11,12 @@ Scope: add reusable pi-model-fit guidance for research-tool selection, quota-awa
 
 ## Tasks
 
-- T1 (S1-S4): Add reusable research-tool and provider-diversification directives to the canonical and repository pi-model-fit skill copies. Route: documentation. Commit: pending.
-- T2 (S1-S2): Add native-provider fallback routes behind the current CLIProxyAPI primaries using only Pi-listed routes. Route: dotenv canonical matrix. Commit: pending.
-- T3 (S3-S4): Record supported-only context policy in Pi/model-fit and dotenv documentation without changing unsupported runtime metadata. Route: documentation and token-budget checks. Commit: pending.
-- T4 (S1-S4): Verify cross-repo configuration, route reachability, and effort/context safety. Route: focused checks. Commit: pending.
+- T1 (S1-S4): Add reusable research-tool and provider-diversification directives to the canonical and repository pi-model-fit skill copies. Route: documentation. Status: done in this repository at `43b26c1` (`references/research-toolchain.md` plus the `SKILL.md` research directive) and `33bdfca`, both ancestors of `origin/main`; the installed canonical copy under `/root/.agents/skills/` is an external path and stays out of scope until explicitly authorized.
+- T2 (S1-S2): Add native-provider fallback routes behind the current CLIProxyAPI primaries using only Pi-listed routes. Route: dotenv canonical matrix. Status: BLOCKED, other domain. Belongs to dotenv, not this repository: routing configuration is the store domain's, and at dotenv `141b06e` `pi/agent/models.json` registers only `openrouter` (zero models) and `openai-codex`, with every `ha-failover.example.json` group listing only `cliproxyapi/*` and `opencode-go/*` entries.
+- T3 (S3-S4): Record supported-only context policy in Pi/model-fit and dotenv documentation without changing unsupported runtime metadata. Route: documentation and token-budget checks. Status: out of scope, runtime-owned. `references/context-budget.md` already records the gateway catalog as the authoritative limit and reports the registered 272,000 instead of a 300K claim; raising a runtime context limit or triggering a compaction is the Pi runtime's work, not this repository's.
+- T4 (S1-S4): Verify cross-repo configuration, route reachability, and effort/context safety. Route: focused checks. Status: out of scope, runtime-owned. The verification depends on the T2 route change and the T3 runtime limit, so it cannot be run from here; this repository neither probes another repository's routes nor reads runtime compaction state.
+
+All four rows are resolved by `.ai/decisions/0004-provider-context-policy-scope.md`, which assigns T2 to dotenv and T3/T4 to the Pi runtime.
 
 ## Log
 

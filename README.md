@@ -3,6 +3,7 @@
 Agent skill that evaluates AI models across native providers and CLIProxyAPI, analyzes context budgets and compaction thresholds under vekexasia engineering practices, and recommends optimal models and reasoning efforts for Pi workflow roles, aliases, and Guardian Angel (GGA) code reviews.
 
 - `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths. `--table` prints the same view as markdown.
+- `scripts/agent-routing.mjs` projects the canonical `pi-ext-roles` alias behind each gentle-pi agent (mapping in `references/agent-routing.json`) and reports the drift against gentle-pi's routing authority `<configHome>/models.json`, plus `subagents.json`, agent frontmatter and `default_model`. `--table`, `--json`, `--apply`. gentle-pi never reads `pi-ext-roles` and cannot resolve its aliases, so this projection is the only bridge.
 - `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata, reading `auth.json` and the high-availability `ha.json` (prints plan names only).
 - `scripts/quota.mjs` attributes every configured role route to the billing domain and plan that pays for it, and prints the allowance that plan publishes. `--table` (default), `--json`, `--no-plan` to stay offline. A plan it cannot detect is `UNKNOWN`, never guessed.
 - `scripts/usage.mjs` reads the local Pi session logs and reports what each route actually drew: requests, output, cache ratio, API-equivalent cost, and total tokens in the last 5h, day, week and month. `--table`, `--json`, `--days N`. It then compares each billing domain against the window its vendor publishes: dollars for `opencode-go`, opaque for a plan that publishes no token quota. Effort is not recorded in those logs and is never inferred.
@@ -17,11 +18,13 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 - `references/comparison-table.md` is the durable subscription-tier and model-family comparison table; per-route canonical values stay in `references/comparison-canon.md`.
 - `scripts/sources.mjs` derives its public catalog URLs from `references/source-index.json` and fetches bounded, redacted metadata from [models.dev](https://models.dev/api.json), [LiteLLM's model price map](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json), and [Pi.dev provider catalogs](https://pi.dev/api/models/providers/). It treats unavailable catalogs as `UNVERIFIED` rather than as drift-free evidence.
 - `scripts/report.mjs` analyzes all available native and CLIProxyAPI models, cross-checks aliases and roles against the three public catalogs, calculates context headroom and reserve tuning, evaluates speed and cost tiers, and generates a date-stamped markdown report saved in `reports/YYYY-MM-DD.md`.
-- `references/context-budget.md` specifies context window measurement, output token constraints, reserve calculation formulas, and proactive compaction handling.
+- `references/threshold-policy.json` is the single machine-readable home for context, output, reserve and trigger defaults. Edit this file or pass `--threshold-policy PATH` to `report.mjs`; do not duplicate defaults in code.
+- `references/context-budget.md` specifies context window measurement, reserve calculation formulas, and proactive compaction handling; numeric defaults live in `references/threshold-policy.json`.
 - `references/rubric.md` maps workflow roles to capability, context window, output budget, speed tier, and effort requirements.
 - `references/claude-code.md` summarizes how Claude Code selects model and effort.
 - `scripts/opencode-go-fit.mjs` reads a configured, authenticated CLIProxyAPI `/v1/models` endpoint, filters free OpenCode Go entries, and scores them against the Pi role rubric without changing consumer defaults.
 - `scripts/cliproxyapi-catalog.mjs` reads the authenticated gateway catalog, normalizes every upstream provider family, and reports exact gateway routes, limits, prices, modalities, and evidence gates without changing consumer defaults.
+- `scripts/memory-arbitration.mjs [root]` checks the repository memory for contradictions: it compares the arbitration precedence and the authoritative memory root claimed by `.ai/decisions/` against `.ai/directives.md`, `.ai/conventions.md` and `.ai/CONTEXT.md`, and flags a cited decision that does not exist. Exit 0 when the memory agrees, 1 with one `CONTRADICTION <kind>` line per disagreement, 2 when the root has no `.ai/`. It reads memory only and rewrites nothing.
 
 ## Commands
 
@@ -46,7 +49,7 @@ The `/pi-model-fit` menu:
 
 ## Install
 
-Install with the Vercel Skills CLI (Node 22+; the repository is private, so `git` must be authenticated for GitHub):
+Install with the Vercel Skills CLI (Node 22+; the GitHub Actions release workflow uses Node.js 24; the repository is private, so `git` must be authenticated for GitHub):
 
 ```bash
 # Pi (global), same mechanism as Engineering Excellence
@@ -57,14 +60,80 @@ npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
   --agent codex claude-code antigravity antigravity-cli pi --global
 ```
 
-From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
+From a local checkout, install from a temporary tracked-only copy. Skills CLI copies untracked runtime state too and fails on `.codegraph/daemon.sock`; `git ls-files` excludes it:
+
+```bash
+tmp=$(mktemp -d)
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp"
+(cd "$tmp" && npx skills@latest add . --skill pi-model-fit --global --agent pi --copy --yes)
+rm -rf "$tmp"
+```
+
+The root `SKILL.md` remains the source for this GitHub/Vercel Skills CLI installation.
+
+### npm/Pi package
+
+The npm package is the Pi package source and can appear in the gallery at [pi.dev/packages](https://pi.dev/packages); there is no separate Pi artifact registry. The `pi-package` keyword and the `pi` manifest make the package discoverable and load its extension and skill:
+
+```bash
+# Install the published package into Pi
+pi install npm:pi-model-fit@0.4.11
+
+# Install it as an npm package
+npm install pi-model-fit@0.4.11
+```
+
+### Reusable GitHub Action
+
+The repository also exposes a composite GitHub Action from `action.yml`. It expects the caller to check out this repository and runs `npm run package:check` followed by `npm test` with Node.js 24 and npm 11.5.1. It has no inputs or outputs and does not read npm credentials:
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+    with:
+      repository: darkrei08/pi-model-fit
+      ref: main
+  - uses: darkrei08/pi-model-fit@main
+```
+
+Use a branch or tag that contains `action.yml`; the npm package and the GitHub Action are separate delivery paths.
+
+Run these commands locally before publishing. `npm login` prompts interactively; never put an npm token in this repository or in a command argument:
+
+```bash
+npm login --registry=https://registry.npmjs.org/
+npm whoami --registry=https://registry.npmjs.org/
+npm run package:check
+npm test
+npm pack --dry-run
+```
+
+GitHub Actions publishes on tags matching `v*` using Node.js 24 and npm Trusted Publishing (OIDC). The workflow grants `contents: write` for GitHub Releases and `id-token: write` for npm; it does not read an npm token. After the composite action passes `npm run package:check` and `npm test`, the workflow publishes npm only when that version is new, then creates or reuses a GitHub Release for the tag with generated notes using the built-in `GITHUB_TOKEN`. If the `npm-publish` GitHub Environment has required reviewers configured, GitHub pauses the job until they approve it. Otherwise, a matching tag publishes both npm and GitHub automatically.
+
+Configure the release gate once:
+
+1. In GitHub, open **Settings > Environments > New environment** and create `npm-publish`.
+2. If GitHub exposes **Required reviewers** for this repository, enable it, add the maintainers who may approve releases, and save the protection rule. This is optional for npm Trusted Publishing.
+3. In npm package settings, add a GitHub Actions Trusted Publisher for owner `darkrei08`, repository `pi-model-fit`, workflow filename `publish.yml`, and environment `npm-publish` if npm asks for one. No `NPM_TOKEN` GitHub secret is required by this workflow; an existing secret can remain unused until it is removed manually.
+4. Create and push a tag only after the checks and release are ready:
+
+```bash
+# Example only: package.json must already contain version 0.4.11.
+git tag v0.4.11
+git push origin v0.4.11
+```
+
+The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, runs `npm publish --access public` only when that version is not already published, and finally calls `gh release view/create` for the same tag. It intentionally omits `--provenance`: npm cannot verify provenance bundles from a private GitHub source repository. Trusted Publishing still authenticates npm through GitHub Actions OIDC; GitHub Release creation uses only the built-in `GITHUB_TOKEN`. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
+
+The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
 
 ```bash
 node scripts/inventory.mjs   # installed and logged-in providers, usable models, alias/role resolution
 node scripts/plan.mjs        # OpenAI and Anthropic plan
 node scripts/catalog.mjs     # pi.dev catalog; add --update to record a baseline
 node scripts/drift.mjs ~/.pi/agent/models.json   # local models.json vs pi.dev
-node scripts/report.mjs      # cross-check models.dev, LiteLLM and Pi.dev; save reports/YYYY-MM-DD.md
+node scripts/report.mjs      # cross-check catalogs and save reports/YYYY-MM-DD.md; accepts --threshold-policy PATH
+node scripts/threshold-policy.mjs  # validate the canonical threshold policy
 node scripts/opencode-go-fit.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/cliproxyapi-catalog.mjs --url "$CLIPROXYAPI_MODELS_URL" --token-env CLIPROXYAPI_TOKEN --json
 node scripts/preflight.mjs --json --refresh   # bounded, redacted Pi catalog + HA matrix
@@ -76,8 +145,11 @@ node --test scripts/sources.test.mjs          # source-index schema and URL wiri
 node scripts/doctor.mjs                      # research stack availability and verdict
 node scripts/inventory.mjs --table           # role view without a model in the loop
 node scripts/benchmark.mjs --json            # static route/context evidence; no inference
+node scripts/health-probe.mjs --json          # one bounded no-tool probe per canonical primary; exit 2 on UNKNOWN
 node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
+node scripts/memory-arbitration.mjs          # .ai/ decisions vs directives/conventions; exit 1 on contradiction
+node scripts/skill-parity.mjs                # compare repo tree (tracked + untracked, non-ignored) vs deployed skill; --refresh copies repo -> deployed
 ```
 
 `report.mjs` resolves its default target from the skill root, not the current
@@ -91,8 +163,9 @@ repository.
 pipe-separated filter. It writes a mode `0600` cache atomically, records only
 provider/model capability metadata, and marks provider/model routes as
 `reachable`, `unavailable`, or `unknown`. `unknown` reachability never selects a
-failover route. Catalog visibility is not entitlement, inference, or quota
-verification; the command never sends an inference request or prints auth data.
+failover route, and a cached snapshot whose probe status is not `ok` is never reused.
+Catalog visibility is not entitlement, inference, or quota verification; the command
+never sends an inference request or prints auth data.
 Use `--strict` for a scheduler/CI gate and `--cache`, `--ha-config`, or
 `--timeout-ms` to bind the local paths and limits explicitly.
 

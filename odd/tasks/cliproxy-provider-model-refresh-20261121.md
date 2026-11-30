@@ -27,11 +27,11 @@ S11. Provider/model recommendations must use exact `provider/model:effort` route
 
 ## Tasks
 
-T1 (S1,S4,S6,S10,S11): Inventory authenticated CLIProxyAPI discovery, Pi preflight, catalogs, aliases, roles, modes, HA, and report surfaces. Route: read-only exploration. Commit: pending.
-T2 (S2,S3,S6,S8,S11): Research and normalize every supported provider/model candidate in scope using official sources, task-matched benchmarks, and bounded user evidence. Route: research ledger and dated comparison report. Commit: pending.
-T3 (S1,S2,S4,S5,S10,S11): Apply only evidence-backed model/alias/role/report updates, preserving existing behavior and credentials. Route: settings/reference/report surfaces. Commit: pending; work complete, not committed.
-T4 (S5,S7,S10): Verify focused behavior, static invariants, preflight/inventory, and repository tests; record unavailable external probes without retry loops. Route: test and validation. Commit: pending; work complete, checks recorded below.
-T5 (S7,S8): Write the dated report with changed files, providers/models, evidence quality, checks, and remaining unknowns. Route: report and close. Commit: pending; work complete, report written below.
+T1 (S1,S4,S6,S10,S11): Inventory authenticated CLIProxyAPI discovery, Pi preflight, catalogs, aliases, roles, modes, HA, and report surfaces. Route: read-only exploration. Status: done, read-only inventory recorded in L2/L3; its artifacts follow in `bc7b9de`.
+T2 (S2,S3,S6,S8,S11): Research and normalize every supported provider/model candidate in scope using official sources, task-matched benchmarks, and bounded user evidence. Route: research ledger and dated comparison report. Status: done; normalizer and tests in `bc7b9de`, dated comparison `reports/2026-11-21-comparison.md` in `3776886`.
+T3 (S1,S2,S4,S5,S10,S11): Apply only evidence-backed model/alias/role/report updates, preserving existing behavior and credentials. Route: settings/reference/report surfaces. Status: done; live gateway sync in `7b25714`, route application per L4 and the dated comparison; no credential or `ha.json` edit.
+T4 (S5,S7,S10): Verify focused behavior, static invariants, preflight/inventory, and repository tests; record unavailable external probes without retry loops. Route: test and validation. Status: done; 72/72 suite and matrix/quota/report checks per L5, tests added in `bc7b9de` and `7b25714`.
+T5 (S7,S8): Write the dated report with changed files, providers/models, evidence quality, checks, and remaining unknowns. Route: report and close. Status: done; `reports/2026-11-21-comparison.md` in `3776886`, no inline report section followed L5.
 
 ## Log
 

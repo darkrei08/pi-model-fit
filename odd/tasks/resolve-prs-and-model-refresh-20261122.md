@@ -29,7 +29,7 @@ T8 | S2,S4,S5 | parent inline | done | PR #31 closed as superseded by current HA
 T9 | S2,S4,S5 | parent inline/workflow | done | PR #30: three docs/agents files extracted verbatim; suite 98/98
 T10 | S7 | parent inline | done | gate FAIL; Agent Reach up, Bladebro missing/unpushed
 T11 | S8,S9 | parent inline | done | local suite + one Firecrawl pass; canonical matrix unchanged
-T12 | S9,S10 | parent inline | done | report written, tests 98/98, commit and push pending this step
+T12 | S9,S10 | parent inline | done | report written, tests 98/98; commit and push completed in `b86297e`
 
 ## Log
 
