@@ -3,6 +3,7 @@
 Agent skill that evaluates AI models across native providers and CLIProxyAPI, analyzes context budgets and compaction thresholds under vekexasia engineering practices, and recommends optimal models and reasoning efforts for Pi workflow roles, aliases, and Guardian Angel (GGA) code reviews.
 
 - `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths. `--table` prints the same view as markdown.
+- `scripts/agent-routing.mjs` projects the canonical `pi-ext-roles` alias behind each gentle-pi agent (mapping in `references/agent-routing.json`) and reports the drift against gentle-pi's routing authority `<configHome>/models.json`, plus `subagents.json`, agent frontmatter and `default_model`. `--table`, `--json`, `--apply`. gentle-pi never reads `pi-ext-roles` and cannot resolve its aliases, so this projection is the only bridge.
 - `scripts/plan.mjs` detects your OpenAI and Anthropic subscription tiers from local OAuth metadata, reading `auth.json` and the high-availability `ha.json` (prints plan names only).
 - `scripts/quota.mjs` attributes every configured role route to the billing domain and plan that pays for it, and prints the allowance that plan publishes. `--table` (default), `--json`, `--no-plan` to stay offline. A plan it cannot detect is `UNKNOWN`, never guessed.
 - `scripts/usage.mjs` reads the local Pi session logs and reports what each route actually drew: requests, output, cache ratio, API-equivalent cost, and total tokens in the last 5h, day, week and month. `--table`, `--json`, `--days N`. It then compares each billing domain against the window its vendor publishes: dollars for `opencode-go`, opaque for a plan that publishes no token quota. Effort is not recorded in those logs and is never inferred.
@@ -148,7 +149,7 @@ node scripts/health-probe.mjs --json          # one bounded no-tool probe per ca
 node scripts/cache-audit.mjs --session <file> --json  # session cache telemetry and prefix invalidations
 node scripts/skillopt.mjs                    # read-only SkillOpt mock dry-run
 node scripts/memory-arbitration.mjs          # .ai/ decisions vs directives/conventions; exit 1 on contradiction
-node scripts/skill-parity.mjs                # compare repo tracked tree vs deployed skill; --refresh copies repo -> deployed
+node scripts/skill-parity.mjs                # compare repo tree (tracked + untracked, non-ignored) vs deployed skill; --refresh copies repo -> deployed
 ```
 
 `report.mjs` resolves its default target from the skill root, not the current

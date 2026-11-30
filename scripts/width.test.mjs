@@ -20,6 +20,7 @@ for (const [name, args] of [
   ["matrix", ["scripts/matrix.mjs", "--table"]],
   ["quota", ["scripts/quota.mjs", "--table"]],
   ["inventory", ["scripts/inventory.mjs", "--table"]],
+  ["agent-routing", ["scripts/agent-routing.mjs", "--table"]],
   ["usage", ["scripts/usage.mjs", "--days", "2"]],
   ["doctor", ["scripts/doctor.mjs", "--no-network"]],
 ]) {  test(`${name} renders every line within the requested width`, () => {
