@@ -21,9 +21,9 @@ The full 24-parameter registry is in `parameter-index.md`. These eight parameter
 
 | Provider | Tier | Price/mo | Model families | Billing boundary | Quota window | Evidence gate |
 |---|---|---:|---|---|---|---|
-| `opencode-go` | Go | $10 | DeepSeek V4.1 Flash/V4 Pro, GLM-5.3, GPT-6 Luna and others | dollar-metered key | 5h 20% / week 50% / month 100% | quota-verified |
-| `opencode-go` | Plus | $40 | same families, higher per-model USD allowance | dollar-metered key | same windows | quota-verified |
-| `opencode-go` | Free | $0 | beam-free, hy4-flash-free, iceman-contributor-free, longcat-2.5-free | same key, no published ceiling | UNKNOWN | UNVERIFIED, not unlimited |
+| `opencode-go` | Go | $10 | DeepSeek V4.1 Flash/V4 Pro, GLM-5.3, GPT-6 Luna and others | dollar-metered key | 5h 20% / week 50% / month 100% | published allowance; remaining quota UNKNOWN |
+| `opencode-go` | Plus | $40 | same families, higher per-model USD allowance | dollar-metered key | same windows | published allowance; remaining quota UNKNOWN |
+| `opencode-go` | Free | $0 | beam-free, hy4-flash, iceman-contributor-free, longcat-2.5-free | same key, no published ceiling | UNKNOWN | UNVERIFIED, not unlimited |
 | `openai-codex` | Plus | $20 | GPT-6 Luna/Sol/Astra, 6.1/6.2 Sol | opaque shared account | 5h + weekly, no token quota | quota UNVERIFIED |
 | `openai-codex` | Pro | $100/$200/$500 | same families | opaque shared account | weekly only, no token quota | quota UNVERIFIED |
 | `google-antigravity` | Free / AI Pro / Ultra | $0 / $19.99 / $99.99-$199.99 | Gemini 3.8 Flash, 4 Argon/Carbon/Hydrogen/Neon | gateway projectId | free weekly; paid 5h + weekly, work-based | quota UNVERIFIED |
@@ -41,8 +41,8 @@ The full 24-parameter registry is in `parameter-index.md`. These eight parameter
 | Gemini 4 Carbon / Neon | 1M | UNKNOWN | $2/$10 or $3/$15 | low/medium/high, xhigh on Neon | Ultra / Pro | catalog-listed | no replacement without measured probe |
 | `gpt-6.2-sol` | 1.05M vendor, 500K route cap | 128K | $2 / $10 | minimal to max | Codex Plus/Pro | catalog-listed; route/vendor conflict | no promotion |
 | Claude Fable 5.2 | 1M | 128K | $8 / $40 | low to max | Anthropic paid | catalog-listed; native OAuth expired | future candidate only |
-| `opencode-go/deepseek-v4.1-flash:high` | 1M | 384K | $0.15/$0.60 off-peak, $0.30/$1.20 peak | low/high/max | OpenCode Go all tiers | quota-verified | KEEP developer/tests-expert/scout |
-| `opencode-go/deepseek-v4-pro:high` | 1M | 384K | $0.66/$1.98 off-peak, $1.32/$3.96 peak | high/max | OpenCode Go all tiers | quota-verified | KEEP architect/debugger/release/sre |
+| `opencode-go/deepseek-v4.1-flash:high` | 1M | 384K | $0.15/$0.60 off-peak, $0.30/$1.20 peak | low/high/max | OpenCode Go all tiers | published allowance; remaining quota UNKNOWN | KEEP developer/tests-expert/scout |
+| `opencode-go/deepseek-v4-pro:high` | 1M | 384K | $0.66/$1.98 off-peak, $1.32/$3.96 peak | high/max | OpenCode Go all tiers | published allowance; remaining quota UNKNOWN | KEEP architect/debugger/release/sre |
 | GLM-5.3 / 5.3-Flash | 1M | 128K | $1.40/$4.40 and $0.15/$0.50 | low/high/max | GLM plan, Go $500/$60 rows | catalog-listed; quota UNKNOWN | keep latest, no role assignment |
 | Free Go routes | UNKNOWN | UNKNOWN | $0 | UNKNOWN | Go key, no published ceiling | catalog-listed only | preserve as fallbacks |
 

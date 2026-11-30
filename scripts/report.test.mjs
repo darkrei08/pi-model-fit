@@ -22,6 +22,8 @@ test("report derives role and matrix recommendations from current runtime routes
     writeFileSync(join(rolesDir, "tests-expert.md"), "---\nmodel: opencode-go/deepseek-v4.1-flash\n---\n");
     writeFileSync(join(rolesDir, "architect.md"), "---\nmodel: cliproxyapi/go/deepseek-v4-pro\n---\n");
     writeFileSync(join(rolesDir, "reviewer.md"), "---\nmodel: cliproxyapi/gpt-6-sol\n---\n");
+    writeFileSync(join(piDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: { "reviewer-model": "cliproxyapi/gpt-6-sol" } }));
+    writeFileSync(join(piDir, "auth.json"), JSON.stringify({ "google-antigravity": {} }));
     writeFileSync(join(piDir, "pi-ha-role-groups.json"), JSON.stringify({
       roleGroups: { developer: "development", "tests-expert": "testing", architect: "architecture", reviewer: "review" },
     }));
@@ -40,11 +42,22 @@ test("report derives role and matrix recommendations from current runtime routes
       "provider model context max-out thinking images",
       "cliproxyapi go/deepseek-v4.1-flash 1000000 64000 yes no",
       "opencode-go deepseek-v4.1-flash 384000 64000 yes no",
+      "cliproxyapi gemini-4-hydrogen-xhigh 1000000 64000 yes no",
       "cliproxyapi go/deepseek-v4-pro 1000000 64000 yes no",
       "cliproxyapi gpt-6-sol 1000000 64000 yes no",
       "OUT",
     ].join("\n"));
     chmodSync(pi, 0o755);
+    const bridge = join(binDir, "kilo");
+    writeFileSync(bridge, [
+      "#!/usr/bin/env bash",
+      "[ \"$1\" = \"--list-models\" ] || exit 2",
+      "cat <<'OUT'",
+      "provider model context max-out thinking images",
+      "cliproxyapi gpt-6-sol 1000000 64000 yes no",
+      "OUT",
+    ].join("\n"));
+    chmodSync(bridge, 0o755);
     const result = spawnSync(process.execPath, ["scripts/report.mjs", "--out", output], {
       encoding: "utf8",
       timeout: 180_000,
@@ -54,10 +67,18 @@ test("report derives role and matrix recommendations from current runtime routes
         PI_CODING_AGENT_DIR: piDir,
         PI_MODEL_PREFLIGHT_HA_CONFIG: join(piDir, "ha.json"),
         PI_MODEL_PREFLIGHT_CACHE: join(runtimeDir, "preflight.json"),
+        GGA_PROVIDER: "",
       },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const report = readFileSync(output, "utf8");
+    const sourceSection = report.slice(report.indexOf("## 0."), report.indexOf("| Provider route"));
+    const sourceRows = sourceSection.match(/^\| `[^`]+` \| (?:verified|partially_verified|unavailable|deployment_specific) \|/gm) ?? [];
+    const sourceCount = JSON.parse(readFileSync(join(repoRoot, "references", "source-index.json"), "utf8")).sources.length;
+    assert.equal(sourceRows.length, sourceCount);
+    assert.doesNotMatch(sourceSection, /\| ok \|/);
+    assert.match(report, /\| `google-antigravity` \| configured \| 1 \| available in Pi \|/);
+    assert.match(report, /The requested Google Antigravity route is available in Pi according to the local Pi inventory/);
     const roleSections = report.slice(report.indexOf("## 5."), report.indexOf("## 6."));
     const haSections = report.slice(report.indexOf("## 6."), report.indexOf("## 8."));
     assert.ok(roleSections.includes("cliproxyapi/go/deepseek-v4.1-flash"));
@@ -65,17 +86,29 @@ test("report derives role and matrix recommendations from current runtime routes
     assert.match(roleSections, /cliproxyapi\/go\/deepseek-v4\.1-flash/);
     assert.match(haSections, /cliproxyapi\/go\/deepseek-v4-pro/);
     assert.match(roleSections, /opencode-go\/deepseek-v4\.1-flash/);
+    assert.match(roleSections, /Billing domain/);
+    assert.match(roleSections, /\| \*\*reviewer\*\* \| .* \| openai-codex \| UNKNOWN \|/);
     assert.doesNotMatch(roleSections, /cliproxyapi\/(?:claude-sonnet-4-6|gemini-3\.8-flash-tiered|gemini-3\.5-flash-lite)/);
     assert.doesNotMatch(roleSections, /claude-(?:sonnet|opus)-5-5|cat-jam-free|gemini-pro-agent/);
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
     assert.doesNotMatch(report, /All configured groups are reachable/);
+    assert.match(report, /## 8\. Comparison/);
+    assert.match(report, /## 9\. Open items/);
+    assert.match(report, /entitlement, inference, and quota UNKNOWN/);
+    assert.match(report, /\*\*GGA Configuration Source\*\*: `\.gga PROVIDER metadata`/);
+    assert.match(report, /\*\*Effective GGA Route\*\*: `cliproxyapi\/gpt-6-sol`/);
+    assert.match(report, /\*\*GGA Availability\*\*: \*\*Bridge-listed\*\*/);
+    assert.match(report, /\*\*Recommended GGA Model\*\*: `cliproxyapi\/gpt-6-sol`/);
+    assert.match(report, /`parameter-index\.json`/);
+    assert.doesNotMatch(report, /FILE_PATTERNS|EXCLUDE_PATTERNS|RULES_FILE/);
+    assert.doesNotMatch(report, /\| .* \| ok \|/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(runtimeDir, { recursive: true, force: true });
   }
 });
 
-test("report follows the runtime role binding and normalizes suffixed role routes", () => {
+test("report follows the runtime role binding, normalizes suffixed role routes, and preserves GGA xhigh", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-fixture-"));
   const agentDir = join(dir, "agent");
   const rolesDir = join(agentDir, "pi-ext-roles", "roles");
@@ -104,6 +137,9 @@ test("report follows the runtime role binding and normalizes suffixed role route
       "cliproxyapi gpt-6.1-sol 1050000 128000 yes no",
       "cliproxyapi review-fb 400000 64000 yes no",
       "cliproxyapi custom-fb 400000 64000 yes no",
+      "opencode-go grok-4.7 500000 500000 yes no",
+      "opencode-go tight-headroom 100000 90000 yes no",
+      ...Array.from({ length: 26 }, (_, index) => `cliproxyapi extra-model-${index} 1050000 128000 yes no`),
       "OUT",
     ].join("\n"));
     chmodSync(join(binDir, "pi"), 0o755);
@@ -116,6 +152,7 @@ test("report follows the runtime role binding and normalizes suffixed role route
         PI_CODING_AGENT_DIR: agentDir,
         PI_MODEL_PREFLIGHT_HA_CONFIG: haPath,
         PI_MODEL_PREFLIGHT_CACHE: join(dir, "preflight.json"),
+        GGA_PROVIDER: "kilo:cliproxyapi/gpt-6-sol:xhigh",
       },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -123,6 +160,35 @@ test("report follows the runtime role binding and normalizes suffixed role route
     assert.match(report, /\| \*\*architect\*\* \| `cliproxyapi\/gpt-6\.1-sol:medium` \| `custom` \| cliproxyapi\/custom-fb/);
     assert.match(report, /\| \*\*reviewer\*\* \| `cliproxyapi\/gpt-6\.2-sol:high` \| `reviewer` \| cliproxyapi\/review-fb/);
     assert.match(report, /\| \*\*reviewer\*\* \| `cliproxyapi\/gpt-6\.2-sol` \| Pi-listed;/);
+    assert.match(report, /\*\*Current Reviewer Role\*\*: `cliproxyapi\/gpt-6\.2-sol:high`/);
+    assert.match(report, /\*\*GGA Configuration Source\*\*: `GGA_PROVIDER override`/);
+    assert.match(report, /\*\*Effective GGA Route\*\*: `cliproxyapi\/gpt-6-sol:xhigh`/);
+    assert.match(report, /\*\*Configured GGA Provider\*\*: `cliproxyapi`/);
+    assert.match(report, /\*\*Configured GGA Model\*\*: `gpt-6-sol`/);
+    assert.match(report, /\*\*Configured GGA Effort\*\*: `xhigh`/);
+    assert.match(report, /\*\*GGA Availability\*\*: \*\*UNKNOWN\*\*/);
+    assert.match(report, /\*\*Recommended GGA Model\*\*: no substitution authorized/);
+    assert.doesNotMatch(report, /\| .* \| ok \|/);
+    assert.match(report, /## 8\. Comparison/);
+    assert.match(report, /## 9\. Open items/);
+    assert.match(report, /\*\*Per-route Reserve\*\*:.*maxTokens/);
+    const budgetStart = report.indexOf("### Context Budget Analysis Table");
+    const budgetEnd = report.indexOf("\n---\n", budgetStart);
+    const budgetRows = report.slice(budgetStart, budgetEnd).split("\n").filter((line) => line.startsWith("| `"));
+    assert.ok(budgetRows.length > 25);
+    assert.match(report, /Zero input headroom/);
+    assert.match(report, /Insufficient input headroom/);
+    assert.match(report, /grok-4\.7: zero input headroom/);
+    assert.match(report, /tight-headroom: insufficient input headroom/);
+    for (const row of budgetRows) {
+      const columns = row.split("|").map((column) => column.trim());
+      const context = Number(columns[2]);
+      const maxOutput = Number(columns[3]);
+      const trigger = Number(columns[4].replace(/,/g, "").split(" ")[0]);
+      const reserve = Math.max(maxOutput, 16_384);
+      assert.ok(reserve >= Math.max(maxOutput, 16_384));
+      assert.equal(trigger, context - reserve);
+    }
     assert.doesNotMatch(report, /:(?:off|minimal|low|medium|high|xhigh|max):UNKNOWN/);
 
     const jsonOutput = join(outDir, "report.json");
@@ -135,10 +201,17 @@ test("report follows the runtime role binding and normalizes suffixed role route
         PI_CODING_AGENT_DIR: agentDir,
         PI_MODEL_PREFLIGHT_HA_CONFIG: haPath,
         PI_MODEL_PREFLIGHT_CACHE: join(dir, "preflight.json"),
+        GGA_PROVIDER: "kilo:cliproxyapi/gpt-6-sol:xhigh",
       },
     });
     assert.equal(jsonResult.status, 0, jsonResult.stderr || jsonResult.stdout);
     const snapshot = JSON.parse(readFileSync(jsonOutput, "utf8"));
+    assert.equal(snapshot.ggaReviewer.currentRole.model, "cliproxyapi/gpt-6.2-sol");
+    assert.equal(snapshot.ggaReviewer.effectiveRoute, "cliproxyapi/gpt-6-sol:xhigh");
+    assert.equal(snapshot.ggaReviewer.configuredEffort, "xhigh");
+    assert.equal(snapshot.ggaReviewer.recommendedModel, null);
+    assert.equal(snapshot.ggaReviewer.availability, "UNKNOWN");
+    assert.equal(snapshot.registries.parameterIndex.indexId, "pi-model-fit-parameter-index");
     const reviewerRoute = snapshot.benchmark.routes.find((row) => row.source === "role:reviewer");
     assert.equal(reviewerRoute.route, "cliproxyapi/gpt-6.2-sol:high");
     assert.equal(reviewerRoute.model, "cliproxyapi/gpt-6.2-sol");
