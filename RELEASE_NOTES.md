@@ -1,3 +1,19 @@
+# v0.4.10
+
+Release data: 2026-11-30 (UTC). Patch release replacing the deprecated `hy4-flash-free` route references with `hy4-flash` and aligning the runtime reserve-token config.
+
+## Contents
+
+- Replaced every `hy4-flash-free` reference with `hy4-flash` across the skill docs, prompts, task ledgers, reference JSON/Markdown and report generators. The provider returned HTTP 410 `ModelDeprecated` for the old route and directs callers to `hy4-flash`.
+- Normalized the source registry status vocabulary (`verified`, `partially_verified`, `unavailable`, `deployment_specific`) and report the source caveats, billing domain/plan, effective GGA bridge availability, and zero-headroom context warnings in `scripts/report.mjs`.
+- Corrected the canonical comparison table so Codex Plus billing is not assigned OpenCode Go allowances, and aligned the runtime `settings.json` reserve-token entry from `opencode-go/hy4-flash-free` to `opencode-go/hy4-flash`.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (188 tests).
+- CLI sweep: 20 commands PASS; `plan.mjs`, `health-probe.mjs`, `report.mjs`, `recommend-periodic.mjs`, `opencode-go-fit.mjs` and `cliproxyapi-catalog.mjs` not exercised (external credentials or write side effects).
+
 # v0.4.9
 
 Release data: 2026-11-30 (UTC). Minor release adding the gentle agent routing report and the workflow-scheduler isolation notes.
