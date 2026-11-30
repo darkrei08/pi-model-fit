@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 test("declares the npm and Pi package resources", () => {
   const pkg = readPackage(root);
   assert.equal(pkg.name, "pi-model-fit");
-  assert.equal(pkg.version, "0.4.8");
+  assert.equal(pkg.version, "0.4.9");
   assert.deepEqual(pkg.pi, {
     extensions: ["./extensions/pi-model-fit.ts"],
     skills: ["./SKILL.md"],
