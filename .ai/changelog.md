@@ -26,3 +26,5 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-30: the tag-triggered `publish.yml` workflow now also creates or reuses a GitHub Release for `v*` tags after package checks and npm publication. It uses the built-in `GITHUB_TOKEN` with `contents: write` and generated release notes; npm publication still uses OIDC with no custom secret.
 
 - 2026-11-30: prepared version `0.4.8` after `v0.4.7`; updated `package.json`, `package-check.test.mjs`, README install/tag examples and `RELEASE_NOTES.md` for the tag-triggered npm and GitHub Release publication.
+
+- 2026-11-30: made `pi-extensible-workflows` the sole workflow scheduler and documented the fallback. Live `settings.json` now filters `gentle-ai.ts` and `workflow-autostart.mjs`; `docs/agents/workflow-precedence.md` records the precedence and the isolated-process fallback. `skill-parity.mjs` excludes the four local-only evidence/ODD files so the deployed skill remains identical at 236 files.
