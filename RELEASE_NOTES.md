@@ -1,3 +1,18 @@
+# v0.4.9
+
+Release data: 2026-11-30 (UTC). Minor release adding the gentle agent routing report and the workflow-scheduler isolation notes.
+
+## Contents
+
+- Added `scripts/agent-routing.mjs`: projects the route each gentle-pi agent resolves against the `pi-ext-roles` role mapped in `references/agent-routing.json`, reports `match`/`mismatch` (`--table`, `--json`), and writes the projection into `<configHome>/models.json` with a dated backup only under `--apply`, after the user authorizes it and never while a profile pin or active profile is what a launch would read.
+- Documented the workflow scheduler precedence and recorded the review-loop overlap evidence under `docs/agents/` and `docs/reviews/`; `scripts/skill-parity.mjs` now reports skill-drift detail instead of a single boolean.
+- `scripts/preflight.mjs` now refuses to reuse a fresh cache whose probe status is not `ok`, with regression coverage for stale and unknown cached evidence.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (187 tests).
+
 # v0.4.8
 
 Release data: 2026-11-30 (UTC). Patch release for the command-audit fixes and the combined npm/GitHub Actions publication path.

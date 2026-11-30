@@ -174,7 +174,10 @@ export function buildSnapshot({ catalog, piDir, haConfig, generatedAt = new Date
 }
 
 function cacheIsFresh(snapshot, now = Date.now()) {
-  return snapshot?.version === CACHE_VERSION && Number.isFinite(Date.parse(snapshot.expiresAt)) && Date.parse(snapshot.expiresAt) > now;
+  return snapshot?.version === CACHE_VERSION
+    && snapshot?.probe?.status === "ok"
+    && Number.isFinite(Date.parse(snapshot.expiresAt))
+    && Date.parse(snapshot.expiresAt) > now;
 }
 
 function atomicWriteJson(path, value) {

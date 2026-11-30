@@ -163,8 +163,9 @@ repository.
 pipe-separated filter. It writes a mode `0600` cache atomically, records only
 provider/model capability metadata, and marks provider/model routes as
 `reachable`, `unavailable`, or `unknown`. `unknown` reachability never selects a
-failover route. Catalog visibility is not entitlement, inference, or quota
-verification; the command never sends an inference request or prints auth data.
+failover route, and a cached snapshot whose probe status is not `ok` is never reused.
+Catalog visibility is not entitlement, inference, or quota verification; the command
+never sends an inference request or prints auth data.
 Use `--strict` for a scheduler/CI gate and `--cache`, `--ha-config`, or
 `--timeout-ms` to bind the local paths and limits explicitly.
 

@@ -28,3 +28,5 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-30: prepared version `0.4.8` after `v0.4.7`; updated `package.json`, `package-check.test.mjs`, README install/tag examples and `RELEASE_NOTES.md` for the tag-triggered npm and GitHub Release publication.
 
 - 2026-11-30: made `pi-extensible-workflows` the sole workflow scheduler and documented the fallback. Live `settings.json` now filters `gentle-ai.ts` and `workflow-autostart.mjs`; `docs/agents/workflow-precedence.md` records the precedence and the isolated-process fallback. `skill-parity.mjs` excludes the four local-only evidence/ODD files so the deployed skill remains identical at 236 files.
+
+- 2026-11-30: `preflight.mjs` now fails closed on cached evidence whose probe status is not `ok`. A fresh `unknown` snapshot no longer bypasses the `pi --list-models` probe; README and SKILL state the cache rule, with regression coverage in `scripts/preflight.test.mjs`.
