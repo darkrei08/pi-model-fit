@@ -3,6 +3,10 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-11-30 — Deprecated hy4 route replacement and release 0.4.10
+
+Replaced the deprecated `hy4-flash-free` route with `hy4-flash` across skill docs, prompts, task ledgers, reference JSON/Markdown and report generators after the provider returned HTTP 410 `ModelDeprecated`. Normalized the source-index status vocabulary to the four allowed values, reported source caveats/billing/plan/GGA availability/headroom warnings, and fixed the canonical comparison table so Codex Plus is not assigned OpenCode Go allowances. Aligned the runtime `settings.json` reserve-token entry to `opencode-go/hy4-flash`. CLI sweep: 20 commands PASS; six commands need external credentials or write side effects and were not exercised. `npm test` 188/188, `package:check` PASS.
+
 ## 2026-11-24 — Repository memory contract
 
 Added `.ai/` under the `ai-memory-kit` contract: `CONTEXT.md`, `conventions.md`, `directives.md`, `todo.md`, `problems.md`, `changelog.md`, `decisions/0001-wayfinder-implementation.md`, `manifest.yml` with `engram_name: pi-model-fit`. Reason: the evidence rules, domain ownership, backup contract, route authorization and memory arbitration existed only in sessions and wayfinder maps.
