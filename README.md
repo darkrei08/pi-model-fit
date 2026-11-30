@@ -59,7 +59,16 @@ npx skills@latest add darkrei08/pi-model-fit --skill pi-model-fit \
   --agent codex claude-code antigravity antigravity-cli pi --global
 ```
 
-From a local checkout, replace `darkrei08/pi-model-fit` with `.`. The root `SKILL.md` remains the source for this GitHub/Vercel Skills CLI installation.
+From a local checkout, install from a temporary tracked-only copy. Skills CLI copies untracked runtime state too and fails on `.codegraph/daemon.sock`; `git ls-files` excludes it:
+
+```bash
+tmp=$(mktemp -d)
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp"
+(cd "$tmp" && npx skills@latest add . --skill pi-model-fit --global --agent pi --copy --yes)
+rm -rf "$tmp"
+```
+
+The root `SKILL.md` remains the source for this GitHub/Vercel Skills CLI installation.
 
 ### npm/Pi package
 
@@ -67,10 +76,10 @@ The npm package is the Pi package source and can appear in the gallery at [pi.de
 
 ```bash
 # Install the published package into Pi
-pi install npm:pi-model-fit@0.4.7
+pi install npm:pi-model-fit@0.4.8
 
 # Install it as an npm package
-npm install pi-model-fit@0.4.7
+npm install pi-model-fit@0.4.8
 ```
 
 ### Reusable GitHub Action
@@ -98,7 +107,7 @@ npm test
 npm pack --dry-run
 ```
 
-GitHub Actions publishes on tags matching `v*` using Node.js 24 and npm Trusted Publishing (OIDC). The workflow grants only `contents: read` and `id-token: write`; it does not read an npm token. If the `npm-publish` GitHub Environment has required reviewers configured, GitHub pauses the job until they approve it. Otherwise, a matching tag can publish automatically.
+GitHub Actions publishes on tags matching `v*` using Node.js 24 and npm Trusted Publishing (OIDC). The workflow grants `contents: write` for GitHub Releases and `id-token: write` for npm; it does not read an npm token. After the composite action passes `npm run package:check` and `npm test`, the workflow publishes npm only when that version is new, then creates or reuses a GitHub Release for the tag with generated notes using the built-in `GITHUB_TOKEN`. If the `npm-publish` GitHub Environment has required reviewers configured, GitHub pauses the job until they approve it. Otherwise, a matching tag publishes both npm and GitHub automatically.
 
 Configure the release gate once:
 
@@ -108,12 +117,12 @@ Configure the release gate once:
 4. Create and push a tag only after the checks and release are ready:
 
 ```bash
-# Example only: package.json must already contain version 0.4.7.
-git tag v0.4.7
-git push origin v0.4.7
+# Example only: package.json must already contain version 0.4.8.
+git tag v0.4.8
+git push origin v0.4.8
 ```
 
-The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, and then runs `npm publish --access public` only when that version is not already published. It intentionally omits `--provenance`: npm cannot verify provenance bundles from a private GitHub source repository. Trusted Publishing still authenticates the publish through GitHub Actions OIDC. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
+The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, runs `npm publish --access public` only when that version is not already published, and finally calls `gh release view/create` for the same tag. It intentionally omits `--provenance`: npm cannot verify provenance bundles from a private GitHub source repository. Trusted Publishing still authenticates npm through GitHub Actions OIDC; GitHub Release creation uses only the built-in `GITHUB_TOKEN`. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
 
 The scripts need no external npm dependencies. Every script that prints a table takes `--width N` (default: the terminal width, floor 20):
 

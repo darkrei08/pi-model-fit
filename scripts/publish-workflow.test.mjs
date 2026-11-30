@@ -28,3 +28,15 @@ test("checks the registry before publishing and skips an existing version", () =
   assert.match(workflow, /publish=false/);
   assert.match(workflow, /steps\.package-status\.outputs\.publish == 'true'/);
 });
+
+test("creates an idempotent GitHub Release linked to the tag after verification", () => {
+  assert.match(workflow, /contents:\s+write/);
+  assert.match(workflow, /GH_TOKEN:\s+\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
+  assert.match(workflow, /gh release view "\$GITHUB_REF_NAME"/);
+  assert.match(workflow, /gh release create "\$GITHUB_REF_NAME" --generate-notes/);
+  const verify = workflow.indexOf("uses: ./");
+  const publish = workflow.indexOf("npm publish --access public");
+  const release = workflow.indexOf("gh release view");
+  assert.ok(verify < publish);
+  assert.ok(publish < release);
+});

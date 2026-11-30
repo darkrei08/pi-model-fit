@@ -24,7 +24,7 @@ function budget(meta, requirements = defaultRequirements) {
   const maxOut = parseTokenCount(meta?.maxOut);
   if (!context || !maxOut) return { status: "UNKNOWN", context, maxOut, reserve: null, trigger: null };
   const reserve = Math.max(maxOut, thresholdPolicy.defaults.reserveFloor);
-  return { status: context >= requirements.context && maxOut >= requirements.output ? "PASS" : "FAIL", context, maxOut, reserve, trigger: context - reserve };
+  return { status: context >= requirements.context && maxOut >= requirements.output ? "PASS" : thresholdPolicy.reporting.thresholdFailure, context, maxOut, reserve, trigger: context - reserve };
 }
 
 function routeFromModel(model, effort) {

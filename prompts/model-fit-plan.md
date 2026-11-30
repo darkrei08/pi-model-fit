@@ -7,11 +7,11 @@ Work in the pi-model-fit skill root: `/root/git/personale/pi.dev/pi-model-fit`.
 Focus domain: ${1:-all}.
 
 1. Read `references/plan-quota-matrix.md` and `references/plan-allowances.json`.
-2. Run `node scripts/plan.mjs` and `node scripts/quota.mjs --table` (`--plan` instead of `--table` for the JSON snapshot).
+2. Run `node scripts/plan.mjs` and `node scripts/quota.mjs --table` (`--json` instead of `--table` for the JSON snapshot).
 3. Print, in this order:
    - the domain table from `quota.mjs` verbatim;
    - one line per domain: default effort and the condition that justifies raising it, taken from the reference;
-   - every domain whose plan is `UNKNOWN`, with the exact command or login that would resolve it (`pi --auth anthropic`, the vendor usage screen, `--plan` for the Anthropic profile endpoint).
+   - every domain whose plan is `UNKNOWN`, with the exact command or login that would resolve it (`pi --auth anthropic`, the vendor usage screen, `node scripts/plan.mjs` for the Anthropic profile endpoint).
 
 Rules:
 - Dollar allowances, per-request estimates and API prices stay three separate numbers. Never convert one into the other unless the vendor publishes the formula.
