@@ -1,3 +1,18 @@
+# v0.4.11
+
+Release data: 2026-11-30 (UTC). Patch release making the report test hermetic so the tag workflow can verify the package on a clean checkout.
+
+## Contents
+
+- `scripts/report.test.mjs` no longer depends on the untracked local `.gga` profile: the fixture writes its own non-secret `PROVIDER` metadata beside the temporary Pi config.
+- `scripts/report.mjs` resolves that metadata from the Pi config directory first and the skill root second, so a fixture-provided profile wins and an installed skill still works.
+
+## Verified
+
+- `npm test`: PASS (188 tests).
+- Clean-checkout simulation (`git ls-files` copy without `.gga`): `scripts/report.test.mjs` PASS 4/4.
+- `npm run package:check`: PASS.
+
 # v0.4.10
 
 Release data: 2026-11-30 (UTC). Patch release replacing the deprecated `hy4-flash-free` route references with `hy4-flash` and aligning the runtime reserve-token config.

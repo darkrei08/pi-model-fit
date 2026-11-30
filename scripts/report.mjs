@@ -248,14 +248,17 @@ const matrixRows = normalizedRoles.map((role) => {
 
 const routeWithoutEffort = (route) => String(route ?? "").replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
 const readGgaProvider = () => {
-  const metadataPath = join(skillRootForPolicy, ".gga");
-  if (!existsSync(metadataPath)) return null;
-  // Only consume the non-secret PROVIDER metadata; credentials and other dotenv
-  // values never enter the report.
-  const line = readFileSync(metadataPath, "utf8").split(/\r?\n/).find((entry) => /^\s*PROVIDER\s*=/.test(entry));
-  if (!line) return null;
-  const value = line.replace(/^\s*PROVIDER\s*=\s*/, "").trim().replace(/^['"]|['"]$/g, "");
-  return value || null;
+  for (const base of [inventory.piDir, skillRootForPolicy]) {
+    const metadataPath = join(base, ".gga");
+    if (!existsSync(metadataPath)) continue;
+    // Only consume the non-secret PROVIDER metadata; credentials and other dotenv
+    // values never enter the report.
+    const line = readFileSync(metadataPath, "utf8").split(/\r?\n/).find((entry) => /^\s*PROVIDER\s*=/.test(entry));
+    if (!line) continue;
+    const value = line.replace(/^\s*PROVIDER\s*=\s*/, "").trim().replace(/^['"]|['"]$/g, "");
+    if (value) return value;
+  }
+  return null;
 };
 
 function resolveGgaConfig(rawProvider, roles, aliases) {
