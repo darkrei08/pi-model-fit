@@ -41,7 +41,7 @@
       "name": "OpenCode Go",
       "routePrefixes": ["opencode-go/", "cliproxyapi/go/"],
       "tiers": ["go", "plus", "free"],
-      "modelFamilies": ["DeepSeek V4.1 Flash", "DeepSeek V4 Pro", "GPT-6/5.6 Luna", "Kimi K3.1 Pro", "GLM-5.3", "GLM-5.3-Flash", "Qwen3.8", "MiniMax M3.1", "MiMo V2.6", "Claude Haiku 5.5", "Gemini 4 Argon", "grok-4.7", "beam-free", "hy4-flash-free", "iceman-contributor-free", "longcat-2.5-free"],
+      "modelFamilies": ["DeepSeek V4.1 Flash", "DeepSeek V4 Pro", "GPT-6/5.6 Luna", "Kimi K3.1 Pro", "GLM-5.3", "GLM-5.3-Flash", "Qwen3.8", "MiniMax M3.1", "MiMo V2.6", "Claude Haiku 5.5", "Gemini 4 Argon", "grok-4.7", "beam-free", "hy4-flash", "iceman-contributor-free", "longcat-2.5-free"],
       "billingBoundary": "One dollar-metered key; native and cliproxyapi/go routes share it.",
       "quotaWindow": "5h 20%, week 50%, month 100% of each model's monthly USD where published; free routes UNKNOWN",
       "evidenceSourceIds": ["opencode-go-models", "opencode-go-pricing-and-plans"],

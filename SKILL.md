@@ -16,7 +16,7 @@ Every fit run starts here, before any model is chosen:
 2. **Compare the boundaries.** Record, per plan and per model: billing boundary, published weekly/monthly window, per-model allowance, opaque vs dollar-metered status, context window, max output, effort ladder, and observed usage.
 3. **Route to the intended plan.** Prefer CLIProxyAPI subscription models when catalog and route evidence support them; keep direct `opencode-go/*` routes for long-output work where the gateway exposes a smaller output ceiling, and for verified free models.
 4. **Quota binds only when published.** A published weekly window is a hard selection constraint; an opaque plan stays `UNKNOWN` and never becomes an invented token number, converted dollar figure, or assumed headroom.
-5. **OpenCode policy.** Prefer `opencode-go/deepseek-v4.1-flash` for high-frequency work, `opencode-go/deepseek-v4-pro` for contested or deep reasoning, and the verified free OpenCode Go routes (`opencode-go/beam-free`, `opencode-go/hy4-flash-free`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`) as explicit fallbacks where capability allows, each with its recorded gate state.
+5. **OpenCode policy.** Prefer `opencode-go/deepseek-v4.1-flash` for high-frequency work, `opencode-go/deepseek-v4-pro` for contested or deep reasoning, and the verified free OpenCode Go routes (`opencode-go/beam-free`, `opencode-go/hy4-flash`, `opencode-go/iceman-contributor-free`, `opencode-go/longcat-2.5-free`) as explicit fallbacks where capability allows, each with its recorded gate state.
 6. **Rollback rule.** When a newer model is reported worse than the one it replaced, lower effort first; roll back to the previous pinned model only when task-matched evidence or strong multi-source feedback supports it. Weak social signal alone is a hypothesis, not proof.
 7. **Keep the gates separate.** Entitlement, inference and quota are three independent gates; never merge them into one `available` verdict, and never let a plan inventory step mark a route inference-verified or quota-verified.
 
@@ -93,10 +93,10 @@ A route is `provider/model:effort`, served by exactly one billing domain. Read [
 
 1. **Attribute the route.** Native `opencode-go/*` and gateway `cliproxyapi/go/*` both spend the OpenCode Go key; `cliproxyapi/gpt-*` spends the Codex account; `cliproxyapi/gemini-*` spends one of the Antigravity accounts; `cliproxyapi/claude-*` and `anthropic/*` spend Anthropic. Keep the prefix because it is evidence of the paying account, not cosmetic.
 2. **Separate ceiling from quota.** A vendor-published monthly USD allowance is a ceiling, not a token quota. Convert it only with the vendor's own published per-request estimate, and label the result an estimate. A plan that publishes nothing is `UNKNOWN`; never derive a token number for it from API prices.
-3. **Use the billing domain as evidence, not an automatic routing override.** The active policy is CLIProxyAPI-only role assignment; never silently switch a role to a native provider because its allowance is easier to state. Record the billing chokepoint and keep unknown quota unknown.
+3. **Use the billing domain as evidence, not an automatic routing override.** The active policy is CLIProxyAPI-only role assignment by default; an authorized exception permits direct `opencode-go/*` for long-output roles when the direct route meets the 32K output floor and the gateway route does not. Never silently switch a role to a native provider because its allowance is easier to state. Record the billing chokepoint and keep unknown quota unknown.
 4. **Effort follows the authorized role matrix and its evidence.** Raising effort multiplies reasoning tokens, which bill as output on every provider. Keep the configured effort until a user-authorized matrix refresh proves a replacement; do not infer a cheaper route from a public price.
 5. **Respect published price windows.** When a model has peak and off-peak prices, batch roles (SkillOpt, research stacks, backfills) belong in the off-peak window; note the window in the recommendation without changing active aliases automatically.
-6. **Keep the output floor.** Active developer, tests-expert, and reviewer routes must meet the 32K output floor. Native OpenCode Go may be recorded as a candidate or manual override, but is not an active role assignment in the CLIProxyAPI-only matrix.
+6. **Keep the output floor.** Active developer, tests-expert, and reviewer routes must meet the 32K output floor. Native OpenCode Go may be recorded as a candidate or manual override, or used under the authorized long-output exception above; it is not an active role assignment by default.
 
 ## Canonical matrix application
 
@@ -113,7 +113,7 @@ Bulk refresh and periodic search must build the alias map once from the final pe
 
 For every applied alias or role route, enforce all of these gates:
 
-- The route is exactly `provider/model:thinking`; for CLIProxyAPI the provider is `cliproxyapi`, never `kilo`.
+- The route is exactly `provider/model:thinking`, except model IDs with embedded effort use `provider/model-with-embedded-effort`; for CLIProxyAPI the provider is `cliproxyapi`, never `kilo`.
 - The model ID is present in the current Pi catalog and, for CLIProxyAPI, in `enabledModels`; the chosen thinking level is supported by the catalog map and `modelThinkingLevels`.
 - The route is visible to `pi --list-models`, passes the role context/output floor, and has a named billing domain and plan. Catalog presence alone is not entitlement or inference proof.
 - Compare candidates against current provider release status, context/output limits, prices, effort levels, deprecations, and subscription windows. Prefer the cheapest/fastest route that clears the role and use the lowest sufficient effort, but do not replace an active CLIProxyAPI assignment with a native provider on allowance grounds alone; note a native route as a manual candidate instead.

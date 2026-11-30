@@ -17,7 +17,7 @@ T2 | S3 | evidence file | done | `docs/reviews/2026-11-30-reviewloop-overlap.md`
 T3 | S1-S5 | tests + ephemeral reload | done | 185/185, 236 parity, 12 routing rows, 476/476 atelier, ephemeral OK
 T4 | S4 | commit + push + release | in_progress | GitHub and npm
 T5 | S5 | commit + PR | pending | pi-atelier only
-T6 | S1-S5 | report | pending | before real reload
+T6 | S1-S5 | report | done | `reports/2026-11-30-reload-preparation.md`
 
 ## Log
 

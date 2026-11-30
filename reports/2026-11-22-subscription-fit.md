@@ -7,7 +7,7 @@ Run scope: full local fit stack, authenticated gateway sync, online research on 
 - OpenCode Go is the only domain in this setup with a published dollar ceiling. `opencode-go/deepseek-v4.1-flash:high` stays the high-frequency default (developer, tests-expert, scout, authoring): $100/month model allowance = $50/week, 5h $20, 384K output. The whole OpenCode Go domain drew $0.71 in the last week against a $57.50 aggregate of per-model ceilings.
 - Deep reasoning moves to `opencode-go/deepseek-v4-pro:high` for architect, debugger, release and sre: $15/month = $7.50/week, 384K output, same billing domain, so it does not compete for the Flash ceiling.
 - Control roles (reviewer, oracle, security, verifier) stay on `cliproxyapi/gemini-3.8-flash-high`, the user-confirmed opposite-provider route. Entitlement and quota stay UNVERIFIED; two bounded probes timed out on 2026-11-21.
-- Four free OpenCode Go routes are recorded as fallbacks only: `beam-free`, `hy4-flash-free`, `iceman-contributor-free`, `longcat-2.5-free`. Catalog-listed, but entitlement, inference and quota are UNKNOWN.
+- Four free OpenCode Go routes are recorded as fallbacks only: `beam-free`, `hy4-flash`, `iceman-contributor-free`, `longcat-2.5-free`. Catalog-listed, but entitlement, inference and quota are UNKNOWN.
 - Rollbacks: no promotion of Gemini 4 Argon over Gemini 3.8 Flash; canon prefers GPT-6.1 Sol over GPT-6.2 Sol for contested coding. No live alias uses GPT-6.2 Sol, so that rollback is guidance, not a config change.
 - Opaque plans (Codex Plus, Anthropic, Google Antigravity) publish no token quota. No weekly token number is invented for them.
 
@@ -33,7 +33,7 @@ Prices drift note: `scripts/prices.mjs` reports `DIFF` for `cliproxyapi/go/deeps
 | `gpt-6.2-sol` | OpenAI Codex via CLIProxyAPI | Plus, opaque | UNKNOWN | llmbenchmark overall vibe 83.2 (2026-11-19); Coding Agent Index 3 below 6.1 per secondary review | $2/$10 | 500K route / 128K out (vendor 1.05M) | Task regression vs 6.1, issue 62195 2026-11-18; SWE-Atlas-QnA -14 (secondary) | none; prefer 6.1 |
 | `gpt-6.1-sol` | OpenAI Codex via CLIProxyAPI | Plus, opaque | UNKNOWN | Intelligence 55; TTFT 315 s at max | $2/$10 | 500K route / 128K out | HN and X coding feedback 2026-11-20 (WEAK) | `high`, batch only |
 | `beam-free` | OpenCode Go | $0 route | UNVERIFIED (no published monthly figure) | UNKNOWN | $0 | 1M ctx / 131K out; effort low..max | none read | fallback only |
-| `hy4-flash-free` | OpenCode Go | $0 route | UNVERIFIED (no published monthly figure) | UNKNOWN | $0 | 1M ctx / 65K out; effort none/high | none read | fallback only |
+| `hy4-flash` | OpenCode Go | $0 route | UNVERIFIED (no published monthly figure) | UNKNOWN | $0 | 1M ctx / 65K out; effort none/high | none read | fallback only |
 | `iceman-contributor-free` | OpenCode Go | $0 route | UNVERIFIED (no published monthly figure) | UNKNOWN | $0 | 262K ctx / 131K out | none read | fallback only |
 | `longcat-2.5-free` | OpenCode Go | $0 route | UNVERIFIED (no published monthly figure) | UNKNOWN | $0 | 1M ctx / 262K out | none read | fallback only |
 | `claude-opus-5-5` | Anthropic | Max (opaque); native OAuth expired 2026-10-31 | UNKNOWN | AA intelligence 59 max / 52 high | $8/$40 Pi catalog | 1M ctx / 128K out | Contested degradation reports around 2026-11-16 (WEAK) | none |
@@ -61,7 +61,7 @@ Role-level route and allowance from the final `quota.mjs` readback: developer, t
 | architect, debugger, release, sre | `opencode-go/deepseek-v4-pro:high` | Deep reasoning at $7.50/week on the same billing domain; AA v5 23 max / 21 high |
 | reviewer, oracle, security, verifier | `cliproxyapi/gemini-3.8-flash-high` | Control roles must sit on the opposite provider domain; user-confirmed route; 65.5K output |
 | companion, summarizer, technical-writer | `cliproxyapi/go/deepseek-v4.1-flash:low` | Cheap summary work on the same paid route |
-| HA fallback only | `beam-free`, `hy4-flash-free`, `iceman-contributor-free`, `longcat-2.5-free` | $0 and catalog-listed, but no published ceiling and no verified inference; never an automatic primary |
+| HA fallback only | `beam-free`, `hy4-flash`, `iceman-contributor-free`, `longcat-2.5-free` | $0 and catalog-listed, but no published ceiling and no verified inference; never an automatic primary |
 
 ## 6. Rollbacks and rejections
 
@@ -110,7 +110,7 @@ UNVERIFIED
 - Weekly or token quota for Codex Plus, Anthropic Max and Google Antigravity: not published, not derivable from `/billing`.
 - Remaining live allowance on every account, including OpenCode Go.
 - Entitlement and inference of `cliproxyapi/gemini-3.8-flash-high`: user-confirmed route, two bounded probes timed out 2026-11-21, not retried.
-- Entitlement, inference and quota of `beam-free`, `hy4-flash-free`, `iceman-contributor-free`, `longcat-2.5-free`.
+- Entitlement, inference and quota of `beam-free`, `hy4-flash`, `iceman-contributor-free`, `longcat-2.5-free`.
 - Whether Argon and GPT-6.2 feedback survives a task-matched measurement.
 - models.dev vs vendor price delta for DeepSeek Flash ($0.12/$0.48 vs $0.15/$0.60); local vendor page wins, delta unexplained.
 - `grok-4.7` max output and the Qwen named effort levels, unchanged from the 2026-11-22 research pass.
@@ -118,7 +118,7 @@ UNVERIFIED
 NOT RUN
 - Provider inference: 0 calls in this pass.
 - Control-route probe retry: 0.
-- Configuration application of the role choices: not applied by this work unit; `quota.log` still shows the live matrix on `cliproxyapi/go/*` for authoring and operations roles.
+- Configuration application of the role choices: NOT RUN in this evidence pass; applied separately afterward. The pre-application `/tmp/fit-run/quota.log` still shows the live matrix on `cliproxyapi/go/*` for authoring and operations roles.
 - vekexasia model match: not computable, no published list.
 
 ## 10. Evidence commands

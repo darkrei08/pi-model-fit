@@ -7,4 +7,4 @@ Source: `odd/tasks/reload-preparation-and-deoverlap-20261130.md`
 - T3 S1-S5 done: 185/185, 236 parity, 12 routing rows, 476/476 atelier, ephemeral OK.
 - T4 S4 in_progress: commit, push and release `pi-model-fit`.
 - T5 S5 pending: commit and open/push the `pi-atelier` PR.
-- T6 S1-S5 pending: report before the real session reload.
+- T6 S1-S5 done: report before the real session reload in `reports/2026-11-30-reload-preparation.md`.
