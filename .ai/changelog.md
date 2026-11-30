@@ -3,6 +3,10 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-11-30 — Release 0.4.11: hermetic report test
+
+The `v0.4.10` tag workflow failed at "Verify package": `scripts/report.test.mjs` expected `**GGA Configuration Source**: `.gga PROVIDER metadata``, but a clean GitHub checkout has no `.gga` (it is an untracked symlink to the local GGA profile), so the source resolved to `UNKNOWN` and npm publication plus GitHub Release never ran. Fixed by having the fixture write its own non-secret `PROVIDER` metadata beside the temporary Pi config, and by resolving that metadata from the Pi config directory first, the skill root second. Verified with a clean-checkout simulation (`git ls-files` copy, no `.gga`): report tests pass 4/4.
+
 ## 2026-11-30 — Deprecated hy4 route replacement and release 0.4.10
 
 Replaced the deprecated `hy4-flash-free` route with `hy4-flash` across skill docs, prompts, task ledgers, reference JSON/Markdown and report generators after the provider returned HTTP 410 `ModelDeprecated`. Normalized the source-index status vocabulary to the four allowed values, reported source caveats/billing/plan/GGA availability/headroom warnings, and fixed the canonical comparison table so Codex Plus is not assigned OpenCode Go allowances. Aligned the runtime `settings.json` reserve-token entry to `opencode-go/hy4-flash`. CLI sweep: 20 commands PASS; six commands need external credentials or write side effects and were not exercised. `npm test` 188/188, `package:check` PASS.

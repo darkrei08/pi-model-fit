@@ -24,6 +24,9 @@ test("report derives role and matrix recommendations from current runtime routes
     writeFileSync(join(rolesDir, "reviewer.md"), "---\nmodel: cliproxyapi/gpt-6-sol\n---\n");
     writeFileSync(join(piDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: { "reviewer-model": "cliproxyapi/gpt-6-sol" } }));
     writeFileSync(join(piDir, "auth.json"), JSON.stringify({ "google-antigravity": {} }));
+    // Non-secret GGA metadata lives beside the Pi config; the fixture supplies its
+    // own so the test never depends on the developer's untracked `.gga`.
+    writeFileSync(join(piDir, ".gga"), 'PROVIDER="kilo:reviewer-model"\n');
     writeFileSync(join(piDir, "pi-ha-role-groups.json"), JSON.stringify({
       roleGroups: { developer: "development", "tests-expert": "testing", architect: "architecture", reviewer: "review" },
     }));
