@@ -1,3 +1,31 @@
+# v0.4.8
+
+Release data: 2026-11-30 (UTC). Patch release for the command-audit fixes and the combined npm/GitHub Actions publication path.
+
+## Contents
+
+- Fixed local Skills CLI installation from a checkout by copying a temporary tracked-only tree; the CLI no longer tries to copy `.codegraph/daemon.sock`.
+- Corrected the `model-fit-plan` prompt to use the existing `quota.mjs --json` flag and `plan.mjs` for Anthropic plan detection.
+- `benchmark.mjs` now reports below-threshold routes as `ADVISORY` from the canonical threshold policy instead of hard-coded `FAIL`, with a regression test.
+- The tag workflow now creates or reuses a GitHub Release for the same `v*` tag after checks and npm publication, using the built-in `GITHUB_TOKEN`; npm publication remains OIDC-based and requires no custom secret.
+- Added a publish-workflow regression test covering GitHub Release ordering, permissions and token wiring.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS.
+- Focused publish-workflow, package-check and benchmark tests: PASS.
+- `npm pack --dry-run --json`: PASS (91 files).
+- `npm publish --dry-run --json`: PASS; `prepublishOnly` ran package check and the full suite again.
+- `git diff --check`: PASS.
+
+## Publication
+
+- Trigger: annotated tag `v0.4.8` pushed to `origin`; the workflow verifies the package, publishes npm when the version is new, and creates or reuses the GitHub Release.
+- npm publication uses GitHub Actions OIDC; no npm publish or local package install is performed from this checkout by the release workflow.
+- No npm token is required; npm Trusted Publishing uses OIDC and GitHub Release creation uses the built-in `GITHUB_TOKEN`.
+- npm dry-run warns that it normalizes the string `repository` value into an object with `repository.url = git+https://github.com/darkrei08/pi-model-fit.git`. The warning is non-blocking and source metadata was left unchanged because it is outside this release's functional scope.
+
 # v0.4.7
 
 Release data: 2026-11-29 (UTC). This patch release packages the completed Wayfinder verification work and the canonical threshold policy without changing role routes or credentials.

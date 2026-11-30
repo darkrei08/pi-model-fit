@@ -18,3 +18,11 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-25: published the v0.4.1 release cycle with verified gateway/price refresh, real restic backup plus restore drill, clean-session 132/132 suite, today report, and explicit non-verified OAuth/Gemini probe state. npm publish failed because this repository has no package.json; v0.4.0 was not rewritten.
 
 - 2026-11-25: cleared the draft-era memory debt. The v0.4.1 note is cited as published (tag on `origin`), the restore drill is cited with its date, command, dump and restic snapshot, the stale `.ai/` draft worktree is recorded as superseded by merge `7be1cfc`, and runtime compaction is declared out of scope here: `AGENTS.md` now requires reading `.ai/manifest.yml` before an Engram write.
+
+- 2026-11-30: fixed the local Skills CLI install path after `EINVAL` on `.codegraph/daemon.sock`. The CLI copies untracked runtime state, so `README.md` now installs from a temporary `git ls-files` tracked-only copy. `prompts/model-fit-plan.md` now uses the real `quota.mjs --json` flag and `plan.mjs` for Anthropic plan detection; the previous `--plan` flag did not exist.
+
+- 2026-11-30: `benchmark.mjs` now reports below-threshold routes with the canonical `thresholdPolicy.reporting.thresholdFailure` value (`ADVISORY`) instead of hard-coded `FAIL`, so a 16.4K output route no longer fails correctness while remaining non-PASS for context safety. Added a focused regression test.
+
+- 2026-11-30: the tag-triggered `publish.yml` workflow now also creates or reuses a GitHub Release for `v*` tags after package checks and npm publication. It uses the built-in `GITHUB_TOKEN` with `contents: write` and generated release notes; npm publication still uses OIDC with no custom secret.
+
+- 2026-11-30: prepared version `0.4.8` after `v0.4.7`; updated `package.json`, `package-check.test.mjs`, README install/tag examples and `RELEASE_NOTES.md` for the tag-triggered npm and GitHub Release publication.

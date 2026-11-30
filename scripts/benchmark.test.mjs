@@ -71,6 +71,22 @@ test("role-specific output floors allow the summarizer policy", () => {
   assert.equal(snapshot.benchmarks.correctness.status, "PASS");
 });
 
+test("below-threshold route is advisory rather than a correctness failure", () => {
+  const snapshot = buildBenchmarkSnapshot({
+    inventory: {
+      roles: [{ role: "technical-writer", model: "provider/light" }],
+      aliases: {},
+      modelsMetadata: { "provider/light": { provider: "provider", context: "1M", maxOut: "16.4K" } },
+    },
+    preflight: { models: [{ id: "provider/light" }] },
+    history: { files: [], previous: [], missingVersions: 0 },
+    now: "2026-10-21T12:00:00.000Z",
+  });
+  assert.equal(snapshot.routes[0].context.status, "ADVISORY");
+  assert.equal(snapshot.benchmarks.correctness.status, "PASS");
+  assert.equal(snapshot.benchmarks.contextSafety.status, "UNKNOWN");
+});
+
 test("loads current and two prior dated reports and reports missing history explicitly", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-history-"));
   writeFileSync(join(dir, "2026-10-19.md"), "# Model Evaluation & Role Fit Report (2026-10-19)\n| **developer** | `old/model` | medium |\n");
