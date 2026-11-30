@@ -4,8 +4,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadThresholdPolicy } from "./threshold-policy.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const thresholdPolicy = loadThresholdPolicy();
 const ROLE_TYPE = {
   scout: "scout",
   developer: "developer", "data-engineer": "developer", debugger: "developer", qa: "developer",
@@ -18,8 +20,8 @@ const ROLE_TYPE = {
 const CONTROL_ROLES = new Set(["reviewer", "oracle", "verifier", "security"]);
 const WRITER_ROLES = Object.keys(ROLE_TYPE).filter((role) => !CONTROL_ROLES.has(role));
 const RUBRIC_ROLES = new Set(["scout", "developer", "tests-expert", "reviewer", "oracle", "researcher", "architect", "security", "sre", "release", "summarizer"]);
-const CONTROL_MIN_CONTEXT = 200000;
-const CONTROL_MIN_OUTPUT = 32768;
+const CONTROL_MIN_CONTEXT = thresholdPolicy.defaults.contextFloor;
+const CONTROL_MIN_OUTPUT = thresholdPolicy.defaults.outputFloor;
 const MEASUREMENT_DATE = "2026-11-21";
 const WEIGHTS = [
   ["Official vendor model and pricing pages", "1.00", "OpenAI, Anthropic, Google, OpenCode", "defines vendor context, output, effort and list price"],
@@ -212,6 +214,15 @@ function socialRows(sourceIndex, sourceMd) {
   return rows;
 }
 
+export function buildProposedAliases(roles, recommendations) {
+  const next = JSON.parse(JSON.stringify(roles));
+  const aliases = next.modelAliases ?? {};
+  const finalByAlias = new Map();
+  for (const r of recommendations) if (r.alias in aliases) finalByAlias.set(r.alias, r.proposed);
+  for (const [alias, proposed] of finalByAlias) if (proposed) aliases[alias] = proposed;
+  return next;
+}
+
 function main() {
   const opts = args(process.argv.slice(2));
   const canonPath = join(ROOT, "references/comparison-canon.md");
@@ -269,9 +280,7 @@ function main() {
       r.sourceKind = "writer change rejected to preserve reviewer independence";
     }
   }
-  const proposedAliases = JSON.parse(JSON.stringify(roles));
-  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
-  const writers = writerProviders(proposedAliases, identity);
+  const writers = writerProviders(buildProposedAliases(roles, recommendations), identity);
   for (const r of recommendations) {
     if (!CONTROL_ROLES.has(r.role) || staleMeasurement) continue;
     if (writers.blocked || writers.unverified.length) {
@@ -294,7 +303,7 @@ function main() {
       r.sourceKind = "proposal withheld: no verified independent control candidate";
     }
   }
-  for (const r of recommendations) if (r.proposed && r.alias in (proposedAliases.modelAliases ?? {})) proposedAliases.modelAliases[r.alias] = r.proposed;
+  const proposedAliases = buildProposedAliases(roles, recommendations);
   const finalWriters = writerProviders(proposedAliases, identity);
   const proposedAliasText = JSON.stringify(proposedAliases, null, 2) + "\n";
   const canonDiff = unified("references/comparison-canon.md", canonText, proposeCanon(canonText, recommendations));

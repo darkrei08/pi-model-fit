@@ -655,7 +655,7 @@
         "auth": "none"
       },
       "verification": {
-        "status": "verified-shape",
+        "status": "partially_verified",
         "checkedAt": "2026-11-21",
         "method": "bounded HTTP range read",
         "httpStatus": 200,
@@ -1271,7 +1271,7 @@
     {
       "id": "pi-dev-hy4-flash-route",
       "provider": "Pi",
-      "purpose": "Pi route catalog for hy4-flash-free",
+      "purpose": "Pi route catalog for hy4-flash",
       "scope": [
         "catalog",
         "limits",
@@ -1279,9 +1279,9 @@
       ],
       "evidenceType": "gateway",
       "models": [
-        "hy4-flash-free"
+        "hy4-flash"
       ],
-      "url": "https://pi.dev/models/opencode-go/hy4-flash-free",
+      "url": "https://pi.dev/models/opencode-go/hy4-flash",
       "access": {
         "primary": "firecrawl-http",
         "fallback": [],
@@ -1416,7 +1416,7 @@
       ],
       "evidenceType": "community",
       "models": [
-        "hy4-flash-free"
+        "hy4-flash"
       ],
       "url": "https://x.com/opencode/status/2123106127030210786",
       "access": {

@@ -3,3 +3,7 @@
 
 # Dated sibling backups
 *.bak
+
+# Pi Herdr Orchestration runtime state
+.worktrees/
+.codegraph/

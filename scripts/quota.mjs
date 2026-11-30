@@ -7,12 +7,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { detectOpenAIPlan } from "./plan-status.mjs";
+import { loadThresholdPolicy } from "./threshold-policy.mjs";
 
 const here = dirname(new URL(import.meta.url).pathname);
 const piDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+const thresholdPolicy = loadThresholdPolicy();
 
-export const FLOOR_ROLES = new Set(["developer", "tests-expert", "reviewer"]);
-export const FLOOR_TOKENS = 32768;
+export const FLOOR_ROLES = new Set(thresholdPolicy.floorRoles);
+export const FLOOR_TOKENS = thresholdPolicy.defaults.outputFloor;
 
 export function parseTokenCount(value) {
   const text = String(value ?? "").trim();

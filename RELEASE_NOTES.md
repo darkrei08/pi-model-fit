@@ -1,3 +1,149 @@
+# v0.4.11
+
+Release data: 2026-11-30 (UTC). Patch release making the report test hermetic so the tag workflow can verify the package on a clean checkout.
+
+## Contents
+
+- `scripts/report.test.mjs` no longer depends on the untracked local `.gga` profile: the fixture writes its own non-secret `PROVIDER` metadata beside the temporary Pi config.
+- `scripts/report.mjs` resolves that metadata from the Pi config directory first and the skill root second, so a fixture-provided profile wins and an installed skill still works.
+
+## Verified
+
+- `npm test`: PASS (188 tests).
+- Clean-checkout simulation (`git ls-files` copy without `.gga`): `scripts/report.test.mjs` PASS 4/4.
+- `npm run package:check`: PASS.
+
+# v0.4.10
+
+Release data: 2026-11-30 (UTC). Patch release replacing the deprecated `hy4-flash-free` route references with `hy4-flash` and aligning the runtime reserve-token config.
+
+## Contents
+
+- Replaced every `hy4-flash-free` reference with `hy4-flash` across the skill docs, prompts, task ledgers, reference JSON/Markdown and report generators. The provider returned HTTP 410 `ModelDeprecated` for the old route and directs callers to `hy4-flash`.
+- Normalized the source registry status vocabulary (`verified`, `partially_verified`, `unavailable`, `deployment_specific`) and report the source caveats, billing domain/plan, effective GGA bridge availability, and zero-headroom context warnings in `scripts/report.mjs`.
+- Corrected the canonical comparison table so Codex Plus billing is not assigned OpenCode Go allowances, and aligned the runtime `settings.json` reserve-token entry from `opencode-go/hy4-flash-free` to `opencode-go/hy4-flash`.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (188 tests).
+- CLI sweep: 20 commands PASS; `plan.mjs`, `health-probe.mjs`, `report.mjs`, `recommend-periodic.mjs`, `opencode-go-fit.mjs` and `cliproxyapi-catalog.mjs` not exercised (external credentials or write side effects).
+
+# v0.4.9
+
+Release data: 2026-11-30 (UTC). Minor release adding the gentle agent routing report and the workflow-scheduler isolation notes.
+
+## Contents
+
+- Added `scripts/agent-routing.mjs`: projects the route each gentle-pi agent resolves against the `pi-ext-roles` role mapped in `references/agent-routing.json`, reports `match`/`mismatch` (`--table`, `--json`), and writes the projection into `<configHome>/models.json` with a dated backup only under `--apply`, after the user authorizes it and never while a profile pin or active profile is what a launch would read.
+- Documented the workflow scheduler precedence and recorded the review-loop overlap evidence under `docs/agents/` and `docs/reviews/`; `scripts/skill-parity.mjs` now reports skill-drift detail instead of a single boolean.
+- `scripts/preflight.mjs` now refuses to reuse a fresh cache whose probe status is not `ok`, with regression coverage for stale and unknown cached evidence.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (187 tests).
+
+# v0.4.8
+
+Release data: 2026-11-30 (UTC). Patch release for the command-audit fixes and the combined npm/GitHub Actions publication path.
+
+## Contents
+
+- Fixed local Skills CLI installation from a checkout by copying a temporary tracked-only tree; the CLI no longer tries to copy `.codegraph/daemon.sock`.
+- Corrected the `model-fit-plan` prompt to use the existing `quota.mjs --json` flag and `plan.mjs` for Anthropic plan detection.
+- `benchmark.mjs` now reports below-threshold routes as `ADVISORY` from the canonical threshold policy instead of hard-coded `FAIL`, with a regression test.
+- The tag workflow now creates or reuses a GitHub Release for the same `v*` tag after checks and npm publication, using the built-in `GITHUB_TOKEN`; npm publication remains OIDC-based and requires no custom secret.
+- Added a publish-workflow regression test covering GitHub Release ordering, permissions and token wiring.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS.
+- Focused publish-workflow, package-check and benchmark tests: PASS.
+- `npm pack --dry-run --json`: PASS (91 files).
+- `npm publish --dry-run --json`: PASS; `prepublishOnly` ran package check and the full suite again.
+- `git diff --check`: PASS.
+
+## Publication
+
+- Trigger: annotated tag `v0.4.8` pushed to `origin`; the workflow verifies the package, publishes npm when the version is new, and creates or reuses the GitHub Release.
+- npm publication uses GitHub Actions OIDC; no npm publish or local package install is performed from this checkout by the release workflow.
+- No npm token is required; npm Trusted Publishing uses OIDC and GitHub Release creation uses the built-in `GITHUB_TOKEN`.
+- npm dry-run warns that it normalizes the string `repository` value into an object with `repository.url = git+https://github.com/darkrei08/pi-model-fit.git`. The warning is non-blocking and source metadata was left unchanged because it is outside this release's functional scope.
+
+# v0.4.7
+
+Release data: 2026-11-29 (UTC). This patch release packages the completed Wayfinder verification work and the canonical threshold policy without changing role routes or credentials.
+
+## Contents
+
+- Added a bounded, read-only `health-probe.mjs` CLI that classifies canonical primaries as healthy, dead or unknown, reports per billing family and exits 2 on any UNKNOWN.
+- Added `skill-parity.mjs` to compare the repository tracked tree with the deployed skill copy, name differing files and refresh one-way with a dated backup.
+- Centralized context, output, reserve and trigger defaults in `references/threshold-policy.json`; report, benchmark, role-fit, quota and periodic recommendation consumers read that file. Below-threshold cells are `ADVISORY`, never `FAIL`.
+- Recorded the Wayfinder map evidence, recovery-signal decision, quota-gate decisions, no-live-route policy and provider-inventory ADR/glossary.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (167 tests).
+- `node scripts/threshold-policy.mjs`: PASS.
+- Focused health-probe, skill-parity, threshold-policy and consumer tests: PASS.
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
+- GGA v2.10.1: PASSED on the three development commits.
+
+## Publication
+
+- Published by the remote `v0.4.7` tag workflow with npm Trusted Publishing (OIDC).
+- No local installation, local package install or credential file is part of this release.
+
+# v0.4.6
+
+Release data: 2026-11-29 (UTC). This cycle keeps the npm Trusted Publishing path unchanged and delivers the reusable package-verification action plus deterministic single-write alias proposals.
+
+## Contents
+
+- A root `action.yml` exposes a composite GitHub Action that runs the package metadata check and the full test suite with Node.js 24 and pinned npm 11.5.1; the publish workflow now calls it with `uses: ./`.
+- Periodic model/effort recommendation builds the alias map once from final decisions, so withdrawn control-role proposals cannot remain in the generated `settings.json` diff.
+- The audit ledger records the remaining environment-dependent verification gaps as follow-up work.
+
+## Verified
+
+- `npm run package:check`: PASS.
+- `npm test`: PASS (150 tests).
+- `node --test scripts/recommend-periodic.test.mjs`: PASS (8 tests).
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
+- Reusable Action verification: focused tests PASS, workflow/static review PASS, GGA v2.10.1 `STATUS: PASSED`.
+
+## Publication
+
+- Published by the remote workflow after the `v0.4.6` tag passes its checks and any configured Environment approval.
+- The GitHub Action is delivered from the repository tag or branch containing `action.yml`; it is separate from the npm artifact.
+
+# v0.4.5
+
+Release data: 2026-11-29 (UTC). This release keeps npm Trusted Publishing through GitHub Actions OIDC and removes the provenance flag that npm rejects for private GitHub source repositories.
+
+## Contents
+
+- npm publication remains on `v*` tags with Node.js `24.x` and the optional `npm-publish` Environment gate.
+- The workflow publishes with OIDC Trusted Publishing and `npm publish --access public`, without `--provenance`.
+- The deterministic report fixture and missing-`reports/` handling from `v0.4.4` remain included.
+
+## Verified
+
+- `node scripts/package-check.mjs`: PASS.
+- `npm test`: PASS (145 tests).
+- `npm pack --dry-run --json`: PASS.
+- `git diff --check`: PASS.
+
+## Publication and limits
+
+- The previous `v0.4.4` workflow passed all tests but npm rejected its provenance bundle because the GitHub source repository is private; npm has no `0.4.4` version.
+- This release is published only by the remote workflow after the `v0.4.5` tag passes its checks and any configured Environment approval.
+
 # v0.4.1
 
 Release data: 2026-11-25 (UTC). `v0.4.0` non e stato riscritto: il tag annotato resta `9bc4600` e punta al commit `eca1c28`.

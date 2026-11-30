@@ -124,7 +124,13 @@ async function requestReportDate(ctx: ExtensionCommandContext): Promise<string |
 }
 
 async function latestReport(): Promise<{ path: string; excerpt: string } | undefined> {
-  const reports = await readdir(join(root, "reports"));
+  let reports: string[];
+  try {
+    reports = await readdir(join(root, "reports"));
+  } catch (error: unknown) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
   // Prefer the dated update report; a suffixed comparison or snapshot is a fallback only.
   const dated = reports.filter((name) => /^\d{4}-\d{2}-\d{2}\.md$/.test(name)).sort();
   const any = reports.filter((name) => /^\d{4}-\d{2}-\d{2}.*\.md$/.test(name)).sort();

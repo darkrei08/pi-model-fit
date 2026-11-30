@@ -28,7 +28,7 @@ Vendor documentation is a claim about the vendor API. It is not proof of CLIProx
 | `step-5-preview` | platform.stepfun.ai/docs/en/guides/models/step-5-preview | 1M | 64K | low/medium/high | NOT FOUND | current flagship, text+image+video | official | high except price |
 | `hy4` | tencentcloud.com/document/product/1300/80695 | 1M (960K in) | 64K | NOT FOUND | NOT FOUND | current official release, adds vision | official | high |
 | `hy4-preview` | same Tencent doc | 1M (960K in) | 64K | NOT FOUND | NOT FOUND | preview | official | high |
-| `hy4-flash-free` | pi.dev/models/opencode-go/hy4-flash-free + vendor page | 1,048,576 route | 65,536 route | route exposes off/high only; vendor levels NOT FOUND | $0 on route | current | official + route | medium |
+| `hy4-flash` | pi.dev/models/opencode-go/hy4-flash + vendor page | 1,048,576 route | 65,536 route | route exposes off/high only; vendor levels NOT FOUND | $0 on route | current | official + route | medium |
 | `hy3` | same Tencent doc | 256K (192K in) | 128K | NOT FOUND | NOT FOUND | previous generation | official | high |
 | `grok-4.7` | docs.x.ai/developers/models/grok-4.7.md | 500,000 | NOT FOUND | low/medium/high/xhigh, default high | $2 / $6 under 200K prompt; $4 / $12 at or above; cache $0.50 / $1.00 | flagship, knowledge cutoff May 2026 | official | high; canon output unsupported |
 | `beam-free` | reflection.ai/beam-model-card + pi.dev route | 1,048,576 | 131,072 route; default `max_tokens` 32,768 | max/xhigh/high/medium/low, default max, reasoning mandatory | $0 route; vendor price NOT VERIFIED | current | official + route | high for limits |
@@ -41,7 +41,7 @@ Vendor documentation is a claim about the vendor API. It is not proof of CLIProx
 - `qwen3.8-flash`, `qwen3.7-plus`, `qwen3.8-max`: Alibaba documents thinking mode but no named effort values. The canon effort cells for these rows are UNSUPPORTED. `qwen4-max` is the only Qwen row with published low/high/xhigh mappings.
 - Binary-unit labels are not contradictions: 131K = 128Ki, 66K = 64Ki, 262K = 256Ki, 1049K = 1M. GLM, MiMo, StepFun, Hy and LongCat differences are convention, not disagreement. Gemini's 33K route cell maps to the 32,768 non-streaming cap.
 - Time-bound prices: `gemini-4-argon` doubles on 2026-12-01; LongCat promotional prices are not backed by a recoverable vendor pricing page. Any canon price cell must carry the date.
-- Availability caveats: `kimi-k2.7-code` is closed to new users; `minimax-m3` has thinking off by default; `longcat-2.0` is absent from the current supported list; `hy4-flash-free`, `beam-free` and `iceman-contributor-free` are $0 OpenCode Go channels rather than vendor SKUs.
+- Availability caveats: `kimi-k2.7-code` is closed to new users; `minimax-m3` has thinking off by default; `longcat-2.0` is absent from the current supported list; `hy4-flash`, `beam-free` and `iceman-contributor-free` are $0 OpenCode Go channels rather than vendor SKUs.
 - 27 fields remain UNKNOWN, mostly max output and named effort levels for MiMo, MiniMax, Tencent Hy, LongCat and iceman, plus prices for StepFun, Tencent Hy and MiMo.
 
 ## Relevance to the pending canonical decisions

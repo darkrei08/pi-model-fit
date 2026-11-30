@@ -21,6 +21,17 @@ test('parameter index has a stable schema and a complete parameter registry', ()
   assert.match(read('references/parameter-index.md'), /## Parameters/);
 });
 
+test('source index uses permitted verification statuses and preserves partial-check caveat', () => {
+  const index = parse('references/source-index.json');
+  const permitted = new Set(['verified', 'partially_verified', 'unavailable', 'deployment_specific']);
+  for (const source of index.sources) {
+    assert.ok(permitted.has(source.verification?.status), `${source.id} has an invalid verification status`);
+  }
+  const benchmark = index.sources.find((source) => source.id === 'llmbenchmark-dataset');
+  assert.equal(benchmark.verification.status, 'partially_verified');
+  assert.match(benchmark.caveat, /Shape confirmed, full parse not performed/);
+});
+
 test('provider index covers every provider and plan family in scope', () => {
   const index = parse('references/provider-index.json');
   assert.equal(index.schemaVersion, 1);
@@ -40,6 +51,6 @@ test('comparison table cross-links both indexes and preserves evidence gates', (
   assert.match(table, /parameter-index\.md/);
   assert.match(table, /provider-index\.md/);
   assert.match(table, /pi-listed/);
-  assert.match(table, /quota-verified/);
+  assert.match(table, /remaining quota UNKNOWN|quota UNVERIFIED/);
   assert.match(table, /UNKNOWN/);
 });

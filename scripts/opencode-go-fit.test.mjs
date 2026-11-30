@@ -69,4 +69,17 @@ const recommendations = recommendRoles(free);
 assert.equal(recommendations.find((row) => row.role === "scout").recommendation, "cat-jam-free:low");
 assert.equal(recommendations.find((row) => row.role === "developer").catalogSuitability, "suitable");
 assert.equal(recommendations.find((row) => row.role === "developer").inferenceStatus, "NOT RUN");
+
+const legacyFree = await collectCatalog({
+  input: {
+    data: [{
+      id: "go/beam",
+      owned_by: "opencode",
+      pricing: { input: { price: 0 }, output: { price: 0 } },
+    }],
+  },
+});
+assert.equal(legacyFree.status, "OK");
+assert.equal(legacyFree.models[0].free, true);
+assert.deepEqual(filterFreeOpenCodeGo(legacyFree.models).map((model) => model.id), ["go/beam"]);
 console.log("opencode-go-fit checks passed");

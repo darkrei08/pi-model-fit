@@ -1,0 +1,45 @@
+# GitHub Pages publication report
+
+## Purpose
+
+Publish the repository's existing `reports/` directory as a static GitHub Pages site. The site is built by the repository's own Pages helper; the npm publication workflow remains separate and unrelated.
+
+## Configuration found
+
+| Item | Value | Scope and evidence |
+|---|---|---|
+| Purpose | Static publication of `reports/` | Workflow name and build step in `.github/workflows/pages.yml:1,37`; helper comment in `.github/pages/build.mjs:2`. |
+| Trigger branch | `main` | Push trigger in `.github/workflows/pages.yml:4-6`. Manual `workflow_dispatch` is also declared at line 11. |
+| Checkout source | Default workflow ref | `actions/checkout@v4` has no `ref` input in `.github/workflows/pages.yml:29-30`. For a push trigger this is `main`; a manual dispatch uses the selected ref. |
+| Source directory | `reports/` | `PAGES_SOURCE_DIR: reports` in `.github/workflows/pages.yml:39`, consumed by `.github/pages/build.mjs:7-9,19`. |
+| Build command | `node .github/pages/build.mjs` | `.github/workflows/pages.yml:41`. `package.json:32-36` defines no `build` script, so this repository command is the only configured build. |
+| Build behavior | Copies report files verbatim, creates HTML views for Markdown reports, writes `index.html` and `.nojekyll` | `.github/pages/build.mjs:23,26-38,40-52`. |
+| Output directory | `${{ runner.temp }}/pi-model-fit-pages` | `PAGES_OUTPUT_DIR` in `.github/workflows/pages.yml:40`; uploaded from the same path at line 49. |
+| Publish workflow | `.github/workflows/pages.yml` | Configure at line 44, upload at line 47, deploy at line 53. Permissions at lines 13-16; Pages environment URL at lines 25-27. |
+| Custom domain | None configured in the repository | No tracked `CNAME`, `_config.yml`, `mkdocs.yml`, `index.html`, or framework config was found. No domain setting appears in `.github/workflows/pages.yml`. |
+
+## Evidence files
+
+- `.github/workflows/pages.yml`: trigger branches and paths, permissions, source/output variables, build command, Pages configure/upload/deploy steps.
+- `.github/pages/build.mjs`: source and output environment variables, copy behavior, HTML/index/`.nojekyll` generation.
+- `package.json`: absence of an npm `build` script; only `package:check`, `test`, and `prepublishOnly`.
+- `README.md`: documents `scripts/report.mjs` generating dated files in `reports/YYYY-MM-DD.md`; no Pages domain or alternate site build is documented.
+- `.github/workflows/publish.yml`: npm-only workflow triggered by `v*` tags; confirms npm publication is separate from Pages.
+- Repository file scan: no tracked Pages site configuration or custom-domain file.
+
+## Gaps
+
+- The GitHub Pages site's external enablement, selected deployment source, plan support, and final public URL are not stored in repository files and cannot be verified from this repository alone.
+- `.github/workflows/pages.yml` is committed on `feat/orchestrated-task-completion-20261125`; the push trigger is limited to `main`. Repository files do not prove that the workflow is available on `main`.
+- No `CNAME` or domain value exists in the repository, so no repository-backed custom domain can be reported. DNS configuration is outside this repository.
+- There is no npm build script; the Pages build is the standalone helper invoked by the workflow.
+- `package.json:26` excludes `reports/**` from the npm package. Pages uses the repository checkout, not the npm artifact.
+
+## Next checks
+
+1. Confirm that `.github/workflows/pages.yml` and `.github/pages/build.mjs` are present on `main`.
+2. Confirm that GitHub Pages is enabled with workflow-based deployment and that the account plan supports it.
+3. Run `workflow_dispatch` from `.github/workflows/pages.yml`, or push an eligible change to `main`.
+4. Inspect the `github-pages` environment deployment output for `page_url`.
+5. Fetch the reported URL and verify `index.html` plus at least one generated report HTML file.
+6. If a custom domain is required, add a repository `CNAME` and configure DNS outside this repository; neither is currently configured here.

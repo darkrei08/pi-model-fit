@@ -6,12 +6,15 @@
 // Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json]
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
-import { loadRoleGroupMap, normalizeRoleRoutes } from "./role-routes.mjs";
+import { parseModelList } from "./preflight.mjs";
+import { attributeDomain } from "./quota.mjs";
+import { loadRoleGroupMap, normalizeRoleRoute, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
+import { loadThresholdPolicy, thresholdAdvisories, thresholdPolicyPath } from "./threshold-policy.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -44,24 +47,34 @@ function classifySpeedTier(modelId) {
   return "Balanced / Standard";
 }
 
+const skillRootForPolicy = join(import.meta.dirname, "..");
+const thresholdPolicy = loadThresholdPolicy(thresholdPolicyPath(process.argv.slice(2), process.env, skillRootForPolicy));
+const referencesRoot = join(skillRootForPolicy, "references");
+const readRegistry = (name) => JSON.parse(readFileSync(join(referencesRoot, name), "utf8"));
+// Load report registries before inventory/catalog generation so every later value has
+// the same source, parameter, and provider vocabulary.
+const sourceIndex = readRegistry("source-index.json");
+const parameterIndex = readRegistry("parameter-index.json");
+const providerIndex = readRegistry("provider-index.json");
+
 function computeContextBudget(contextStr, maxOutStr) {
   const c = parseTokenString(contextStr);
   const m = parseTokenString(maxOutStr);
   if (!c) return null;
 
-  const defaultReserve = 16384;
+  const defaultReserve = Math.max(m ?? 0, thresholdPolicy.defaults.reserveFloor);
   const defaultTrigger = c - defaultReserve;
   const defaultTriggerPct = ((defaultTrigger / c) * 100).toFixed(1);
 
   // Reserve tuning according to vekexasia formula:
-  // reserveTokens = C - floor(p * C); floor constraint: >= max(maxOut, 16384)
+  // reserveTokens = C - floor(p * C); floor constraint uses the policy reserveFloor.
   const calcReserve = (pct) => {
     const raw = c - Math.floor(pct * c);
     return Math.max(raw, m ?? 0, defaultReserve);
   };
 
-  const reserve85 = calcReserve(0.85);
-  const reserve80 = calcReserve(0.80);
+  const reserveTarget = calcReserve(thresholdPolicy.defaults.triggerTarget);
+  const reserveFloorTrigger = calcReserve(thresholdPolicy.defaults.triggerFloor);
 
   return {
     contextTokens: c,
@@ -69,11 +82,19 @@ function computeContextBudget(contextStr, maxOutStr) {
     defaultReserve,
     defaultTrigger,
     defaultTriggerPct: `${defaultTriggerPct}%`,
-    reserve85,
-    trigger85: c - reserve85,
-    reserve80,
-    trigger80: c - reserve80,
-    smallOutputWarning: m !== null && m < 32000,
+    reserveTarget,
+    triggerTarget: c - reserveTarget,
+    reserveFloorTrigger,
+    triggerFloor: c - reserveFloorTrigger,
+    smallOutputWarning: m !== null && m < thresholdPolicy.defaults.outputFloor,
+    inputHeadroom: m === null ? null : c - m,
+    inputHeadroomWarning: m === null
+      ? null
+      : c - m <= 0
+        ? "ZERO"
+        : c - m < thresholdPolicy.defaults.reserveFloor
+          ? "INSUFFICIENT"
+          : null,
   };
 }
 
@@ -156,15 +177,57 @@ const roleRationales = {
   "tests-expert": "Test authoring and edge-case analysis.",
 };
 const effortInModelId = (model) => /(?:^|[-_])(off|minimal|low|medium|high|xhigh|max)$/.test(String(model ?? ""));
-const roleRecommendations = normalizedRoles.map((current) => ({
-  role: current.role,
-  current,
-  // Fail closed: recommend an exact Pi-listed route or nothing, never an unavailable candidate.
-  recommended: selectAvailable(current.model ? [current.model] : []),
-  effort: effortInModelId(current.model) ? null : current.effort ?? "UNKNOWN",
-  nativeAlt: null,
-  rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
-}));
+const planForDomain = (domain) => {
+  const detected = {
+    "openai-codex": plan.openai,
+    anthropic: plan.anthropic,
+    "opencode-go": plan.opencodeGo,
+    "google-antigravity": plan.antigravity,
+  }[domain];
+  return detected && detected !== "unknown" ? detected : "UNKNOWN";
+};
+const billingForRoute = (route) => {
+  const { domain } = attributeDomain(route);
+  return { domain: domain === "unknown" ? "UNKNOWN" : domain, plan: planForDomain(domain) };
+};
+const roleRecommendations = normalizedRoles.map((current) => {
+  const billing = billingForRoute(current.model);
+  return {
+    role: current.role,
+    current,
+    // Fail closed: recommend an exact Pi-listed route or nothing, never an unavailable candidate.
+    recommended: selectAvailable(current.model ? [current.model] : []),
+    effort: effortInModelId(current.model) ? null : current.effort ?? "UNKNOWN",
+    billingDomain: billing.domain,
+    plan: billing.plan,
+    nativeAlt: null,
+    rationale: `${roleRationales[current.role] ?? "Role-specific work."} Retain the configured route until entitlement, inference, and quota are verified.`,
+  };
+});
+
+function parseGgaProvider(provider) {
+  const separator = provider?.indexOf(":") ?? -1;
+  if (separator <= 0 || separator === provider.length - 1) return null;
+  const bridge = provider.slice(0, separator);
+  const parsedRoute = normalizeRoleRoute({ model: provider.slice(separator + 1) });
+  if (!parsedRoute.model) return null;
+  const route = formatRoute(parsedRoute.model, parsedRoute.effort);
+  return {
+    bridge,
+    provider: parsedRoute.model.split("/")[0] ?? null,
+    route,
+    model: parsedRoute.model,
+    modelId: parsedRoute.model.split("/").slice(1).join("/") || parsedRoute.model,
+    effort: parsedRoute.effort ?? null,
+  };
+}
+
+
+const roleThresholdRows = normalizedRoles.map((role) => {
+  const meta = inventory.modelsMetadata?.[role.model] ?? {};
+  return { role: role.role, context: meta.context, maxOut: meta.maxOut };
+});
+const thresholdAdvisoryLines = thresholdAdvisories(thresholdPolicy, roleThresholdRows);
 
 const roleGroupMap = loadRoleGroupMap(inventory.piDir);
 const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
@@ -183,24 +246,128 @@ const matrixRows = normalizedRoles.map((role) => {
   return `| **${role.role}** | \`${primary}\` | \`${groupId ?? "unknown"}\` | ${failovers} | ${roleResponsibilities[role.role] ?? "Role-specific work."} |`;
 }).join("\n");
 
-// GGA Reviewer check
-const reviewerRecommendation = roleRecommendations.find((row) => row.role === "reviewer");
-const ggaReviewer = {
-  currentRole: normalizedRoles.find((r) => r.role === "reviewer"),
-  recommendedModel: reviewerRecommendation?.recommended ?? null,
-  recommendedEffort: effortInModelId(reviewerRecommendation?.recommended) ? null : reviewerRecommendation?.effort ?? null,
-  bridge: "kilo",
-  rationale: "Retain the reviewer route; native Anthropic entitlement and CLIProxyAPI quota/inference evidence remain unknown.",
+const routeWithoutEffort = (route) => String(route ?? "").replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
+const readGgaProvider = () => {
+  for (const base of [inventory.piDir, skillRootForPolicy]) {
+    const metadataPath = join(base, ".gga");
+    if (!existsSync(metadataPath)) continue;
+    // Only consume the non-secret PROVIDER metadata; credentials and other dotenv
+    // values never enter the report.
+    const line = readFileSync(metadataPath, "utf8").split(/\r?\n/).find((entry) => /^\s*PROVIDER\s*=/.test(entry));
+    if (!line) continue;
+    const value = line.replace(/^\s*PROVIDER\s*=\s*/, "").trim().replace(/^['"]|['"]$/g, "");
+    if (value) return value;
+  }
+  return null;
 };
 
-const sourceRows = [catalogs.modelsDev, catalogs.litellm, catalogs.piDev]
-  .map((source) => `| ${source.name} | ${source.status} | ${source.records.toLocaleString()} | ${source.url} | ${source.error ?? "-"} |`)
+function resolveGgaConfig(rawProvider, roles, aliases) {
+  const parsed = parseGgaProvider(rawProvider);
+  if (!parsed) return null;
+  const alias = aliases?.[parsed.model];
+  const aliasRole = roles.find((role) => role.model === parsed.model || role.role === parsed.model);
+  const resolvedAlias = alias?.model ?? aliasRole?.model;
+  if (resolvedAlias && !parsed.model.includes("/")) {
+    const model = resolvedAlias;
+    const effort = parsed.effort ?? alias?.effort ?? aliasRole?.effort ?? null;
+    return {
+      ...parsed,
+      provider: model?.split("/")[0] ?? null,
+      model,
+      modelId: model?.split("/").slice(1).join("/") || model,
+      effort,
+      route: formatRoute(model, effort),
+    };
+  }
+  return parsed;
+}
+
+// GGA configuration is independent from the workflow reviewer role. The explicit
+// environment override wins over the non-secret PROVIDER metadata in `.gga`.
+const ggaProviderOverride = process.env.GGA_PROVIDER?.trim() || null;
+const ggaProviderMetadata = readGgaProvider();
+const ggaProviderRaw = ggaProviderOverride ?? ggaProviderMetadata;
+const ggaConfig = resolveGgaConfig(ggaProviderRaw, normalizedRoles, inventory.aliases);
+const currentReviewer = normalizedRoles.find((r) => r.role === "reviewer");
+const bridgeListing = (() => {
+  if (!ggaConfig?.bridge || !ggaConfig.provider) {
+    return { status: "UNKNOWN", detail: "effective GGA bridge or provider is UNKNOWN" };
+  }
+  const bridgeCommand = ggaConfig.bridge === "kilo" ? "kilo" : ggaConfig.bridge;
+  try {
+    const output = execFileSync(bridgeCommand, ["--list-models", ggaConfig.provider], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const listed = parseModelList(output).rows.some((row) => row.id === routeWithoutEffort(ggaConfig.route));
+    return listed
+      ? { status: "Bridge-listed", detail: `effective bridge \`${ggaConfig.bridge}\` listed the configured route` }
+      : { status: "UNVERIFIED", detail: `effective bridge \`${ggaConfig.bridge}\` did not list ${routeWithoutEffort(ggaConfig.route)}` };
+  } catch {
+    return { status: "UNKNOWN", detail: `effective bridge \`${ggaConfig.bridge}\` has no verifiable model listing` };
+  }
+})();
+const reviewerRoute = currentReviewer ? formatRoute(currentReviewer.model, currentReviewer.effort) : null;
+const ggaMatchesReviewer = Boolean(
+  ggaConfig?.route
+  && reviewerRoute
+  && currentReviewer?.model?.startsWith("cliproxyapi/")
+  && ggaConfig.route === reviewerRoute,
+);
+const ggaReviewer = {
+  currentRole: currentReviewer,
+  effectiveRoute: ggaConfig?.route ?? null,
+  configuredProvider: ggaConfig?.provider ?? null,
+  configuredModel: ggaConfig?.modelId ?? null,
+  configuredEffort: ggaConfig?.effort ?? null,
+  configurationSource: ggaProviderOverride ? "GGA_PROVIDER override" : ggaProviderMetadata ? ".gga PROVIDER metadata" : "UNKNOWN",
+  recommendedModel: ggaMatchesReviewer && bridgeListing.status === "Bridge-listed" ? currentReviewer.model : null,
+  recommendedEffort: ggaMatchesReviewer && bridgeListing.status === "Bridge-listed" ? currentReviewer.effort : null,
+  bridge: ggaConfig?.bridge ?? "UNKNOWN",
+  availability: bridgeListing.status,
+  availabilityEvidence: bridgeListing.detail,
+  rationale: ggaMatchesReviewer && bridgeListing.status === "Bridge-listed"
+    ? `Configured GGA route matches the CLIProxyAPI reviewer route \`${reviewerRoute}\` and is present in the effective-bridge listing.`
+    : "no substitution authorized; GGA availability is UNVERIFIED without effective-bridge proof",
+};
+
+const allowedSourceStatuses = new Set(["verified", "partially_verified", "unavailable", "deployment_specific"]);
+const sourceStatus = (status) => status === "verified-shape"
+  ? "partially_verified"
+  : allowedSourceStatuses.has(status) ? status : "unavailable";
+const normalizedSources = sourceIndex.sources.map((source) => {
+  const verification = source.verification ?? {};
+  const url = typeof source.url === "string"
+    ? source.url
+    : typeof source.urlTemplate === "string" ? source.urlTemplate : "UNKNOWN";
+  return {
+    id: source.id,
+    status: sourceStatus(verification.status),
+    checkedAt: verification.checkedAt ?? "UNKNOWN",
+    url,
+    caveat: source.caveat ?? "UNKNOWN",
+  };
+});
+const sourceRows = normalizedSources
+  .map((source) => `| \`${source.id}\` | ${source.status} | ${source.checkedAt} | ${source.url} | ${source.caveat.replace(/\|/g, "/")} |`)
   .join("\n");
+const providerInventory = (provider) => {
+  // Gemini gateway routes are Google Antigravity inventory evidence even when Pi labels them cliproxyapi.
+  const models = Object.entries(inventory.modelsMetadata).filter(([route, model]) =>
+    model.provider === provider || (provider === "google-antigravity" && attributeDomain(route).domain === provider),
+  ).length;
+  const configured = inventory.loggedInProviders.includes(provider);
+  return {
+    models,
+    configured,
+    availability: models ? "available in Pi" : "UNVERIFIED / unavailable",
+  };
+};
+const googleAntigravityInventory = providerInventory("google-antigravity");
 const providerRows = ["openai-codex", "anthropic", "google-antigravity", "opencode-go", "cliproxyapi"]
   .map((provider) => {
-    const models = Object.values(inventory.modelsMetadata).filter((model) => model.provider === provider).length;
-    const loggedIn = inventory.loggedInProviders.includes(provider);
-    return `| \`${provider}\` | ${loggedIn ? "configured" : "not listed as configured"} | ${models} | ${models ? "available in Pi" : "UNVERIFIED / unavailable"} |`;
+    const { models, configured, availability } = providerInventory(provider);
+    return `| \`${provider}\` | ${configured ? "configured" : "not listed as configured"} | ${models} | ${availability} |`;
   })
   .join("\n");
 
@@ -220,6 +387,22 @@ const aliasRows = Object.entries(inventory.aliases)
 const roleSourceRows = normalizedRoles
   .map((role) => `| **${role.role}** | \`${role.model ?? "unassigned"}\` | ${role.model ? routeEvidence(role.model) : "UNVERIFIED"} | ${role.model ? catalogSummary(role.model) : "UNVERIFIED"} |`)
   .join("\n");
+const comparisonModels = [...cliproxyModels, ...nativeModels];
+const comparisonRows = comparisonModels
+  .map((model) => `| \`${model.key}\` | ${model.provider} | ${model.context ?? "UNKNOWN"} | ${model.maxOut ?? "UNKNOWN"} | ${routeEvidence(model.key)} | ${catalogSummary(model.key)} |`)
+  .join("\n");
+const openItems = [
+  ...comparisonModels
+    .filter((model) => availableModels.has(model.key))
+    .map((model) => `\`${model.key}\`: entitlement, inference, and quota UNKNOWN.`),
+  ...(normalizedRoles.some((role) => !role.model) ? ["One or more workflow roles are unassigned (UNVERIFIED)."] : []),
+  ...(ggaConfig ? [] : ["GGA provider/model/effort configuration is UNKNOWN."]),
+  ...(ggaReviewer.availability !== "Bridge-listed" ? [`GGA availability is ${ggaReviewer.availability}: no non-secret effective-bridge model listing proved the configured route.`] : []),
+  ...comparisonModels
+    .filter((model) => model.budget?.inputHeadroomWarning)
+    .map((model) => `${model.key}: ${model.budget.inputHeadroomWarning === "ZERO" ? "zero" : "insufficient"} input headroom when max output consumes the context window.`),
+  "No live inference or latency evidence was collected; quota remains UNKNOWN where billing evidence is absent.",
+];
 
 // Build Markdown Report
 const md = `# Model Evaluation & Role Fit Report (${dateStr})
@@ -229,20 +412,21 @@ Runtime: Node ${process.version} | Pi Directory: \`${inventory.piDir}\`
 Configuration Sources:
 - Roles: \`${inventory.sources.roles ?? "none"}\`
 - Settings: \`${inventory.sources.settings ?? "none"}\`
+- Registries: \`source-index.json\` (${sourceIndex.sources.length} sources), \`parameter-index.json\` (${parameterIndex.parameters.length} parameters), \`provider-index.json\` (${providerIndex.providers.length} providers)
 
 ## 0. Source status and provider availability
 
-Catalogs are cross-checks, not proof of account access or gateway registration. Pi inventory and CLIProxyAPI registration remain authoritative for local availability. Access date: \`${catalogs.accessedAt}\`.
+Catalogs are cross-checks, not proof of account access or gateway registration. Pi inventory and CLIProxyAPI registration remain authoritative for local availability. Runtime catalog access date: \`${catalogs.accessedAt}\`. The source registry below is authoritative for source status.
 
-| Source | Status | Records | URL | Error |
-|---|---|---:|---|---|
+| Source | Status | Checked at | URL | Caveat |
+|---|---|---|---|---|
 ${sourceRows}
 
 | Provider route | Local auth entry | Models listed by Pi | Availability |
 |---|---|---:|---|
 ${providerRows}
 
-The requested Google Antigravity route is not listed by the local Pi inventory; no substitution is proposed. CLIProxyAPI models are reported from the local gateway list and are not treated as proof that an upstream account is connected.
+The requested Google Antigravity route is ${googleAntigravityInventory.availability} according to the local Pi inventory; no substitution is proposed. CLIProxyAPI models are reported from the local gateway list and are not treated as proof that an upstream account is connected.
 
 ### Subscription and route evidence
 
@@ -272,20 +456,26 @@ This report evaluates models available in Pi across **CLIProxyAPI** and **native
 
 Under vekexasia's context-budget engineering discipline:
 - **Compaction Trigger**: Automatically fires when $\\text{contextTokens} > \\text{contextWindow} - \\text{reserveTokens}$.
-- **Default Reserve**: \`16,384\` tokens.
-- **Floor Constraint**: $\\text{reserveTokens} \\ge \\max(\\text{maxTokens}, 16384)$.
-- **Small Output Warning**: Models with $\\text{maxTokens} < 32\\text{K}$ (e.g. 8.2K on Claude 3.5 Haiku / 3.7 Sonnet) are disqualified from code generation, refactoring, and comprehensive review roles.
+- **Per-route Reserve**: $\\text{reserveTokens} = \\max(\\text{maxTokens}, ${thresholdPolicy.defaults.reserveFloor})$ tokens from \`${thresholdPolicy.source}\`.
+- **Floor Constraint**: $\\text{reserveTokens} \\ge \\max(\\text{maxTokens}, ${thresholdPolicy.defaults.reserveFloor})$.
+- **Small Output Warning**: Models with $\\text{maxTokens} < ${thresholdPolicy.defaults.outputFloor}$ receive an advisory for code generation, refactoring, and comprehensive review roles.
+- **Local Orchestration Policy**: \`${thresholdPolicy.localOrchestration.status}\`: ceiling \`${thresholdPolicy.localOrchestration.maxContextTokens}\`, target trigger \`${thresholdPolicy.localOrchestration.targetTriggerTokens}\`, minimum trigger \`${thresholdPolicy.localOrchestration.minimumTriggerTokens}\`. Precedence: \`${thresholdPolicy.localOrchestration.precedence.join(" > ")}\`.
+
+### Threshold advisories
+
+${thresholdAdvisoryLines.length > 0 ? thresholdAdvisoryLines.map((line) => `- \`${line}\``).join("\n") : "- None"}
+
+Threshold advisories are recommendations, not \`FAIL\` evidence; entitlement, inference and quota gates remain separate.
 
 ### Context Budget Analysis Table
 
-| Model | Context ($C$) | Max Output | Default Trigger | 85% Trigger Reserve | 80% Trigger Reserve | Output Headroom Safety |
+| Model | Context ($C$) | Max Output | Default Trigger | Target Trigger Reserve | Floor Trigger Reserve | Output Headroom Safety |
 |---|---:|---:|---:|---:|---:|:---:|
 ${[...cliproxyModels, ...nativeModels]
   .filter((m) => m.budget)
-  .slice(0, 25)
   .map(
     (m) =>
-      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserve85.toLocaleString()} | ${m.budget.reserve80.toLocaleString()} | ${m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
+      `| \`${m.key}\` | ${m.context} | ${m.maxOut} | ${m.budget.defaultTrigger.toLocaleString()} (${m.budget.defaultTriggerPct}) | ${m.budget.reserveTarget.toLocaleString()} | ${m.budget.reserveFloorTrigger.toLocaleString()} | ${m.budget.inputHeadroomWarning === "ZERO" ? "⚠️ Zero input headroom" : m.budget.inputHeadroomWarning === "INSUFFICIENT" ? `⚠️ Insufficient input headroom (${m.budget.inputHeadroom.toLocaleString()})` : m.budget.smallOutputWarning ? "⚠️ Restricted (<32K)" : "✅ Full (≥32K)"} |`,
   )
   .join("\n")}
 
@@ -324,14 +514,14 @@ ${roleSourceRows}
 
 ## 5. Pi Workflow Roles: Fit & Recommendation
 
-| Role | Current Model:Effort | Recommended Model:Effort | Speed Tier | Context ($C$) | Output | Rationale & Context Safety |
-|---|---|---|---|---:|---:|---|
+| Role | Current Model:Effort | Recommended Model:Effort | Billing domain | Plan | Speed Tier | Context ($C$) | Output | Rationale & Context Safety |
+|---|---|---|---|---|---|---:|---:|---|
 ${roleRecommendations
   .map((r) => {
     const cur = r.current ? `\`${formatRoute(r.current.model, r.current.effort)}\`` : "*Unset*";
     const rec = `\`${formatRoute(r.recommended, r.effort)}\``;
     const targetMeta = r.recommended ? inventory.modelsMetadata[r.recommended] : null;
-    return `| **${r.role}** | ${cur} | ${rec} | ${classifySpeedTier(r.recommended)} | ${targetMeta?.context ?? "N/A"} | ${targetMeta?.maxOut ?? "N/A"} | ${r.rationale} |`;
+    return `| **${r.role}** | ${cur} | ${rec} | ${r.billingDomain} | ${r.plan} | ${classifySpeedTier(r.recommended)} | ${targetMeta?.context ?? "N/A"} | ${targetMeta?.maxOut ?? "N/A"} | ${r.rationale} |`;
   })
   .join("\n")}
 
@@ -348,22 +538,40 @@ ${matrixRows}
 ## 7. Guardian Angel (GGA) Code Reviewer Model
 
 - **Configured Bridge**: \`${ggaReviewer.bridge}\`
+- **GGA Configuration Source**: \`${ggaReviewer.configurationSource}\`
+- **Configured GGA Provider**: \`${ggaReviewer.configuredProvider ?? "UNKNOWN"}\`
+- **Configured GGA Model**: \`${ggaReviewer.configuredModel ?? "UNKNOWN"}\`
+- **Configured GGA Effort**: \`${ggaReviewer.configuredEffort ?? "UNKNOWN"}\`
 - **Current Reviewer Role**: \`${formatRoute(ggaReviewer.currentRole?.model, ggaReviewer.currentRole?.effort)}\`
-- **Recommended GGA Model**: \`${formatRoute(ggaReviewer.recommendedModel, ggaReviewer.recommendedEffort)}\`
+- **Effective GGA Route**: \`${ggaReviewer.effectiveRoute ?? "UNVERIFIED"}\`
+- **GGA Availability**: **${ggaReviewer.availability}** (${ggaReviewer.availabilityEvidence})
+- **Recommended GGA Model**: ${ggaReviewer.recommendedModel ? `\`${formatRoute(ggaReviewer.recommendedModel, ggaReviewer.recommendedEffort)}\`` : "no substitution authorized"}
 - **Justification**:
   ${ggaReviewer.rationale}
 
 ---
 
-## 8. Static Benchmark and Historical Evidence
+## 8. Comparison
+
+| Route | Provider | Context | Max Output | Entitlement / Inference / Quota | Catalog cross-check |
+|---|---|---:|---:|---|---|
+${comparisonRows}
+
+## 9. Open items
+
+${openItems.map((item) => `- ${item}`).join("\n")}
+
+---
+
+## 10. Static Benchmark and Historical Evidence
 
 ${renderBenchmarkMarkdown(benchmark)}
 
-## 9. Actionable Next Steps
+## 11. Actionable Next Steps
 
 1. **Keep route sources aligned**: Ensure roles and settings remain sourced from the active \`pi-ext-roles/\` configuration.
 2. **Run authorized workload comparisons**: Compare current routes with candidates only when inference, latency, quota, and task-quality evidence can be recorded.
-3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the 80–85% rule from Section 2.
+3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the target/floor trigger policy from Section 2.
 `;
 
 const isJson = process.argv.includes("--json");
@@ -408,10 +616,18 @@ if (isJson) {
     nativeModels,
     roleRecommendations,
     ggaReviewer,
+    thresholdPolicy,
+    thresholdAdvisories: thresholdAdvisoryLines,
     benchmark,
+    sources: normalizedSources,
+    registries: {
+      sourceIndex: { indexId: sourceIndex.indexId, schemaVersion: sourceIndex.schemaVersion, count: sourceIndex.sources.length },
+      parameterIndex: { indexId: parameterIndex.indexId, schemaVersion: parameterIndex.schemaVersion, count: parameterIndex.parameters.length },
+      providerIndex: { indexId: providerIndex.indexId, schemaVersion: providerIndex.schemaVersion, count: providerIndex.providers.length },
+    },
     catalogSources: [catalogs.modelsDev, catalogs.litellm, catalogs.piDev].map(({ name, url, status, records, error, providers }) => ({
-      name, url, status, records, error, providers: providers?.map(({ name: provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError }) => ({
-        provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError,
+      name, url, status: sourceStatus(status), records, error, providers: providers?.map(({ name: provider, url: providerUrl, status: providerStatus, records: providerRecords, error: providerError }) => ({
+        provider, url: providerUrl, status: sourceStatus(providerStatus), records: providerRecords, error: providerError,
       })),
     })),
   };
