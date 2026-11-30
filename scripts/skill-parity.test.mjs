@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
-import { compareSkillTrees, refreshSkillCopy, renderSkillParity } from "./skill-parity.mjs";
+import { compareSkillTrees, listTrackedFiles, LOCAL_ONLY_FILES, refreshSkillCopy, renderSkillParity } from "./skill-parity.mjs";
 
 function tree() {
   const root = mkdtempSync(join(tmpdir(), "skill-parity-"));
@@ -47,4 +48,27 @@ test("refresh copies repo files to deployed tree and creates a backup", () => {
   assert.equal(refresh.backupDir, backup);
   const after = compareSkillTrees({ sourceRoot: source, deployedRoot: deployed, trackedFiles: ["SKILL.md", "nested.mjs"] });
   assert.equal(after.state, "identical");
+});
+
+test("listTrackedFiles omits local-only review and ODD artifacts", () => {
+  const root = mkdtempSync(join(tmpdir(), "skill-parity-local-only-"));
+  execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore" });
+  writeFileSync(join(root, "SKILL.md"), "skill\n");
+  for (const path of LOCAL_ONLY_FILES) {
+    const target = join(root, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, "local\n");
+  }
+  assert.deepEqual(listTrackedFiles(root), ["SKILL.md"]);
+});
+
+test("listTrackedFiles includes an untracked file so a new script reaches the deployed copy", () => {
+  const root = mkdtempSync(join(tmpdir(), "skill-parity-git-"));
+  execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore" });
+  writeFileSync(join(root, "SKILL.md"), "skill\n");
+  writeFileSync(join(root, "new-script.mjs"), "export {};\n");
+  writeFileSync(join(root, ".gitignore"), "ignored.mjs\n");
+  writeFileSync(join(root, "ignored.mjs"), "export {};\n");
+  execFileSync("git", ["-C", root, "add", "SKILL.md", ".gitignore"], { stdio: "ignore" });
+  assert.deepEqual(listTrackedFiles(root), [".gitignore", "SKILL.md", "new-script.mjs"]);
 });
