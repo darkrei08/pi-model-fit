@@ -88,6 +88,48 @@ test("writes an atomic redacted cache and reuses it while fresh", async () => {
   assert.equal(second.cache.hit, true);
 });
 
+test("does not reuse stale or unknown cached evidence", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-model-fit-preflight-stale-"));
+  const cachePath = join(root, "preflight.json");
+  writeFileSync(cachePath, JSON.stringify({
+    version: 1,
+    generatedAt: "2026-11-30T14:00:00.000Z",
+    expiresAt: "2026-11-30T14:15:00.000Z",
+    probe: { status: "unknown", reason: "unavailable", warnings: [], modelCount: 0 },
+    providers: [],
+    models: [],
+    matrix: {},
+  }));
+  const result = await runPreflight({
+    piDir: root,
+    cachePath,
+    haConfigPath: join(root, "missing-ha.json"),
+    now: Date.parse("2026-11-30T16:00:00.000Z"),
+    execImpl: async () => ({ stdout: "anthropic model 200K 32K yes no\n", stderr: "" }),
+  });
+  assert.equal(result.cache.hit, false);
+  assert.equal(result.probe.status, "ok");
+
+  writeFileSync(cachePath, JSON.stringify({
+    version: 1,
+    generatedAt: "2026-11-30T15:50:00.000Z",
+    expiresAt: "2026-11-30T16:15:00.000Z",
+    probe: { status: "unknown", reason: "unavailable", warnings: [], modelCount: 0 },
+    providers: [],
+    models: [],
+    matrix: {},
+  }));
+  const unknown = await runPreflight({
+    piDir: root,
+    cachePath,
+    haConfigPath: join(root, "missing-ha.json"),
+    now: Date.parse("2026-11-30T16:00:00.000Z"),
+    execImpl: async () => ({ stdout: "anthropic model 200K 32K yes no\n", stderr: "" }),
+  });
+  assert.equal(unknown.cache.hit, false);
+  assert.equal(unknown.probe.status, "ok");
+});
+
 test("records unknown reachability on timeout without leaking the error", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-model-fit-preflight-timeout-"));
   const cachePath = join(root, "preflight.json");
