@@ -9,15 +9,27 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_DEPLOYED = "/root/.agents/skills/pi-model-fit";
 const RUNTIME_PREFIXES = [".worktrees/", ".codegraph/", ".atl/"];
+export const LOCAL_ONLY_FILES = new Set([
+  "docs/agents/workflow-precedence.md",
+  "docs/reviews/2026-11-30-reviewloop-overlap.md",
+  "odd/reload-preparation-and-deoverlap-20261130/tasks",
+  "odd/tasks/reload-preparation-and-deoverlap-20261130.md",
+]);
 
 function normalizePath(value) {
   return String(value).split(sep).join("/");
 }
 
 export function listTrackedFiles(root = ROOT) {
-  const proc = spawnSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-  if (proc.status !== 0) throw new Error(proc.stderr?.trim() || `git ls-files failed with ${proc.status}`);
-  return proc.stdout.split("\0").filter(Boolean).map(normalizePath).sort();
+  // A file the operator created but has not staged yet is still part of the repo skill tree:
+  // skipping it deployed a SKILL.md that referenced scripts the copy did not have.
+  const files = [];
+  for (const args of [["ls-files", "-z"], ["ls-files", "-z", "--others", "--exclude-standard"]]) {
+    const proc = spawnSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    if (proc.status !== 0) throw new Error(proc.stderr?.trim() || `git ${args[0]} failed with ${proc.status}`);
+    files.push(...proc.stdout.split("\0"));
+  }
+  return [...new Set(files.filter(Boolean).map(normalizePath).filter((path) => !LOCAL_ONLY_FILES.has(path)))].sort();
 }
 
 function listDeployedFiles(root) {
