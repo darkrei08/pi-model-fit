@@ -220,10 +220,10 @@ Measurement date: 2026-11-21.
 
 | File | SHA-256 |
 |---|---|
-| references/comparison-canon.md | 06a2fe14483223668090d5984053f99ef3375277b874d3d13e21614be19f4e2f |
-| references/model-observations.json | 5b5e5a9abf42ce0772e3f44243c30e866f9cf45232b183ce64dbfb2995c5689c |
-| references/plan-allowances.json | 6f0e1a8c962bb0d913c7839b174a7290b78f414352dc831bb8c81fe81aff361b |
-| /root/.pi/agent/pi-ext-roles/settings.json | 5d9a50548b0fa1fc5f88dfbea5c6ca2c5dea2d30e029211bfdf968700345dfc1 |
+| references/comparison-canon.md | <sha256:redacted> |
+| references/model-observations.json | <sha256:redacted> |
+| references/plan-allowances.json | <sha256:redacted> |
+| ~/.pi/agent/pi-ext-roles/settings.json | <sha256:redacted> |
 
 ## Proposed diffs
 

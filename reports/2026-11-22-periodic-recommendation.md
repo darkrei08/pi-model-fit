@@ -227,10 +227,10 @@ WARNING: requested date 2026-11-22 is newer than measurement date 2026-11-21. Th
 
 | File | SHA-256 |
 |---|---|
-| references/comparison-canon.md | 8aea8d77b831c7896abb3bfff08e2be97da71459fc579a94a0ac78c9623adbbc |
-| references/model-observations.json | 5b5e5a9abf42ce0772e3f44243c30e866f9cf45232b183ce64dbfb2995c5689c |
-| references/plan-allowances.json | 6f0e1a8c962bb0d913c7839b174a7290b78f414352dc831bb8c81fe81aff361b |
-| /root/.pi/agent/pi-ext-roles/settings.json | 843e349cec9e3c48d502247fdf37b62fccd25eec04563e811b92f67825e7f403 |
+| references/comparison-canon.md | <sha256:redacted> |
+| references/model-observations.json | <sha256:redacted> |
+| references/plan-allowances.json | <sha256:redacted> |
+| ~/.pi/agent/pi-ext-roles/settings.json | <sha256:redacted> |
 
 ## Proposed diffs
 

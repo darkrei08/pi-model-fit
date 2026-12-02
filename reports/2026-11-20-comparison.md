@@ -46,9 +46,9 @@ The full route/limit/price table is in `references/comparison-canon.md` section 
 Backups:
 
 ```text
-/root/.pi/agent/ha.json.bak-20261121-refresh
-/root/.pi/agent/pi-ha-role-groups.json.bak-20261121-refresh
-/root/git/personale/dotenv/pi/agent/pi-ha-role-groups.json.bak-20261121-refresh
+~/.pi/agent/ha.json.bak-20261121-refresh
+~/.pi/agent/pi-ha-role-groups.json.bak-20261121-refresh
+<dotenv>/pi/agent/pi-ha-role-groups.json.bak-20261121-refresh
 ```
 
 Changed:

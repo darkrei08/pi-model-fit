@@ -560,7 +560,7 @@
   "previous": [
    {
     "date": "2026-10-19",
-    "file": "/root/git/personale/pi-model-fit/reports/2026-10-19-pfit-overlap.md",
+    "file": "<pi-model-fit>/reports/2026-10-19-pfit-overlap.md",
     "roles": {
      "architect": "cliproxyapi/claude-opus-5-5",
      "developer": "cliproxyapi/claude-sonnet-5-5",
@@ -579,7 +579,7 @@
    },
    {
     "date": "2026-10-17",
-    "file": "/root/git/personale/pi-model-fit/reports/2026-10-17.md",
+    "file": "<pi-model-fit>/reports/2026-10-17.md",
     "roles": {
      "architect": "cliproxyapi/claude-opus-5-5",
      "developer": "cliproxyapi/claude-sonnet-5-5",

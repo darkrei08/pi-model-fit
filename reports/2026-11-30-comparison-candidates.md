@@ -11,7 +11,7 @@ Access date: 2026-11-30 UTC.
 | `node scripts/inventory.mjs` | logged-in providers: `opencode-go`, `google-antigravity`; 63 Pi-listed models; 21 roles. |
 | `node scripts/plan.mjs` | `openai: plus`; `anthropic: unknown`. |
 | `node scripts/quota.mjs --json` | 4 billing domains; same plan detection. |
-| `/root/.pi/agent/pi-ext-roles/settings.json` | active aliases resolve only to `opencode-go/deepseek-v4.1-flash`, `opencode-go/deepseek-v4-pro`, `cliproxyapi/go/deepseek-v4.1-flash`, `cliproxyapi/gemini-4-hydrogen-xhigh`. |
+| `~/.pi/agent/pi-ext-roles/settings.json` | active aliases resolve only to `opencode-go/deepseek-v4.1-flash`, `opencode-go/deepseek-v4-pro`, `cliproxyapi/go/deepseek-v4.1-flash`, `cliproxyapi/gemini-4-hydrogen-xhigh`. |
 | `node scripts/catalog.mjs --json` | 83 rows; `NEW`: `opencode-go/hungerg-free`, `opencode-go/longcat-2.5`. |
 
 Catalog presence is not entitlement, inference or quota evidence.

@@ -2,7 +2,7 @@
   "date": "2026-10-26",
   "timestamp": "2026-10-26T21:16:20.289Z",
   "inventory": {
-    "piDir": "/root/.pi/agent",
+    "piDir": "~/.pi/agent",
     "harnesses": {
       "pi": true,
       "claude": true,
@@ -23,8 +23,8 @@
       "cliproxyapiProvider": true
     },
     "sources": {
-      "roles": "/root/.pi/agent/pi-ext-roles/roles",
-      "settings": "/root/.pi/agent/pi-ext-roles/settings.json"
+      "roles": "~/.pi/agent/pi-ext-roles/roles",
+      "settings": "~/.pi/agent/pi-ext-roles/settings.json"
     },
     "availableModels": [
       "anthropic/claude-fable-5",
@@ -4757,12 +4757,12 @@
       "previous": [
         {
           "date": "2026-10-25",
-          "file": "/root/git/personale/pi.dev/pi-model-fit/reports/2026-10-25-canonical-matrix-refresh.md",
+          "file": "<pi-model-fit>/reports/2026-10-25-canonical-matrix-refresh.md",
           "roles": {}
         },
         {
           "date": "2026-10-22",
-          "file": "/root/git/personale/pi.dev/pi-model-fit/reports/2026-10-22-cliproxy-live.md",
+          "file": "<pi-model-fit>/reports/2026-10-22-cliproxy-live.md",
           "roles": {}
         }
       ],

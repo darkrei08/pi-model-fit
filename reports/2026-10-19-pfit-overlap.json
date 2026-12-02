@@ -2,7 +2,7 @@
   "date": "2026-10-19",
   "timestamp": "2026-10-19T19:51:03.313Z",
   "inventory": {
-    "piDir": "/root/.pi/agent",
+    "piDir": "~/.pi/agent",
     "harnesses": {
       "pi": true,
       "claude": true,
@@ -23,8 +23,8 @@
       "cliproxyapiProvider": true
     },
     "sources": {
-      "roles": "/root/.pi/agent/pi-ext-roles/roles",
-      "settings": "/root/.pi/agent/pi-ext-roles/settings.json"
+      "roles": "~/.pi/agent/pi-ext-roles/roles",
+      "settings": "~/.pi/agent/pi-ext-roles/settings.json"
     },
     "availableModels": [
       "anthropic/claude-fable-5",

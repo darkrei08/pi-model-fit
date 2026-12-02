@@ -100,14 +100,14 @@ Rischio dichiarato: reviewer e verifier condividono lo stesso dominio Antigravit
 
 | File | Backup |
 |---|---|
-| `/root/.pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` (già esistente, conservato) |
-| `/root/git/personale/dotenv/pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` (conservato) |
-| `/root/git/personale/dotenv/pi/agent/ha-failover.example.json` | `ha-failover.example.json.2026-11-21.bak` (conservato) |
-| `/root/git/personale/dotenv/check-config.sh` | `check-config.sh.2026-11-21.bak` |
-| `/root/git/personale/dotenv/README.md` | `README.md.2026-11-21.bak` |
-| `/root/git/personale/dotenv/REVIEW_RULES.md` | `REVIEW_RULES.md.2026-11-21.bak` |
-| `/root/git/personale/pi.dev/pi-model-fit/references/plan-quota-matrix.md` | `plan-quota-matrix.md.2026-11-21.bak` |
-| `/root/git/personale/pi.dev/pi-model-fit/references/comparison-canon.md` | `comparison-canon.md.2026-11-21.bak` (conservato) |
+| `~/.pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` (già esistente, conservato) |
+| `<dotenv>/pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` (conservato) |
+| `<dotenv>/pi/agent/ha-failover.example.json` | `ha-failover.example.json.2026-11-21.bak` (conservato) |
+| `<dotenv>/check-config.sh` | `check-config.sh.2026-11-21.bak` |
+| `<dotenv>/README.md` | `README.md.2026-11-21.bak` |
+| `<dotenv>/REVIEW_RULES.md` | `REVIEW_RULES.md.2026-11-21.bak` |
+| `<pi-model-fit>/references/plan-quota-matrix.md` | `plan-quota-matrix.md.2026-11-21.bak` |
+| `<pi-model-fit>/references/comparison-canon.md` | `comparison-canon.md.2026-11-21.bak` (conservato) |
 | Test aggiornati: `dotenv/tests/medium-effort-policy.test.mjs`, `dotenv/pi/agent/extensions/pi-ha-bootstrap.test.mjs`, `pi-model-fit/scripts/report.test.mjs` | nessun backup: file tracciati in Git |
 | `pi-model-fit/reports/2026-11-21.md` | rigenerato |
 
