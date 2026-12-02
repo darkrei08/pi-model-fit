@@ -1,0 +1,576 @@
+{
+ "scout": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/codex-auto-review",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.31,
+   "total_tokens": 1768,
+   "total_cost": 0.004248,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "max",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.38,
+   "total_tokens": 1748,
+   "total_cost": 0.004048,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1748,
+   "total_cost": 0.002024,
+   "context": 500000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1749,
+   "total_cost": 0.004058,
+   "context": 272000,
+   "maxOutput": 128000
+  }
+ ],
+ "developer": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 1.99,
+   "total_tokens": 1768,
+   "total_cost": 0.000212,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.02,
+   "total_tokens": 1744,
+   "total_cost": 0.0002,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-5.6-luna",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.08,
+   "total_tokens": 1745,
+   "total_cost": 0.000415,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.21,
+   "total_tokens": 1745,
+   "total_cost": 0.002009,
+   "context": 500000,
+   "maxOutput": 128000
+  }
+ ],
+ "tests-expert": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 1.99,
+   "total_tokens": 1768,
+   "total_cost": 0.000212,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.02,
+   "total_tokens": 1744,
+   "total_cost": 0.0002,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-5.6-luna",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.08,
+   "total_tokens": 1745,
+   "total_cost": 0.000415,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.21,
+   "total_tokens": 1745,
+   "total_cost": 0.002009,
+   "context": 500000,
+   "maxOutput": 128000
+  }
+ ],
+ "reviewer": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 1.99,
+   "total_tokens": 1768,
+   "total_cost": 0.000212,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.02,
+   "total_tokens": 1744,
+   "total_cost": 0.0002,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-5.6-luna",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.08,
+   "total_tokens": 1745,
+   "total_cost": 0.000415,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.21,
+   "total_tokens": 1745,
+   "total_cost": 0.002009,
+   "context": 500000,
+   "maxOutput": 128000
+  }
+ ],
+ "researcher": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/codex-auto-review",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.31,
+   "total_tokens": 1768,
+   "total_cost": 0.004248,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "max",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.38,
+   "total_tokens": 1748,
+   "total_cost": 0.004048,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1748,
+   "total_cost": 0.002024,
+   "context": 500000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1749,
+   "total_cost": 0.004058,
+   "context": 272000,
+   "maxOutput": 128000
+  }
+ ],
+ "architect-group": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 1.99,
+   "total_tokens": 1768,
+   "total_cost": 0.000212,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.02,
+   "total_tokens": 1744,
+   "total_cost": 0.0002,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-5.6-luna",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.08,
+   "total_tokens": 1745,
+   "total_cost": 0.000415,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "xhigh",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "FAIL"
+   },
+   "passes": 3,
+   "median_sec": 2.21,
+   "total_tokens": 1745,
+   "total_cost": 0.002009,
+   "context": 500000,
+   "maxOutput": 128000
+  }
+ ],
+ "summarizer": [
+  {
+   "route": "cliproxyapi/gpt-6-luna",
+   "effort": "low",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.16,
+   "total_tokens": 1746,
+   "total_cost": 0.000201,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/codex-auto-review",
+   "effort": "medium",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.31,
+   "total_tokens": 1768,
+   "total_cost": 0.004248,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "max",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.38,
+   "total_tokens": 1748,
+   "total_cost": 0.004048,
+   "context": 272000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6.1-terra",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1748,
+   "total_cost": 0.002024,
+   "context": 500000,
+   "maxOutput": 128000
+  },
+  {
+   "route": "cliproxyapi/gpt-6-sol",
+   "effort": "high",
+   "tasks": {
+    "exact": "PASS",
+    "code": "PASS",
+    "review": "PASS",
+    "summary": "PASS"
+   },
+   "passes": 4,
+   "median_sec": 2.41,
+   "total_tokens": 1749,
+   "total_cost": 0.004058,
+   "context": 272000,
+   "maxOutput": 128000
+  }
+ ]
+}
