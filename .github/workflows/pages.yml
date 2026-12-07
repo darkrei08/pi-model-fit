@@ -6,7 +6,8 @@ on:
       - main
     paths:
       - "reports/**"
-      - ".github/pages/build.mjs"
+      - "references/**"
+      - ".github/pages/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
