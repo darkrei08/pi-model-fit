@@ -128,7 +128,8 @@ function modelsPage(data) {
   const rows = data.routes.map((row) => {
     const free = row.free === null ? "unknown" : row.free ? "yes" : "no";
     const provider = row.provider ?? "unknown";
-    return `<tr data-route="${escapeHtml(row.route)}" data-provider="${escapeHtml(provider)}" data-free="${free}"
+    const evidence = row.benchmark ? "measured" : row.cost ? "priced" : "listed";
+    return `<tr data-route="${escapeHtml(row.route)}" data-provider="${escapeHtml(provider)}" data-free="${free}" data-evidence="${evidence}"
   data-context="${sortKey(row.context)}" data-output="${sortKey(row.maxOutput)}"
   data-input="${row.cost?.input ?? ""}" data-bench="${row.benchmark?.passes ?? -1}" data-community="${row.community?.solvedPct ?? -1}">
   <td class="mono" title="${escapeHtml(row.route)}">${escapeHtml(row.id)}</td>
@@ -167,12 +168,14 @@ function modelsPage(data) {
   const rows = Array.from(body.rows);
   const search = document.querySelector("#filter-search");
   const provider = document.querySelector("#filter-provider");
+  const evidence = document.querySelector("#filter-evidence");
   const free = document.querySelector("#filter-free");
   const count = document.querySelector("#filter-count");
   const state = new URLSearchParams(location.search);
 
   search.value = state.get("q") || "";
   provider.value = state.get("provider") || "";
+  evidence.value = state.get("evidence") || "";
   free.checked = state.get("free") === "1";
 
   function apply() {
@@ -181,8 +184,9 @@ function modelsPage(data) {
     for (const row of rows) {
       const okQuery = !q || row.dataset.route.toLowerCase().includes(q) || row.dataset.provider.toLowerCase().includes(q);
       const okProvider = !provider.value || row.dataset.provider === provider.value;
+      const okEvidence = !evidence.value || row.dataset.evidence === evidence.value;
       const okFree = !free.checked || row.dataset.free === "yes";
-      const visible = okQuery && okProvider && okFree;
+      const visible = okQuery && okProvider && okEvidence && okFree;
       row.hidden = !visible;
       if (visible) shown += 1;
     }
@@ -190,6 +194,7 @@ function modelsPage(data) {
     const next = new URLSearchParams();
     if (q) next.set("q", search.value.trim());
     if (provider.value) next.set("provider", provider.value);
+    if (evidence.value) next.set("evidence", evidence.value);
     if (free.checked) next.set("free", "1");
     const query = next.toString();
     history.replaceState(null, "", query ? "?" + query : location.pathname);
@@ -220,9 +225,9 @@ function modelsPage(data) {
     sortBy(index, direction);
   });
 
-  for (const control of [search, provider, free]) control.addEventListener("input", apply);
+  for (const control of [search, provider, evidence, free]) control.addEventListener("input", apply);
   document.querySelector("#filter-reset").addEventListener("click", () => {
-    search.value = ""; provider.value = ""; free.checked = false; apply(); search.focus();
+    search.value = ""; provider.value = ""; evidence.value = ""; free.checked = false; apply(); search.focus();
   });
   apply();
 })();
@@ -242,7 +247,13 @@ function modelsPage(data) {
     <option value="">All</option>
     ${[...new Set(data.routes.map((row) => row.provider))].sort().map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("")}
   </select></label>
-  <label>Free only<input id="filter-free" type="checkbox"></label>
+  <label>Evidence<select id="filter-evidence">
+    <option value="">All</option>
+    <option value="measured">measured here</option>
+    <option value="priced">catalog + price</option>
+    <option value="listed">listing only</option>
+  </select></label>
+  <label class="toggle">Free only<input id="filter-free" type="checkbox"></label>
   <button type="button" id="filter-reset">Reset</button>
   <span class="count" id="filter-count">${data.counts.routes} of ${data.counts.routes} routes</span>
 </div>
