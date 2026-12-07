@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const skill = readFileSync(new URL("../SKILL.md", import.meta.url), "utf8");
@@ -54,4 +54,14 @@ test("every script the skill tells an agent to run exists", () => {
   for (const script of referenced) {
     assert.ok(readFileSync(new URL(`../${script}`, import.meta.url), "utf8").length > 0, `missing ${script}`);
   }
+});
+
+// Two layouts for the same spec is how 20 mirrored specs drifted from their flat originals.
+test("odd/ keeps one flat layout", () => {
+  const root = new URL("../odd/", import.meta.url);
+  const mirrored = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "tasks")
+    .filter((entry) => readdirSync(new URL(`${entry.name}/`, root)).includes("tasks"))
+    .map((entry) => `odd/${entry.name}/tasks`);
+  assert.deepEqual(mirrored, [], "use odd/tasks/<slug>.md; the odd/<slug>/tasks mirror is retired");
 });

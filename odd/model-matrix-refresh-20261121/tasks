@@ -1,8 +1,0 @@
-T1 [S1-S5] Inventory settings, catalogs, roles, aliases, registered workflows, and current provider/plan evidence. Status: done.
-T2 [S1,S8] Research current model releases, limits, prices, effort support, and subscription/quota fit using primary sources and the configured data research stack. Status: done.
-T3 [S2-S4,S9] Apply a dated canonical matrix to the local settings, dotenv mirror, and active workflow alias configuration with backups. Status: done.
-T4 [S6-S7] Update the pi-model-fit skill prompt with subscription-aware comparison and catalog/enabled-model/route validation directives; commit this repository work unit. Status: done; commit 7ceb327.
-T5 [S1-S5] Run JSON, route, matrix, smoke, and repository checks; write the dated report and close with exact unknowns. Status: superseded by current refresh.
-T6 [S10-S16,S19-S22] Re-scan current catalogs and HA state, compare genuinely new and previously known models, collect official Pi/CLIProxyAPI prices, and apply evidence-supported HA/matrix changes with backups. Status: done.
-T7 [S17-S18,S23,S27] Research bounded official and independent/community evidence, preserving source type, access date, confidence, and unknowns. Status: done.
-T8 [S13,S24-S26] Re-run the full scan and tests after mutation, then write the dated comparison report with modified files, additions, prices, sources, checks, and remaining problems. Status: done; reports/2026-11-20-comparison.md.
