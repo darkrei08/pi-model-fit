@@ -141,7 +141,10 @@ The Pi overlay is derived from that snapshot, never retyped:
 
 ## Open items
 
-- Remaining Go allowance per window: budgets publish ceilings, not consumption; use the usage export API before assigning a second role to the same domain.
-- Whether the region block on `tinsel-alpha-free` lifts: needs a probe from another region, not a catalog read.
-- The gateway row limits (272K/16.4K) stay wrong until the `openai-compatibility` block declares per-model `max-context-length`; this repository records the defect and does not edit the gateway.
-- Free-model eligibility per harness is documented by OpenCode but not machine-checkable; every free route needs a probe.
+Evidence for every row below is in [`opencode-api/2026-12-07-probes.md`](opencode-api/2026-12-07-probes.md).
+
+- **Closed, not exposed**: remaining Go allowance inside a live 5-hour window. `range=5h` and `range=1d` both return 400, there is no budgets endpoint (404), and budgets reset monthly in the UI. Record the headroom as `UNKNOWN`; only per-UTC-day spend is machine-readable.
+- **Closed, reproduced**: `tinsel-alpha-free` returns HTTP 403 `RegionError` from this host; the block is geographical and upstream.
+- **Open**: the per-model `go.monthly_usage` and `go.limited_regions` block is documented but absent from the measured response, so the plan ceiling per Go model is not machine-readable on this workspace.
+- **Open**: the gateway row limits (272K/16.4K) stay wrong until the `openai-compatibility` block declares per-model `max-context-length`; this repository records the defect and does not edit the gateway.
+- **Open**: free-model eligibility per harness is documented by OpenCode but not machine-checkable; every free route needs a probe.

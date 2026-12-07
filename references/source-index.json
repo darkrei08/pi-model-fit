@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-recurring-price-refresh",
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-07",
   "purpose": "Stable source registry for recurring model, price, benchmark, and user-evidence refreshes.",
   "refreshPolicy": {
     "readEveryRun": true,
@@ -2296,6 +2296,35 @@
       },
       "refresh": "on-api-change",
       "caveat": "Requires a workspace key; the response is workspace-scoped and redacted before storage. Catalog membership is not region eligibility or inference proof."
+    },
+    {
+      "id": "opencode-console-api-models-fields",
+      "provider": "OpenCode Console",
+      "purpose": "Official field contract for the model-list response, including the documented per-Go-model usage, training, ZDR and restricted-region metadata.",
+      "scope": [
+        "models",
+        "limits",
+        "quota",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-07",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Documents a `go` block with monthly_usage, training, zdr and limited_regions per Go model; that block was absent from every Go row in the measured response on 2026-12-07 (references/opencode-api/2026-12-07-probes.md, probe P1). Treat the block as documented but not observed."
     }
   ],
   "canonicalInputs": [
