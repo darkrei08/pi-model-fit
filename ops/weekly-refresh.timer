@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the pi-model-fit evidence refresh every Monday morning
+
+[Timer]
+# Monday 06:15 local time. Persistent catches up after a machine that was off.
+OnCalendar=Mon 06:15
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

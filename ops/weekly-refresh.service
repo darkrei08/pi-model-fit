@@ -1,0 +1,12 @@
+[Unit]
+Description=pi-model-fit weekly evidence refresh
+Documentation=file:///root/git/personale/pi.dev/pi-model-fit/docs/weekly-refresh.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/git/personale/pi.dev/pi-model-fit
+# The live gateway listens on this host, so the refresh cannot run on a GitHub runner.
+ExecStart=/usr/bin/node scripts/weekly-refresh.mjs
+TimeoutStartSec=1800

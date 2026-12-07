@@ -3,13 +3,21 @@
 // No network: the snapshot is the only input, so every emitted number traces to a
 // `cost` row in references/opencode-api/<date>-catalog.json.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SNAPSHOT = "references/opencode-api/2026-12-06-catalog.json";
-const OVERLAY = "references/opencode-api/2026-12-06-models-overlay.json";
+// The newest official snapshot is the input, so a weekly refresh only has to drop a new
+// <date>-catalog.json into the directory. The overlay keeps the same date.
+const SNAPSHOT_DIR = "references/opencode-api";
+const snapshotDate = readdirSync(join(root, SNAPSHOT_DIR))
+  .filter((name) => /^\d{4}-\d{2}-\d{2}-catalog\.json$/.test(name))
+  .sort()
+  .at(-1)
+  .replace("-catalog.json", "");
+const SNAPSHOT = `${SNAPSHOT_DIR}/${snapshotDate}-catalog.json`;
+const OVERLAY = `${SNAPSHOT_DIR}/${snapshotDate}-models-overlay.json`;
 
 const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
 
