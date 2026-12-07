@@ -2325,6 +2325,30 @@
       },
       "refresh": "on-api-change",
       "caveat": "Documents a `go` block with monthly_usage, training, zdr and limited_regions per Go model; that block was absent from every Go row in the measured response on 2026-12-07 (references/opencode-api/2026-12-07-probes.md, probe P1). Treat the block as documented but not observed."
+    },
+    {
+      "id": "reddit-opencode-free-model-codecontests",
+      "provider": "Community (r/opencode)",
+      "purpose": "User-run benchmark of every free OpenCode model on 15 Codeforces problems rated 2400-3400, graded by executing hidden stdin/stdout tests instead of an LLM judge.",
+      "scope": [
+        "benchmarks",
+        "models"
+      ],
+      "evidenceType": "community",
+      "url": "https://www.reddit.com/r/opencode/s/Y8c5mTpFhP",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "browseros-neo"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-07",
+        "method": "read the post and its author replies; structured copy at references/community-benchmarks/2026-12-07-opencode-free-codecontests.json"
+      },
+      "caveat": "Self-selected single run of 15 problems with no temperature control and no reproduction here. It never proves local gateway registration, entitlement, inference or quota."
     }
   ],
   "canonicalInputs": [

@@ -188,3 +188,9 @@ The free model is catalog-listed and the OpenCode key is accepted by the endpoin
 | `GET /v1/models` on the authenticated CLIProxyAPI gateway | local gateway | 100 models, zero `tinsel` ids |
 
 Consequence for routing: Tinsel Alpha Free cannot be assigned to any alias or role on this host, and it cannot appear through CLIProxyAPI, because the gateway's `opencode-go` block is pinned to the Go base URL and an explicit four-model allowlist. The block is a region restriction enforced upstream, so a gateway configuration change would not remove it.
+
+## 2026-12-07 community benchmark input
+
+| URL | Consulted | Type | Provider | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|---|
+| https://www.reddit.com/r/opencode/s/Y8c5mTpFhP | 2026-12-07 | community benchmark | OpenCode free tier | 10 free models, 15 Codeforces problems rated 2400-3400, hidden stdin/stdout tests, Tinsel Alpha 11/15 and DeepSeek V4.1 Flash 10/15 at the top | post and author replies read; structured copy at `references/community-benchmarks/2026-12-07-opencode-free-codecontests.json` | weak as a ranking, useful as a hypothesis: single run, 15 problems, no temperature control, not reproduced here |
