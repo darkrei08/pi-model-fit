@@ -135,6 +135,10 @@ curl --fail-with-body --max-time 30 \
 
 Re-derive `opencode-api/<date>-catalog.json` only when the prices are needed as evidence; the file is a dated snapshot and is never rewritten in place.
 
+The Pi overlay is derived from that snapshot, never retyped:
+`node scripts/opencode-overlay.mjs` writes `opencode-api/<date>-models-overlay.json`, and
+`node scripts/opencode-overlay.mjs --check` fails if any number stops tracing to a snapshot `cost` or `limit` row. The overlay covers the direct `opencode-go` routes, the `cliproxyapi/go/*` gateway routes with their real limits, and the `opencode` Console catalog. It is a proposal: writing Pi's live `models.json` is a gateway-stack change with a dated backup, and this repository does not perform it.
+
 ## Open items
 
 - Remaining Go allowance per window: budgets publish ceilings, not consumption; use the usage export API before assigning a second role to the same domain.
