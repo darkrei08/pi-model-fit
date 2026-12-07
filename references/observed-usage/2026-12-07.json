@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-07T17:19:40.518Z",
+  "windowDays": 7,
+  "source": [
+    "/root/.beacon/endpoint/logs/runtime.jsonl",
+    "/var/log/beacon-agent/runtime.jsonl"
+  ],
+  "note": "Observed local usage from the Beacon endpoint log. Covers this host only; a session that ran elsewhere is absent.",
+  "models": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "harnesses": [
+        "pi_cli"
+      ],
+      "sessions": 2,
+      "events": 943,
+      "inputTokens": 2627753,
+      "outputTokens": 433192,
+      "cacheReadTokens": 170082176,
+      "costUsd": 1.164325
+    },
+    {
+      "model": "iceman-contributor-free",
+      "harnesses": [
+        "pi_cli"
+      ],
+      "sessions": 1,
+      "events": 95,
+      "inputTokens": 268571,
+      "outputTokens": 33655,
+      "cacheReadTokens": 10905088,
+      "costUsd": 0
+    },
+    {
+      "model": "subq-savant-1.4-free",
+      "harnesses": [
+        "pi_cli"
+      ],
+      "sessions": 1,
+      "events": 4,
+      "inputTokens": 70618,
+      "outputTokens": 572,
+      "cacheReadTokens": 0,
+      "costUsd": 0
+    }
+  ]
+}

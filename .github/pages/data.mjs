@@ -94,6 +94,13 @@ export function loadEvidence(root) {
     .sort()
     .reverse();
 
+  // Observed spend, when the Beacon endpoint has run on this host. Absent is normal.
+  const observedRoot = join(root, "references", "observed-usage");
+  const observedFile = existsSync(observedRoot)
+    ? readdirSync(observedRoot).filter((name) => name.endsWith(".json")).sort().at(-1)
+    : null;
+  const observed = observedFile ? readJson(join(observedRoot, observedFile)) : null;
+
   // The registry the research pass maintains: every URL a number can be traced back to.
   const sourceIndexPath = join(root, "references", "source-index.json");
   const sourceIndex = existsSync(sourceIndexPath) ? readJson(sourceIndexPath) : null;
@@ -105,6 +112,8 @@ export function loadEvidence(root) {
     benchmarkDate,
     community,
     communityFile,
+    observed,
+    observedFile,
     sources: sourceIndex?.sources ?? [],
     sourcesUpdatedAt: sourceIndex?.updatedAt ?? null,
     reports,
