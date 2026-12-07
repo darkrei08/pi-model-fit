@@ -24,6 +24,14 @@
       "sessions": 55,
       "memories": 31,
       "prompts": 0
+    },
+    {
+      "id": "df81698f",
+      "created_by": "root",
+      "created_at": "2026-12-07T15:37:35.574051138Z",
+      "sessions": 42,
+      "memories": 13,
+      "prompts": 0
     }
   ]
 }
