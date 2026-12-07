@@ -307,6 +307,8 @@ function benchmarksPage(data) {
 <thead><tr><th>Model</th><th class="num">Solved</th><th class="num">Solved %</th><th class="num">Tests passed</th><th>Local route</th></tr></thead>
 <tbody>${communityRows || '<tr><td colspan="5" class="empty">No community benchmark recorded.</td></tr>'}</tbody>
 </table></div>
+${independentSection(data)}
+
 <h3>Why this is not a ranking</h3>
 <ul>${(community?.caveats ?? []).map((caveat) => `<li>${escapeHtml(caveat)}</li>`).join("")}</ul>
 <p class="note">Recorded at <code>${escapeHtml(community?.url ?? "")}</code> on ${escapeHtml(community?.accessedAt ?? "")}. Five of the ten names have no route in the local catalog, so the table shows what the local gateway cannot reach, not what it refuses to run.</p>
@@ -427,6 +429,29 @@ ${coverageBars(data.counts)}
 <p class="note"><b>Read the caveat column in the JSON</b> Each entry carries a caveat that says what the source cannot prove. <code>references/source-index.json</code> is the machine-readable version of this table.</p>
 `,
   });
+}
+
+function independentSection(data) {
+  const independent = data.independent;
+  const models = (independent?.models ?? []).filter((model) => model.scores.length > 0);
+  if (models.length === 0) return "";
+  const rows = models.flatMap((model) =>
+    model.scores.map((score) => `<tr>
+  <td class="mono">${escapeHtml(model.routes[0])}</td>
+  <td>${escapeHtml(score.source)}</td>
+  <td class="mono">${escapeHtml(score.metric)}</td>
+  <td class="num">${Math.abs(score.value) >= 100 ? Math.round(score.value) : Number(score.value.toFixed(3))}</td>
+  <td>${escapeHtml(score.observedAt ?? "-")}</td>
+  <td>${score.sourceUrl ? `<a href="${escapeHtml(score.sourceUrl)}" rel="noreferrer noopener">source</a>` : '<span class="skip">-</span>'}</td>
+</tr>`)).join("\n");
+  const upstreams = [...new Set(models.flatMap((model) => model.scores.map((score) => score.source)))].sort();
+  return `<h2>${badge("community", "independent benchmark")} Matched to local routes, ${escapeHtml(independent.datasetGeneratedAt?.slice(0, 10) ?? "unknown")}</h2>
+<p class="section-note">${models.length} of ${data.counts.routes} routes have a row in an independent benchmark. Aggregated by llmbenchmark.ai from ${upstreams.length} upstreams (${escapeHtml(upstreams.join(", "))}); each row keeps its own metric, date and source link, and no score is merged into a rank.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Local route</th><th>Upstream</th><th>Metric</th><th class="num">Value</th><th>Observed</th><th>Link</th></tr></thead>
+<tbody>${rows}</tbody>
+</table></div>
+<p class="note"><b>Why no rank</b> An Elo from Arena, a pass rate from Vals and a GDPval score from the Artificial Analysis API measure different things; averaging them would invent a number nobody published. Volume metrics (votes, tokens, training FLOPs) are filtered out at ingest.</p>`;
 }
 
 function reportsPage(data, rendered) {

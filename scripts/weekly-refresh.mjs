@@ -41,6 +41,7 @@ try {
   run("node", ["scripts/cliproxyapi-sync.mjs"]);
   run("node", ["scripts/opencode-overlay.mjs", "--check"]);
   run("node", ["scripts/observed-usage.mjs", "--days", "7"]);
+  run("node", ["scripts/ingest-benchmarks.mjs"]);
   run("node", ["scripts/report.mjs", "--out", `reports/${today}.md`]);
   run("node", [".github/pages/build.mjs"], { env: { ...process.env, PAGES_SOURCE_DIR: "reports", PAGES_OUTPUT_DIR: join(scratch, "site") } });
 } catch (error) {
@@ -68,7 +69,7 @@ if (dryRun) {
   process.exit(0);
 }
 
-git(["add", "references/gateway-sync", "references/opencode-api", "references/benchmarks", "references/observed-usage", "reports", "references/source-index.json"]);
+git(["add", "references/gateway-sync", "references/opencode-api", "references/benchmarks", "references/observed-usage", "references/independent-benchmarks", "reports", "references/source-index.json"]);
 // `git add` on a path that did not change is harmless; commit fails only if nothing staged.
 const staged = git(["diff", "--cached", "--name-only"]);
 if (!staged) {

@@ -101,6 +101,13 @@ export function loadEvidence(root) {
     : null;
   const observed = observedFile ? readJson(join(observedRoot, observedFile)) : null;
 
+  // Independent benchmark rows, matched to catalog routes by the ingest script.
+  const independentRoot = join(root, "references", "independent-benchmarks");
+  const independentFile = existsSync(independentRoot)
+    ? readdirSync(independentRoot).filter((name) => name.endsWith(".json")).sort().at(-1)
+    : null;
+  const independent = independentFile ? readJson(join(independentRoot, independentFile)) : null;
+
   // The registry the research pass maintains: every URL a number can be traced back to.
   const sourceIndexPath = join(root, "references", "source-index.json");
   const sourceIndex = existsSync(sourceIndexPath) ? readJson(sourceIndexPath) : null;
@@ -114,6 +121,8 @@ export function loadEvidence(root) {
     communityFile,
     observed,
     observedFile,
+    independent,
+    independentFile,
     sources: sourceIndex?.sources ?? [],
     sourcesUpdatedAt: sourceIndex?.updatedAt ?? null,
     reports,

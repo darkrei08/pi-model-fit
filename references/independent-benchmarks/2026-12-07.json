@@ -1,0 +1,2687 @@
+{
+  "generatedAt": "2026-12-07T17:38:29.942Z",
+  "datasetGeneratedAt": "2026-12-07T04:20:13.059Z",
+  "source": "https://llmbenchmark.ai/data/dataset.json",
+  "note": "Matched rows only, never the full payload. Each score keeps its own sourceUrl and observedAt; there is no merged rank.",
+  "upstreams": [
+    {
+      "id": "openrouter",
+      "label": "OpenRouter",
+      "homepage": "https://openrouter.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 336
+    },
+    {
+      "id": "gobench",
+      "label": "GoBench (Roland Gao)",
+      "homepage": "https://rolandgao.com/blog/gobench/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 21
+    },
+    {
+      "id": "aider",
+      "label": "Aider polyglot leaderboard",
+      "homepage": "https://aider.chat/docs/leaderboards/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 30
+    },
+    {
+      "id": "valsai",
+      "label": "Vals Index",
+      "homepage": "https://www.vals.ai/benchmarks/vals_index",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 43
+    },
+    {
+      "id": "matharena",
+      "label": "MathArena",
+      "homepage": "https://matharena.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 80
+    },
+    {
+      "id": "toolathlon",
+      "label": "Toolathlon (toolathlon.xyz)",
+      "homepage": "https://toolathlon.xyz/docs/leaderboard",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 24
+    },
+    {
+      "id": "vals-aime",
+      "label": "AIME (Vals AI)",
+      "homepage": "https://www.vals.ai/benchmarks/aime",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 62
+    },
+    {
+      "id": "cursorbench",
+      "label": "CursorBench (Cursor)",
+      "homepage": "https://cursor.com/cursorbench",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 17
+    },
+    {
+      "id": "kaggle",
+      "label": "Kaggle Benchmarks",
+      "homepage": "https://www.kaggle.com/benchmarks",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 57
+    },
+    {
+      "id": "livebench",
+      "label": "LiveBench",
+      "homepage": "https://livebench.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 41
+    },
+    {
+      "id": "ale-bench",
+      "label": "ALE-Bench (Sakana AI)",
+      "homepage": "https://sakanaai.github.io/ALE-Bench-Leaderboard/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 124
+    },
+    {
+      "id": "bfcl",
+      "label": "Berkeley Function Calling Leaderboard",
+      "homepage": "https://gorilla.cs.berkeley.edu/leaderboard.html",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 30
+    },
+    {
+      "id": "kagi",
+      "label": "Kagi LLM Benchmarking Project",
+      "homepage": "https://help.kagi.com/kagi/ai/llm-benchmark.html",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 70
+    },
+    {
+      "id": "swebench",
+      "label": "SWE-bench (swebench.com)",
+      "homepage": "https://www.swebench.com/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 43
+    },
+    {
+      "id": "vals-mmlu-pro",
+      "label": "MMLU Pro (Vals AI)",
+      "homepage": "https://www.vals.ai/benchmarks/mmlu_pro",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 100
+    },
+    {
+      "id": "gamebench",
+      "label": "DuelLab GameBench 2",
+      "homepage": "https://benchmarks.duellab.org/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 116
+    },
+    {
+      "id": "vals-gpqa",
+      "label": "GPQA (Vals AI)",
+      "homepage": "https://www.vals.ai/benchmarks/gpqa",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 98
+    },
+    {
+      "id": "eqbench",
+      "label": "EQ-Bench 4",
+      "homepage": "https://eqbench.com/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 32
+    },
+    {
+      "id": "programbench",
+      "label": "ProgramBench",
+      "homepage": "https://programbench.com/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 22
+    },
+    {
+      "id": "artificialanalysis",
+      "label": "Artificial Analysis (via OpenRouter)",
+      "homepage": "https://artificialanalysis.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 71
+    },
+    {
+      "id": "scale-seal",
+      "label": "Scale SEAL leaderboards",
+      "homepage": "https://labs.scale.com/leaderboard",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 81
+    },
+    {
+      "id": "lmarena",
+      "label": "LMArena WebDev",
+      "homepage": "https://lmarena.ai/leaderboard/webdev",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 117
+    },
+    {
+      "id": "browsecomp-plus",
+      "label": "BrowseComp-Plus",
+      "homepage": "https://texttron.github.io/BrowseComp-Plus/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 13
+    },
+    {
+      "id": "vals-more",
+      "label": "Vals AI boards",
+      "homepage": "https://www.vals.ai/benchmarks",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 160
+    },
+    {
+      "id": "openrouter-speed",
+      "label": "OpenRouter (provider speed)",
+      "homepage": "https://openrouter.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 179
+    },
+    {
+      "id": "tau-bench",
+      "label": "tau-bench (Sierra)",
+      "homepage": "https://taubench.com/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 18
+    },
+    {
+      "id": "huggingface",
+      "label": "Hugging Face",
+      "homepage": "https://huggingface.co/models",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 217
+    },
+    {
+      "id": "terminal-bench",
+      "label": "Terminal-Bench (tbench.ai)",
+      "homepage": "https://www.tbench.ai/leaderboard",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 81
+    },
+    {
+      "id": "epoch",
+      "label": "Epoch AI benchmarking hub",
+      "homepage": "https://epoch.ai/benchmarks",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 232
+    },
+    {
+      "id": "arena",
+      "label": "LMArena (Hugging Face dataset)",
+      "homepage": "https://lmarena.ai/leaderboard",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 204
+    },
+    {
+      "id": "designarena",
+      "label": "Design Arena",
+      "homepage": "https://www.designarena.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 157
+    },
+    {
+      "id": "aa-api",
+      "label": "Artificial Analysis",
+      "homepage": "https://artificialanalysis.ai/",
+      "fetchedAt": "2026-12-07",
+      "rowCount": 230
+    }
+  ],
+  "matched": 26,
+  "models": [
+    {
+      "slug": "claude-haiku-5-5",
+      "name": "Anthropic: Claude Haiku 5.5",
+      "provider": "anthropic",
+      "contextLength": 1000000,
+      "pricing": {
+        "inputPerM": 0.1,
+        "outputPerM": 0.5,
+        "basis": "maker",
+        "providerCount": 5,
+        "minOutputPerM": 0.5,
+        "minInputPerM": 0.1
+      },
+      "routes": [
+        "cliproxyapi/claude-haiku-5-5",
+        "cliproxyapi/go/claude-haiku-5-5"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.435,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/claude-haiku-5-5"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.349325505050505,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/claude-haiku-5-5"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1334.6142681375295,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1415.9086262286635,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.561,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.683,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.695,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.888,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7037,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.4457,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "deepseek-v4-1-flash",
+      "name": "DeepSeek: DeepSeek V4.1 Flash",
+      "provider": "deepseek",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 0.225,
+        "outputPerM": 0.9,
+        "basis": "median",
+        "providerCount": 29,
+        "minOutputPerM": 0.42,
+        "minInputPerM": 0.14
+      },
+      "routes": [
+        "cliproxyapi/deepseek-v4.1-flash",
+        "cliproxyapi/go/deepseek-v4.1-flash"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_gdpval",
+          "value": 1600,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/deepseek-v4-1-flash"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_hle",
+          "value": 0.392493049119555,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/deepseek-v4-1-flash"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1437.1285679977473,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1481.8103484654935,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.395,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.505,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.6778,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.4562,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "deepseek-v4-pro",
+      "name": "DeepSeek: DeepSeek V4 Pro 0423",
+      "provider": "deepseek",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 1.488,
+        "outputPerM": 2.976,
+        "basis": "median",
+        "providerCount": 8,
+        "minOutputPerM": 1.5069,
+        "minInputPerM": 0.89
+      },
+      "routes": [
+        "cliproxyapi/deepseek-v4-pro",
+        "cliproxyapi/go/deepseek-v4-pro"
+      ],
+      "scores": [
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1446.4826372277444,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1461.4268604996205,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_chess_puzzles",
+          "value": 0.19,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_cl_bench_life",
+          "value": 0.135,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_caselaw",
+          "value": 0.5938,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/case_law_v2"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.262,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gemini-3-1-flash-image",
+      "name": "Google: Nano Banana 2 (Gemini 3.1 Flash Image)",
+      "provider": "google",
+      "contextLength": 131072,
+      "pricing": {
+        "inputPerM": 0.5,
+        "outputPerM": 3,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 3,
+        "minInputPerM": 0.5
+      },
+      "routes": [
+        "cliproxyapi/gemini-3.1-flash-image"
+      ],
+      "scores": [
+        {
+          "source": "arena",
+          "metric": "arena_image_edit_elo",
+          "value": 1387.051335433339,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/image_edit"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_text_to_image_elo",
+          "value": 1256.8410992150516,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text_to_image"
+        }
+      ]
+    },
+    {
+      "slug": "gemini-3-1-flash-lite",
+      "name": "Google: Gemini 3.1 Flash Lite",
+      "provider": "google",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 0.25,
+        "outputPerM": 1.5,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 1.5,
+        "minInputPerM": 0.25
+      },
+      "routes": [
+        "cliproxyapi/gemini-3.1-flash-lite"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.03,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-3-1-flash-lite-preview"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.00625909090909091,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-3-1-flash-lite-preview"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_deepresearch_bench",
+          "value": 0.373,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Low",
+          "sourceUrl": "https://evals.futuresearch.ai/#drb"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_dtbench",
+          "value": 0.768,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://conceptualreasoning.ai/dtbench"
+        }
+      ]
+    },
+    {
+      "slug": "gemini-3-5-flash-lite",
+      "name": "Google: Gemini 3.5 Flash Lite",
+      "provider": "google",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 0.3,
+        "outputPerM": 2.5,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 2.5,
+        "minInputPerM": 0.3
+      },
+      "routes": [
+        "cliproxyapi/gemini-3.5-flash-lite"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.035,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-3-5-flash-lite"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.0602982323232323,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-3-5-flash-lite"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1421.1040439071585,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1440.9052246021006,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.29300000000000004,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.461,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.061500000000000006,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_corpfin",
+          "value": 0.6068,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/corp_fin_v2"
+        }
+      ]
+    },
+    {
+      "slug": "gemini-4-argon",
+      "name": "Google: Gemini 4 Argon",
+      "provider": "google",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 20,
+        "minInputPerM": 4
+      },
+      "routes": [
+        "cliproxyapi/gemini-4-argon",
+        "cliproxyapi/go/gemini-4-argon"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.535,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Medium",
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-4-argon-medium"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.257076262626263,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://artificialanalysis.ai/models/gemini-4-argon"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1531.6159560617102,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1542.7065732610472,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "High",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.8240000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.874,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.828,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.745,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.763,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.6817,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "glm-5-3",
+      "name": "Z.ai: GLM 5.3",
+      "provider": "z-ai",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 1.4,
+        "outputPerM": 4.4,
+        "basis": "maker",
+        "providerCount": 41,
+        "minOutputPerM": 1.32,
+        "minInputPerM": 0.0698
+      },
+      "routes": [
+        "cliproxyapi/glm-5.3",
+        "cliproxyapi/go/glm-5.3"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.335,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-3"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.21587095959596,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-3"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1459.170430871016,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1491.8808176042107,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.5660000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.662,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.4422,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_cyberbench",
+          "value": 0.7208,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/cyber"
+        }
+      ]
+    },
+    {
+      "slug": "glm-5-3-flash",
+      "name": "Z.ai: GLM 5.3 Flash",
+      "provider": "z-ai",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 0.15,
+        "outputPerM": 0.5,
+        "basis": "maker",
+        "providerCount": 35,
+        "minOutputPerM": 0.0815,
+        "minInputPerM": 0.0356
+      },
+      "routes": [
+        "cliproxyapi/glm-5.3-flash",
+        "cliproxyapi/go/glm-5.3-flash"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.245,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-3-flash"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.172010858585859,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-3-flash"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1443.3664096634816,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1490.5055103226118,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.528,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.668,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.598,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.655,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.2052,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_cyberbench",
+          "value": 0.6786,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/cyber"
+        }
+      ]
+    },
+    {
+      "slug": "glm-5-4",
+      "name": "Z.ai: GLM 5.4",
+      "provider": "z-ai",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 1.4,
+        "outputPerM": 4.4,
+        "basis": "maker",
+        "providerCount": 7,
+        "minOutputPerM": 4,
+        "minInputPerM": 1.2
+      },
+      "routes": [
+        "cliproxyapi/glm-5.4",
+        "cliproxyapi/go/glm-5.4"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.52,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-4"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.282369191919192,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/glm-5-4"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_webdev_html_elo",
+          "value": 1674.429733878756,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/webdev"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_webdev_react_elo",
+          "value": 1741.0490708172244,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/webdev"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_frontiermath",
+          "value": 0.6736842105263158,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_frontiermath_tier_4",
+          "value": 0.4146341463414634,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.645,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.73,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-5-6-luna",
+      "name": "OpenAI: GPT-5.6 Luna",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 0.2,
+        "outputPerM": 1.2,
+        "basis": "maker",
+        "providerCount": 3,
+        "minOutputPerM": 1.2,
+        "minInputPerM": 0.2
+      },
+      "routes": [
+        "cliproxyapi/go/gpt-5.6-luna",
+        "cliproxyapi/gpt-5.6-luna"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.305,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-luna"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.175717424242424,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-luna"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1396.3723991657057,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_document_elo",
+          "value": 1453.5955297607757,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/document"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.43,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.578,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.6148,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.44549999999999995,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-5-6-sol",
+      "name": "OpenAI: GPT-5.6 Sol",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 5,
+        "outputPerM": 30,
+        "basis": "maker",
+        "providerCount": 3,
+        "minOutputPerM": 30,
+        "minInputPerM": 5
+      },
+      "routes": [
+        "cliproxyapi/gpt-5.6-sol"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.6,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-sol"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_gdpval",
+          "value": 1622.9,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-sol"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1450.68277097185,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_document_elo",
+          "value": 1479.788553493031,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/document"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_arc_agi",
+          "value": 0.975,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://arcprize.org/leaderboard"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_arc_agi_2",
+          "value": 0.925,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7111,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.5292,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-5-6-terra",
+      "name": "OpenAI: GPT-5.6 Terra",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 12,
+        "minInputPerM": 2
+      },
+      "routes": [
+        "cliproxyapi/gpt-5.6-terra"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.505,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-terra"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.238861111111111,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-5-6-terra"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1414.119310687679,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_document_elo",
+          "value": 1467.7003734910534,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/document"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.5820000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.718,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.703,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.769,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.478,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_corpfin",
+          "value": 0.6531,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/corp_fin_v2"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-1-sol",
+      "name": "OpenAI: GPT-6.1 Sol",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "basis": "maker",
+        "providerCount": 4,
+        "minOutputPerM": 10,
+        "minInputPerM": 2
+      },
+      "routes": [
+        "cliproxyapi/gpt-6.1-sol"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.695,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-1-sol"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.406262878787879,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-1-sol"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1422.6316782299791,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1467.4867462552352,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.6,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.732,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.9329999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.971,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7963,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.6512,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-1-terra",
+      "name": "OpenAI: GPT-6.1 Terra",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 1,
+        "outputPerM": 5,
+        "basis": "maker",
+        "providerCount": 3,
+        "minOutputPerM": 5,
+        "minInputPerM": 1
+      },
+      "routes": [
+        "cliproxyapi/gpt-6.1-terra"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.68,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-1-terra"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.42075101010101,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-1-terra"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1402.0108322837996,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1449.571451897717,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.6829999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.793,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.9309999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.904,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_harvey_legal_agent",
+          "value": 0.0167,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/hlab"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_legal_research",
+          "value": 0.2596,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/legal_research"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-2-astra",
+      "name": "OpenAI: GPT-6.2 Astra",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 8,
+        "outputPerM": 40,
+        "basis": "maker",
+        "providerCount": 5,
+        "minOutputPerM": 40,
+        "minInputPerM": 8
+      },
+      "routes": [
+        "cliproxyapi/gpt-6.2-astra"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.715,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-2-astra"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.453801767676768,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-2-astra"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1421.1611655265856,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1419.1368477662045,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.7220000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.839,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.93,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.923,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.8073999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_harvey_legal_agent",
+          "value": 0.1625,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/hlab"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-2-sol",
+      "name": "OpenAI: GPT-6.2 Sol",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "basis": "maker",
+        "providerCount": 5,
+        "minOutputPerM": 10,
+        "minInputPerM": 2
+      },
+      "routes": [
+        "cliproxyapi/gpt-6.2-sol"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.625,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-2-sol"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.443797727272727,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-2-sol"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1390.0462933483896,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1423.103696893902,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.6659999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.781,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.882,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.92,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7778,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_harvey_legal_agent",
+          "value": 0.1208,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/hlab"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-astra",
+      "name": "OpenAI: GPT-6 Astra",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 10,
+        "outputPerM": 50,
+        "basis": "maker",
+        "providerCount": 4,
+        "minOutputPerM": 50,
+        "minInputPerM": 10
+      },
+      "routes": [
+        "cliproxyapi/gpt-6-astra"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.72,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Medium",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-astra-medium"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.42374797979798,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-astra"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1420.6757061156768,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_document_elo",
+          "value": 1466.6356019320754,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/document"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.647,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.751,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.9129999999999999,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.971,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7926000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.6774,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-luna",
+      "name": "OpenAI: GPT-6 Luna",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 0.1,
+        "outputPerM": 0.5,
+        "basis": "maker",
+        "providerCount": 4,
+        "minOutputPerM": 0.5,
+        "minInputPerM": 0.1
+      },
+      "routes": [
+        "cliproxyapi/go/gpt-6-luna",
+        "cliproxyapi/gpt-6-luna"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.425,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-luna"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.251747727272727,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-luna"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1360.5433410042956,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1408.5643967060892,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.443,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.59,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.703,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.584,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.6148,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.4255,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "gpt-6-sol",
+      "name": "OpenAI: GPT-6 Sol",
+      "provider": "openai",
+      "contextLength": 1050000,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "basis": "maker",
+        "providerCount": 3,
+        "minOutputPerM": 10,
+        "minInputPerM": 2
+      },
+      "routes": [
+        "cliproxyapi/gpt-6-sol"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.665,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-sol"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.355770707070707,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/gpt-6-sol"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1371.0752834944242,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1420.005372175895,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.543,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.687,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7481,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.5720000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "grok-4-7",
+      "name": "SpaceXSI: Grok 4.7",
+      "provider": "x-ai",
+      "contextLength": 500000,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 6,
+        "basis": "maker",
+        "providerCount": 3,
+        "minOutputPerM": 6,
+        "minInputPerM": 2
+      },
+      "routes": [
+        "cliproxyapi/go/grok-4.7",
+        "cliproxyapi/grok-4.7"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.335,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://artificialanalysis.ai/models/grok-4-7"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.288764141414141,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://artificialanalysis.ai/models/grok-4-7"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1383.0047535943863,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1415.447669744969,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.7000000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.804,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.493,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.063,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.6926000000000001,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.4482,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "kimi-k3",
+      "name": "MoonshotAI: Kimi K3",
+      "provider": "moonshotai",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 3,
+        "outputPerM": 15,
+        "basis": "maker",
+        "providerCount": 24,
+        "minOutputPerM": 9.5,
+        "minInputPerM": 1.85
+      },
+      "routes": [
+        "cliproxyapi/go/kimi-k3",
+        "cliproxyapi/kimi-k3"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.405,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://artificialanalysis.ai/models/kimi-k3"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.109,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": "Low",
+          "sourceUrl": "https://artificialanalysis.ai/models/kimi-k3-low"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1453.5672165650317,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1494.1830572016247,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.478,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.622,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.752,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.886,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7259,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.161,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        }
+      ]
+    },
+    {
+      "slug": "kimi-k3-1-pro",
+      "name": "MoonshotAI: Kimi K3.1 Pro",
+      "provider": "moonshotai",
+      "contextLength": 1048576,
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "basis": "maker",
+        "providerCount": 32,
+        "minOutputPerM": 6.7,
+        "minInputPerM": 1.34
+      },
+      "routes": [
+        "cliproxyapi/go/kimi-k3.1-pro",
+        "cliproxyapi/kimi-k3.1-pro"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.495,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/kimi-k3-1-pro"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.254519444444444,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/kimi-k3-1-pro"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1436.7709391500334,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_hard_prompts_elo",
+          "value": 1468.5819286483415,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "Max",
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.655,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.759,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.759,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.632,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_biomysterybench",
+          "value": 0.7556,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/biomysterybench"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_harvey_legal_agent",
+          "value": 0.1167,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/hlab"
+        }
+      ]
+    },
+    {
+      "slug": "qwen3-7-plus",
+      "name": "Qwen: Qwen3.7 Plus",
+      "provider": "qwen",
+      "contextLength": 1000000,
+      "pricing": {
+        "inputPerM": 0.32,
+        "outputPerM": 1.28,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 1.28,
+        "minInputPerM": 0.32
+      },
+      "routes": [
+        "cliproxyapi/go/qwen3.7-plus",
+        "cliproxyapi/qwen3.7-plus"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_gdpval",
+          "value": 777.47,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/qwen3-7-plus"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_gpqa",
+          "value": 0.9,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/qwen3-7-plus"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_creative_writing_elo",
+          "value": 1438.364827257561,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/text"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_document_elo",
+          "value": 1435.4811415936322,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://lmarena.ai/leaderboard/document"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_dtbench",
+          "value": 0.84,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://conceptualreasoning.ai/dtbench"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_eci",
+          "value": 147.9,
+          "unit": "points",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/eci"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_code_migration",
+          "value": 0.1286,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/code-migration"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_excel_modeling",
+          "value": 0.49340000000000006,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/emb"
+        }
+      ]
+    },
+    {
+      "slug": "qwen3-8-flash",
+      "name": "Qwen: Qwen3.8 Flash",
+      "provider": "qwen",
+      "contextLength": 1000000,
+      "pricing": {
+        "inputPerM": 0.15,
+        "outputPerM": 0.47,
+        "basis": "maker",
+        "providerCount": 2,
+        "minOutputPerM": 0.47,
+        "minInputPerM": 0.15
+      },
+      "routes": [
+        "cliproxyapi/go/qwen3.8-flash",
+        "cliproxyapi/qwen3.8-flash"
+      ],
+      "scores": []
+    },
+    {
+      "slug": "qwen4-max",
+      "name": "Qwen: Qwen4 Max",
+      "provider": "qwen",
+      "contextLength": 1000000,
+      "pricing": {
+        "inputPerM": 1.425,
+        "outputPerM": 4.275,
+        "basis": "maker",
+        "providerCount": 1,
+        "minOutputPerM": 4.275,
+        "minInputPerM": 1.425
+      },
+      "routes": [
+        "cliproxyapi/go/qwen4-max",
+        "cliproxyapi/qwen4-max"
+      ],
+      "scores": [
+        {
+          "source": "aa-api",
+          "metric": "aa_critpt_hard",
+          "value": 0.43,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/qwen4-max"
+        },
+        {
+          "source": "aa-api",
+          "metric": "aa_frontiercode_2",
+          "value": 0.264534595959596,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://artificialanalysis.ai/models/qwen4-max"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_webdev_from_image_elo",
+          "value": 1676.2453664588327,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/webdev"
+        },
+        {
+          "source": "arena",
+          "metric": "arena_webdev_html_elo",
+          "value": 1747.9643096821694,
+          "unit": "elo",
+          "observedAt": "2026-12-07",
+          "setting": "xHigh",
+          "sourceUrl": "https://lmarena.ai/leaderboard/webdev"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents",
+          "value": 0.674,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "epoch",
+          "metric": "epoch_apex_agents_mean_score",
+          "value": 0.776,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://epoch.ai/benchmarks"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser",
+          "value": 0.807,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/table.csv"
+        },
+        {
+          "source": "livebench",
+          "metric": "livebench_browser__analysis_driven_action",
+          "value": 0.797,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://livebench.ai/data/20261106/breakdown.json"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_harvey_legal_agent",
+          "value": 0.2125,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/hlab"
+        },
+        {
+          "source": "vals-more",
+          "metric": "vals_legal_research",
+          "value": 0.41350000000000003,
+          "unit": "ratio",
+          "observedAt": "2026-12-07",
+          "setting": null,
+          "sourceUrl": "https://www.vals.ai/benchmarks/legal_research"
+        }
+      ]
+    }
+  ]
+}
