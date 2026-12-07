@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-provider-index",
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-12-06",
   "purpose": "Stable registry of providers, subscription tiers, model families, billing boundaries and published quota windows used by pi-model-fit.",
   "refreshPolicy": {
     "readEveryRun": true,
@@ -48,6 +48,19 @@
       "accessDate": "2026-11-22",
       "confidence": "high for allowance accounting; free-route quota UNKNOWN",
       "caveats": ["Do not change OpenCode routes in this refresh."]
+    },
+    {
+      "id": "opencode-console",
+      "name": "OpenCode Models (Console)",
+      "routePrefixes": ["opencode/"],
+      "tiers": ["free", "api"],
+      "modelFamilies": ["tinsel-alpha-free", "subq-savant-1.4-free", "flint-40b-free", "iceman-free", "hy4-flash-free", "mimo-v2.6-flash-free", "deepseek-v4.1-flash-free", "nemotron-3.5-lightning-free", "seaglass-alpha-free", "tidepool-alpha-free", "big-pickle", "paid Console models"],
+      "billingBoundary": "OpenCode workspace credits, distinct from the OpenCode Go subscription and from CLIProxyAPI gateway routes; BYOK connections bill the workspace's own provider key.",
+      "quotaWindow": "Pay-as-you-go per published per-1M-token prices; free models are limited-time and region-limited, quota UNKNOWN",
+      "evidenceSourceIds": ["opencode-models-api", "opencode-console-models", "opencode-console-api-models", "opencode-console-api-inference", "opencode-console-api-models-auth", "opencode-console-api-usage-export"],
+      "accessDate": "2026-12-06",
+      "confidence": "high for catalog and prices; UNKNOWN for free-model quota",
+      "caveats": ["tinsel-alpha-free returned HTTP 403 RegionError from this host on 2026-12-06 via the OpenAI-compatible endpoints and the OpenCode CLI.", "Free-tier chat models require OpenCode and return HTTP 403 from other harnesses, per the official Pi harness page.", "The CLIProxyAPI opencode-go block points at the Go base URL with an allowlist, so this catalog is not exposed through the gateway."]
     },
     {
       "id": "openai-codex",
@@ -118,6 +131,8 @@
   "caveats": [
     "Tier names here are normalized families, not exact vendor SKU names.",
     "Quota is UNKNOWN for every opaque subscription; no token number is derived from API prices.",
-    "Provider presence never proves entitlement, inference or quota on a specific route."
+    "Provider presence never proves entitlement, inference or quota on a specific route.",
+    "A free model can be catalog-listed, key-accepted and still region-blocked; record that as an availability result.",
+    "Official OpenCode limits and USD prices come from GET /console/api/v1/models, not from a gateway row."
   ]
 }
