@@ -11,13 +11,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = mkdtempSync(join(tmpdir(), "pi-model-fit-pages-"));
 const result = build({ sourceDir: join(ROOT, "reports"), outputDir: output, root: ROOT });
 const read = (name) => readFileSync(join(output, name), "utf8");
-const pages = { index: read("index.html"), models: read("models.html"), benchmarks: read("benchmarks.html"), reports: read("reports.html") };
+const pages = { index: read("index.html"), models: read("models.html"), benchmarks: read("benchmarks.html"), sources: read("sources.html"), reports: read("reports.html") };
 
 test.after(() => rmSync(output, { recursive: true, force: true }));
 
 test("the build writes the four entry pages and one page per report", () => {
   const written = new Set(result.written);
-  for (const name of ["index.html", "models.html", "benchmarks.html", "reports.html", ".nojekyll"]) {
+  for (const name of ["index.html", "models.html", "benchmarks.html", "sources.html", "reports.html", ".nojekyll"]) {
     assert.ok(written.has(name), `missing ${name}`);
   }
   assert.equal(result.data.reports.length, readdirSync(join(ROOT, "reports")).filter((name) => name.endsWith(".md")).length);
@@ -61,6 +61,38 @@ test("internal links point at files the build actually wrote", () => {
       assert.ok(written.has(href), `${name} links to ${href}, which was not written`);
     }
   }
+});
+
+test("the flash card ranks only measured routes, in the documented order", () => {
+  const card = pages.index.slice(pages.index.indexOf('<ol class="flash">'), pages.index.indexOf("</ol>", pages.index.indexOf('<ol class="flash">')));
+  const routes = [...card.matchAll(/<span class="route">([^<]+)<\/span>/g)].map((match) => match[1]);
+  assert.equal(routes.length, 3, "the card shows exactly three routes");
+  const ranked = routes.map((route) => result.data.routes.find((row) => row.route === route));
+  for (const row of ranked) assert.ok(row?.benchmark, `${row?.route} has no local run and cannot be ranked`);
+  for (let index = 1; index < ranked.length; index += 1) {
+    const previous = ranked[index - 1].benchmark.passes;
+    assert.ok(previous >= ranked[index].benchmark.passes, "passes must not increase down the card");
+  }
+});
+
+test("charts are generated SVG with finite coordinates and no third-party script", () => {
+  const svg = pages.models.slice(pages.models.indexOf("<svg"), pages.models.indexOf("</svg>"));
+  assert.ok(svg.length > 500, "expected a rendered scatter");
+  assert.ok(!/NaN|Infinity|undefined/.test(svg), "a chart coordinate is not a finite number");
+  assert.ok((svg.match(/<circle/g) ?? []).length > 10, "expected a dot per priced route");
+  // A logarithmic price axis cannot place a free route; those must not be plotted at zero.
+  const priced = result.data.routes.filter((row) => row.cost && row.cost.input > 0 && row.context);
+  assert.equal((svg.match(/<circle/g) ?? []).length, priced.length);
+  assert.ok(!/<script[^>]+src=/.test(pages.models), "charts must not pull a library from a CDN");
+});
+
+test("the sources page lists every registered source and its verification state", () => {
+  const registered = result.data.sources;
+  assert.ok(registered.length > 50, "expected the real registry, not a fixture");
+  assert.equal((pages.sources.match(/<tr data-type="/g) ?? []).length, registered.length);
+  for (const source of registered) assert.ok(pages.sources.includes(escapeHtml(source.provider)), `missing ${source.provider}`);
+  assert.match(pages.sources, /The four local tasks/);
+  assert.match(pages.sources, /harness not committed/, "the page must not imply a committed harness");
 });
 
 test("the reports index lists every report and each page renders its markdown", () => {

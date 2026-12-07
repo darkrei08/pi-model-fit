@@ -1,6 +1,6 @@
 // Loads the evidence the site renders and joins it into one row per route.
 // Every number keeps its provenance: a route row is a catalog fact, a benchmark cell is a
-// local measurement, and a community score is a third-party claim that is never merged into
+// local measurement, and a community score is an independent benchmark claim that is never merged into
 // either. Nothing here proves entitlement, inference or quota.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -94,6 +94,10 @@ export function loadEvidence(root) {
     .sort()
     .reverse();
 
+  // The registry the research pass maintains: every URL a number can be traced back to.
+  const sourceIndexPath = join(root, "references", "source-index.json");
+  const sourceIndex = existsSync(sourceIndexPath) ? readJson(sourceIndexPath) : null;
+
   return {
     routes,
     gatewayDate,
@@ -101,6 +105,8 @@ export function loadEvidence(root) {
     benchmarkDate,
     community,
     communityFile,
+    sources: sourceIndex?.sources ?? [],
+    sourcesUpdatedAt: sourceIndex?.updatedAt ?? null,
     reports,
     reportsDir,
     counts: {

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Build the static GitHub Pages site from the repository evidence.
 // Contract: PAGES_SOURCE_DIR points at the reports directory, PAGES_OUTPUT_DIR at the output.
-// Every rendered number keeps a provenance badge: catalog, local measurement, or third party.
+// Every rendered number keeps a provenance badge: catalog, local measurement, or independent benchmark.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contextPriceScatter, coverageBars } from "./charts.mjs";
 import { loadEvidence } from "./data.mjs";
+import { rankMeasured, rankReason } from "./rank.mjs";
 import { badge, escapeHtml, markdownToHtml, page } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +33,20 @@ function provenanceCell(row) {
   return badge("official", "catalog");
 }
 
+function flashCard(data) {
+  const top = rankMeasured(data.routes);
+  if (top.length === 0) return "";
+  const items = top.map((row, index) => `<li>
+  <span class="rank">${String(index + 1).padStart(2, "0")}</span>
+  <span class="route">${escapeHtml(row.route)}</span>
+  <span class="skip">effort ${escapeHtml(row.benchmark.effort)}</span>
+  <span class="why">${escapeHtml(rankReason(row))} · ${tokens(row.context)} context</span>
+</li>`).join("\n");
+  return `<h2>Top three, as measured here</h2>
+<p class="section-note">Ranked by tasks passed, then the independent benchmark score, then median latency, then cost. Every route below has a local run behind it; ${data.counts.routes - data.counts.measured} routes have none and cannot appear.</p>
+<ol class="flash">${items}</ol>`;
+}
+
 function indexPage(data) {
   const measured = data.routes
     .filter((row) => row.benchmark)
@@ -51,12 +67,14 @@ function indexPage(data) {
 <h1>Model, price and limit evidence</h1>
 <p class="lede">What the local gateway lists, what the official catalogs publish, what was measured on this machine, and what other people claim. Three kinds of evidence, never merged: every number carries the badge that says where it came from.</p>
 
-<div class="grid">
-  <div class="card"><div class="stat">${data.counts.routes}</div><div class="stat-label">routes in the ${escapeHtml(data.gatewayDate)} gateway snapshot</div></div>
-  <div class="card"><div class="stat">${data.counts.go}</div><div class="stat-label">OpenCode Go routes, ${data.counts.priced} priced</div></div>
-  <div class="card"><div class="stat">${data.counts.free}</div><div class="stat-label">free routes (published cost 0 / 0)</div></div>
-  <div class="card"><div class="stat">${data.counts.measured}</div><div class="stat-label">routes with a local benchmark (${escapeHtml(data.benchmarkDate ?? "none")})</div></div>
-</div>
+<ul class="ledger">
+  <li><span class="value">${data.counts.routes}</span><span class="label">routes in the ${escapeHtml(data.gatewayDate)} snapshot</span></li>
+  <li><span class="value">${data.counts.go}</span><span class="label">OpenCode Go routes, ${data.counts.priced} priced</span></li>
+  <li><span class="value">${data.counts.free}</span><span class="label">free routes (published 0 / 0)</span></li>
+  <li><span class="value">${data.counts.measured}</span><span class="label">with a local benchmark, ${escapeHtml(data.benchmarkDate ?? "none")}</span></li>
+</ul>
+
+${flashCard(data)}
 
 <h2>How to read a number</h2>
 <div class="table-wrap"><table>
@@ -64,7 +82,7 @@ function indexPage(data) {
 <tbody>
 <tr><td>${badge("official", "catalog")}</td><td>A vendor or gateway catalog listed this route with these limits</td><td>entitlement, inference success, quota</td></tr>
 <tr><td>${badge("measured", "measured here")}</td><td>A benchmark run on this host recorded these results</td><td>anything outside the four small tasks it ran</td></tr>
-<tr><td>${badge("community", "third party")}</td><td>Someone else published this result</td><td>local registration, and it was not reproduced here</td></tr>
+<tr><td>${badge("community", "independent benchmark")}</td><td>An independent benchmark published this result</td><td>local registration, and it was not reproduced here</td></tr>
 <tr><td>${badge("unknown", "catalog only")}</td><td>The route exists and was never exercised</td><td>everything except the listing</td></tr>
 </tbody></table></div>
 
@@ -99,6 +117,7 @@ function indexPage(data) {
   <li>Local measurements: <code>references/benchmarks/${escapeHtml(data.benchmarkDate ?? "none")}/summary.json</code></li>
   <li>Third-party benchmark: <code>references/community-benchmarks/${escapeHtml(data.communityFile ?? "none")}</code></li>
 </ul>
+<p class="note"><b>Next</b> <a href="sources.html">Sources &amp; method</a> lists all ${data.sources.length} registered sources and what each test actually runs.</p>
 `,
   });
 }
@@ -213,7 +232,7 @@ function modelsPage(data) {
     script,
     body: `
 <h1>Every route the gateway lists</h1>
-<p class="lede">${data.counts.routes} routes from the ${escapeHtml(data.gatewayDate)} snapshot. Context and output come from the official OpenCode catalog where a value exists; the local benchmark is four small tasks; the community column is a third party's competitive-programming run.</p>
+<p class="lede">${data.counts.routes} routes from the ${escapeHtml(data.gatewayDate)} snapshot. Context and output come from the official OpenCode catalog where a value exists; the local benchmark is four small tasks; the community column is an independent benchmark run published by someone else.</p>
 
 <div class="controls">
   <label>Search routes<input id="filter-search" type="search" placeholder="deepseek, go/, kimi" autocomplete="off"></label>
@@ -233,6 +252,9 @@ function modelsPage(data) {
 </table>
 </div>
 <p class="note">Sort by a column header. <code>-</code> means the source publishes no value: a missing output ceiling is not zero, and a route with no local benchmark was never exercised here.</p>
+
+<h2>Context against published price</h2>
+${contextPriceScatter(data.routes)}
 `,
   });
 }
@@ -277,7 +299,7 @@ function benchmarksPage(data) {
 </table></div>
 <p class="note">A route that fails one task is not useless, and a 4/4 does not survive a harder prompt: this measures that the route answers correctly at all, at a known cost.</p>
 
-<h2>${badge("community", "third party")} ${escapeHtml(community?.author ?? "someone else")} on Codeforces 2400-3400</h2>
+<h2>${badge("community", "independent benchmark")} ${escapeHtml(community?.author ?? "someone else")} on Codeforces 2400-3400</h2>
 <p>${escapeHtml(community?.method?.taskSet ?? "")}. ${escapeHtml(community?.method?.grading ?? "")}.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Model</th><th class="num">Solved</th><th class="num">Solved %</th><th class="num">Tests passed</th><th>Local route</th></tr></thead>
@@ -286,6 +308,100 @@ function benchmarksPage(data) {
 <h3>Why this is not a ranking</h3>
 <ul>${(community?.caveats ?? []).map((caveat) => `<li>${escapeHtml(caveat)}</li>`).join("")}</ul>
 <p class="note">Recorded at <code>${escapeHtml(community?.url ?? "")}</code> on ${escapeHtml(community?.accessedAt ?? "")}. Five of the ten names have no route in the local catalog, so the table shows what the local gateway cannot reach, not what it refuses to run.</p>
+`,
+  });
+}
+
+function sourcesPage(data) {
+  const evidenceTypes = [...new Set(data.sources.map((source) => source.evidenceType))].sort();
+  const rows = data.sources.map((source) => {
+    const status = source.verification?.status ?? "unknown";
+    const statusClass = status === "verified" ? "pass" : status === "unreachable" || status === "failed" ? "fail" : "skip";
+    return `<tr data-type="${escapeHtml(source.evidenceType)}" data-search="${escapeHtml(`${source.provider} ${source.id} ${source.purpose}`.toLowerCase())}">
+<td class="mono">${escapeHtml(source.provider)}</td>
+<td>${escapeHtml(source.purpose)}</td>
+<td>${escapeHtml(source.evidenceType.replaceAll("_", " "))}</td>
+<td class="${statusClass}">${escapeHtml(status)}${source.verification?.checkedAt ? ` <span class="skip">${escapeHtml(source.verification.checkedAt)}</span>` : ""}</td>
+<td>${escapeHtml(source.refresh ?? "-")}</td>
+<td>${source.url ? `<a href="${escapeHtml(source.url)}" rel="noreferrer noopener">${escapeHtml(source.url.replace(/^https?:\/\//, ""))}</a>` : '<span class="skip">no url</span>'}</td>
+</tr>`;
+  }).join("\n");
+
+  const script = `<script>
+(function () {
+  const rows = Array.from(document.querySelectorAll("#sources tbody tr"));
+  const search = document.querySelector("#source-search");
+  const type = document.querySelector("#source-type");
+  const count = document.querySelector("#source-count");
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      const ok = (!q || row.dataset.search.includes(q)) && (!type.value || row.dataset.type === type.value);
+      row.hidden = !ok;
+      if (ok) shown += 1;
+    }
+    count.textContent = shown + " of " + rows.length + " sources";
+  }
+  search.addEventListener("input", apply);
+  type.addEventListener("input", apply);
+  apply();
+})();
+</script>`;
+
+  return page({
+    title: "Sources & method",
+    active: "sources.html",
+    script,
+    body: `
+<h1>Where every number comes from, and what the tests actually run</h1>
+<p class="lede">Three kinds of evidence, three different pipelines. This page names the script, the command and the file behind each one, then lists every registered source with its verification date and its caveat.</p>
+
+<h2>Evidence coverage</h2>
+${coverageBars(data.counts)}
+
+<h2>How each kind of evidence is produced</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Evidence</th><th>Produced by</th><th>Command</th><th>Stored at</th><th>Proves</th></tr></thead>
+<tbody>
+<tr><td>${badge("official", "catalog")}</td><td>Live CLIProxyAPI model list</td><td class="mono">node scripts/cliproxyapi-sync.mjs</td><td class="mono">references/gateway-sync/${escapeHtml(data.gatewayDate)}/catalog.json</td><td>the route is listed by the gateway that serves it</td></tr>
+<tr><td>${badge("official", "catalog")}</td><td>models.dev price payload</td><td class="mono">node scripts/cliproxyapi-sync.mjs</td><td class="mono">references/gateway-sync/${escapeHtml(data.gatewayDate)}/prices.raw.json</td><td>a published per-million rate for that model id</td></tr>
+<tr><td>${badge("official", "catalog")}</td><td>Official OpenCode limits, mapped to Pi</td><td class="mono">node scripts/opencode-overlay.mjs</td><td class="mono">references/opencode-api/${escapeHtml(data.overlayDate ?? "none")}-models-overlay.json</td><td>the context and output ceiling the vendor publishes</td></tr>
+<tr><td>${badge("measured", "measured here")}</td><td>Four-task probe through the local gateway</td><td class="mono">harness not committed; only its output is</td><td class="mono">references/benchmarks/${escapeHtml(data.benchmarkDate ?? "none")}/summary.json</td><td>the route answered these four prompts correctly, at this cost and latency</td></tr>
+<tr><td>${badge("community", "independent benchmark")}</td><td>${escapeHtml(data.community?.author ?? "someone else")}, recorded as published</td><td class="mono">references/community-benchmarks/${escapeHtml(data.communityFile ?? "none")}</td><td class="mono">json + md</td><td>what that author reported, not what this machine can do</td></tr>
+</tbody></table></div>
+
+<h2>The four local tasks</h2>
+<p>Same command shape for every route: one prompt, 45 second timeout, no tools, no session, the CLIProxyAPI provider extension. A pass requires the answer, not an approximation of it.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Task</th><th>What it asks</th><th>Pass condition</th><th>What it cannot tell you</th></tr></thead>
+<tbody>
+<tr><td class="mono">exact</td><td>Reply with exactly <code>OK</code> and nothing else</td><td>byte-equal reply, no preamble, no markdown</td><td>anything about reasoning</td></tr>
+<tr><td class="mono">code</td><td>A short code question answered in one reply</td><td>the expected answer appears in the reply</td><td>whether it can edit a repository or run tests</td></tr>
+<tr><td class="mono">review</td><td>A small snippet to review, one defect planted</td><td>the planted defect is named</td><td>whether it finds real defects in a large diff</td></tr>
+<tr><td class="mono">summary</td><td>A short text to summarise</td><td>the key fact is preserved</td><td>long-context summarisation quality</td></tr>
+</tbody></table></div>
+<p class="note"><b>Limit</b> The exact prompt strings are not committed, so this table describes what each task measures rather than reproducing it verbatim. Treat a 4/4 as "the route answers at all, cheaply and fast", never as a coding score.</p>
+
+<h2>The independent benchmark</h2>
+<p>${escapeHtml(data.community?.method?.taskSet ?? "No independent benchmark recorded.")} ${escapeHtml(data.community?.method?.grading ?? "")}</p>
+<ul>${(data.community?.caveats ?? []).map((caveat) => `<li>${escapeHtml(caveat)}</li>`).join("")}</ul>
+
+<h2>Registered sources</h2>
+<p class="section-note">${data.sources.length} sources, registry updated ${escapeHtml(data.sourcesUpdatedAt ?? "unknown")}. A source is listed here only if a number in the repository traces back to it.</p>
+<div class="controls">
+  <label>Search sources<input id="source-search" type="search" placeholder="openai, price, context" autocomplete="off"></label>
+  <label>Evidence type<select id="source-type">
+    <option value="">All</option>
+    ${evidenceTypes.map((type) => `<option value="${escapeHtml(type)}">${escapeHtml(type.replaceAll("_", " "))}</option>`).join("")}
+  </select></label>
+  <span class="count" id="source-count">${data.sources.length} of ${data.sources.length} sources</span>
+</div>
+<div class="table-wrap"><table id="sources">
+<thead><tr><th>Provider</th><th>What it supplies</th><th>Type</th><th>Verified</th><th>Refresh</th><th>URL</th></tr></thead>
+<tbody>${rows || '<tr><td colspan="6" class="empty">No source registry found.</td></tr>'}</tbody>
+</table></div>
+<p class="note"><b>Read the caveat column in the JSON</b> Each entry carries a caveat that says what the source cannot prove. <code>references/source-index.json</code> is the machine-readable version of this table.</p>
 `,
   });
 }
@@ -336,6 +452,7 @@ export function build({ sourceDir, outputDir, root = ROOT } = {}) {
   write("index.html", indexPage(data));
   write("models.html", modelsPage(data));
   write("benchmarks.html", benchmarksPage(data));
+  write("sources.html", sourcesPage(data));
   write("reports.html", reportsPage(data, rendered));
   write(".nojekyll", "");
 
