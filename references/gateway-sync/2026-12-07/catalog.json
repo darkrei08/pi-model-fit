@@ -80,7 +80,7 @@
         "lastUpdated": "2026-11-17"
       },
       {
-        "provider": "opencode",
+        "provider": "github-copilot",
         "id": "gpt-6.2-sol",
         "name": "GPT-6.2 Sol",
         "cost": {
@@ -116,7 +116,7 @@
         "lastUpdated": "2026-11-17"
       },
       {
-        "provider": "concentrate",
+        "provider": "tokenharbor",
         "id": "gpt-6.2-sol",
         "name": "GPT-6.2 Sol",
         "cost": {
@@ -212,7 +212,7 @@
         "lastUpdated": "2026-11-17"
       },
       {
-        "provider": "opencode",
+        "provider": "github-copilot",
         "id": "gpt-6.2-astra",
         "name": "GPT-6.2 Astra",
         "cost": {
@@ -248,7 +248,7 @@
         "lastUpdated": "2026-11-17"
       },
       {
-        "provider": "concentrate",
+        "provider": "tokenharbor",
         "id": "gpt-6.2-astra",
         "name": "GPT-6.2 Astra",
         "cost": {
@@ -344,7 +344,7 @@
         "lastUpdated": "2026-10-26"
       },
       {
-        "provider": "commandcode",
+        "provider": "github-copilot",
         "id": "gpt-6.1-terra",
         "name": "GPT-6.1 Terra",
         "cost": {
@@ -380,7 +380,7 @@
         "lastUpdated": "2026-10-26"
       },
       {
-        "provider": "concentrate",
+        "provider": "tokenharbor",
         "id": "gpt-6.1-terra",
         "name": "GPT-6.1 Terra",
         "cost": {
@@ -476,20 +476,20 @@
         "lastUpdated": "2026-09-29"
       },
       {
-        "provider": "dothoosh",
+        "provider": "bumo",
         "id": "gpt-6.1-sol",
         "name": "GPT-6.1 Sol",
         "cost": {
-          "input": 2.566667,
-          "output": 12.833336,
-          "cache_read": 0.128336,
-          "cache_write": 3.208337,
+          "input": 2.12,
+          "output": 10.6,
+          "cache_read": 0.106,
+          "cache_write": 2.65,
           "tiers": [
             {
-              "input": 5.133334,
-              "output": 19.250002,
-              "cache_read": 0.256669,
-              "cache_write": 6.41667,
+              "input": 4.24,
+              "output": 15.9,
+              "cache_read": 0.212,
+              "cache_write": 5.3,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -497,10 +497,10 @@
             }
           ],
           "context_over_200k": {
-            "input": 5.133334,
-            "output": 19.250002,
-            "cache_read": 0.256669,
-            "cache_write": 6.41667
+            "input": 4.24,
+            "output": 15.9,
+            "cache_read": 0.212,
+            "cache_write": 5.3
           }
         },
         "limit": {
@@ -512,18 +512,20 @@
         "lastUpdated": "2026-09-29"
       },
       {
-        "provider": "teamorouter",
+        "provider": "github-copilot",
         "id": "gpt-6.1-sol",
         "name": "GPT-6.1 Sol",
         "cost": {
           "input": 2,
           "output": 10,
           "cache_read": 0.1,
+          "cache_write": 2.5,
           "tiers": [
             {
               "input": 4,
               "output": 15,
               "cache_read": 0.2,
+              "cache_write": 5,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -533,7 +535,8 @@
           "context_over_200k": {
             "input": 4,
             "output": 15,
-            "cache_read": 0.2
+            "cache_read": 0.2,
+            "cache_write": 5
           }
         },
         "limit": {
@@ -605,20 +608,20 @@
         "lastUpdated": "2026-09-04"
       },
       {
-        "provider": "dothoosh",
+        "provider": "bumo",
         "id": "gpt-6-astra",
         "name": "GPT-6 Astra",
         "cost": {
-          "input": 12.833336,
-          "output": 64.166668,
-          "cache_read": 1.283335,
-          "cache_write": 16.041669,
+          "input": 10.6,
+          "output": 53,
+          "cache_read": 1.06,
+          "cache_write": 13.25,
           "tiers": [
             {
-              "input": 25.666668,
-              "output": 96.250002,
-              "cache_read": 2.566667,
-              "cache_write": 32.083334,
+              "input": 21.2,
+              "output": 79.5,
+              "cache_read": 2.12,
+              "cache_write": 26.5,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -626,10 +629,10 @@
             }
           ],
           "context_over_200k": {
-            "input": 25.666668,
-            "output": 96.250002,
-            "cache_read": 2.566667,
-            "cache_write": 32.083334
+            "input": 21.2,
+            "output": 79.5,
+            "cache_read": 2.12,
+            "cache_write": 26.5
           }
         },
         "limit": {
@@ -641,18 +644,20 @@
         "lastUpdated": "2026-09-04"
       },
       {
-        "provider": "teamorouter",
+        "provider": "github-copilot",
         "id": "gpt-6-astra",
         "name": "GPT-6 Astra",
         "cost": {
           "input": 10,
           "output": 50,
           "cache_read": 1,
+          "cache_write": 12.5,
           "tiers": [
             {
               "input": 20,
               "output": 75,
               "cache_read": 2,
+              "cache_write": 25,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -662,7 +667,8 @@
           "context_over_200k": {
             "input": 20,
             "output": 75,
-            "cache_read": 2
+            "cache_read": 2,
+            "cache_write": 25
           }
         },
         "limit": {
@@ -734,43 +740,7 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "kunavo",
-        "id": "gpt-6-sol",
-        "name": "GPT-6 Sol",
-        "cost": {
-          "input": 0.8,
-          "output": 4,
-          "cache_read": 0.08,
-          "cache_write": 1,
-          "tiers": [
-            {
-              "input": 1.6,
-              "output": 6,
-              "cache_read": 0.16,
-              "cache_write": 2,
-              "tier": {
-                "type": "context",
-                "size": 272000
-              }
-            }
-          ],
-          "context_over_200k": {
-            "input": 1.6,
-            "output": 6,
-            "cache_read": 0.16,
-            "cache_write": 2
-          }
-        },
-        "limit": {
-          "context": 1050000,
-          "input": 922000,
-          "output": 128000
-        },
-        "releaseDate": "2026-09-22",
-        "lastUpdated": "2026-09-22"
-      },
-      {
-        "provider": "commandcode",
+        "provider": "github-copilot",
         "id": "gpt-6-sol",
         "name": "GPT-6 Sol",
         "cost": {
@@ -795,6 +765,171 @@
             "output": 15,
             "cache_read": 0.4,
             "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "tokenharbor",
+        "id": "gpt-6-sol",
+        "name": "GPT-6 Sol",
+        "cost": {
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "cache_write": 2.5,
+          "tiers": [
+            {
+              "input": 4,
+              "output": 15,
+              "cache_read": 0.4,
+              "cache_write": 5,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4,
+            "output": 15,
+            "cache_read": 0.4,
+            "cache_write": 5
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      }
+    ]
+  },
+  {
+    "id": "go/gpt-6-luna",
+    "route": "cliproxyapi/go/gpt-6-luna",
+    "providerType": "opencode-go",
+    "context": 1050000,
+    "maxOutput": null,
+    "effort": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "evidence": {
+      "catalog": "live CLIProxyAPI",
+      "entitlement": "UNKNOWN",
+      "inference": "NOT RUN",
+      "quota": "UNKNOWN"
+    },
+    "preferredPriceProvider": "openai",
+    "prices": [
+      {
+        "provider": "openai",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125,
+          "tiers": [
+            {
+              "input": 0.2,
+              "output": 0.75,
+              "cache_read": 0.02,
+              "cache_write": 0.25,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.2,
+            "output": 0.75,
+            "cache_read": 0.02,
+            "cache_write": 0.25
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "bumo",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.106,
+          "output": 0.53,
+          "cache_read": 0.0106,
+          "cache_write": 0.1325,
+          "tiers": [
+            {
+              "input": 0.212,
+              "output": 0.795,
+              "cache_read": 0.0212,
+              "cache_write": 0.265,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.212,
+            "output": 0.795,
+            "cache_read": 0.0212,
+            "cache_write": 0.265
+          }
+        },
+        "limit": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-22",
+        "lastUpdated": "2026-09-22"
+      },
+      {
+        "provider": "github-copilot",
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "cost": {
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125,
+          "tiers": [
+            {
+              "input": 0.2,
+              "output": 0.75,
+              "cache_read": 0.02,
+              "cache_write": 0.25,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.2,
+            "output": 0.75,
+            "cache_read": 0.02,
+            "cache_write": 0.25
           }
         },
         "limit": {
@@ -865,20 +1000,20 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "dothoosh",
+        "provider": "bumo",
         "id": "gpt-6-luna",
         "name": "GPT-6 Luna",
         "cost": {
-          "input": 0.128336,
-          "output": 0.64167,
-          "cache_read": 0.012837,
-          "cache_write": 0.16042,
+          "input": 0.106,
+          "output": 0.53,
+          "cache_read": 0.0106,
+          "cache_write": 0.1325,
           "tiers": [
             {
-              "input": 0.256669,
-              "output": 0.962503,
-              "cache_read": 0.025669,
-              "cache_write": 0.320837,
+              "input": 0.212,
+              "output": 0.795,
+              "cache_read": 0.0212,
+              "cache_write": 0.265,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -886,10 +1021,10 @@
             }
           ],
           "context_over_200k": {
-            "input": 0.256669,
-            "output": 0.962503,
-            "cache_read": 0.025669,
-            "cache_write": 0.320837
+            "input": 0.212,
+            "output": 0.795,
+            "cache_read": 0.0212,
+            "cache_write": 0.265
           }
         },
         "limit": {
@@ -901,41 +1036,7 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "sap-ai-core",
-        "id": "gpt-6-luna",
-        "name": "GPT-6 Luna",
-        "cost": null,
-        "limit": {
-          "context": 1050000,
-          "input": 922000,
-          "output": 128000
-        },
-        "releaseDate": "2026-09-22",
-        "lastUpdated": "2026-09-22"
-      }
-    ]
-  },
-  {
-    "id": "go/gpt-6-luna",
-    "route": "cliproxyapi/go/gpt-6-luna",
-    "providerType": "opencode-go",
-    "context": 1050000,
-    "maxOutput": null,
-    "effort": [
-      "low",
-      "medium",
-      "high"
-    ],
-    "evidence": {
-      "catalog": "live CLIProxyAPI",
-      "entitlement": "UNKNOWN",
-      "inference": "NOT RUN",
-      "quota": "UNKNOWN"
-    },
-    "preferredPriceProvider": "openai",
-    "prices": [
-      {
-        "provider": "openai",
+        "provider": "github-copilot",
         "id": "gpt-6-luna",
         "name": "GPT-6 Luna",
         "cost": {
@@ -962,55 +1063,6 @@
             "cache_write": 0.25
           }
         },
-        "limit": {
-          "context": 1050000,
-          "input": 922000,
-          "output": 128000
-        },
-        "releaseDate": "2026-09-22",
-        "lastUpdated": "2026-09-22"
-      },
-      {
-        "provider": "dothoosh",
-        "id": "gpt-6-luna",
-        "name": "GPT-6 Luna",
-        "cost": {
-          "input": 0.128336,
-          "output": 0.64167,
-          "cache_read": 0.012837,
-          "cache_write": 0.16042,
-          "tiers": [
-            {
-              "input": 0.256669,
-              "output": 0.962503,
-              "cache_read": 0.025669,
-              "cache_write": 0.320837,
-              "tier": {
-                "type": "context",
-                "size": 272000
-              }
-            }
-          ],
-          "context_over_200k": {
-            "input": 0.256669,
-            "output": 0.962503,
-            "cache_read": 0.025669,
-            "cache_write": 0.320837
-          }
-        },
-        "limit": {
-          "context": 1050000,
-          "input": 922000,
-          "output": 128000
-        },
-        "releaseDate": "2026-09-22",
-        "lastUpdated": "2026-09-22"
-      },
-      {
-        "provider": "sap-ai-core",
-        "id": "gpt-6-luna",
-        "name": "GPT-6 Luna",
-        "cost": null,
         "limit": {
           "context": 1050000,
           "input": 922000,
@@ -1080,14 +1132,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "ai-router",
+        "provider": "bumo",
         "id": "gpt-5.6-sol",
         "name": "GPT-5.6 Sol",
         "cost": {
-          "input": 5,
-          "output": 30,
-          "cache_read": 0.5,
-          "cache_write": 6.25
+          "input": 4.24,
+          "output": 21.2,
+          "cache_read": 0.424,
+          "cache_write": 5.3,
+          "tiers": [
+            {
+              "input": 8.48,
+              "output": 31.8,
+              "cache_read": 0.848,
+              "cache_write": 10.6,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 8.48,
+            "output": 31.8,
+            "cache_read": 0.848,
+            "cache_write": 10.6
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1098,18 +1168,20 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "github-copilot",
         "id": "gpt-5.6-sol",
-        "name": "gpt-5.6-sol",
+        "name": "GPT-5.6 Sol",
         "cost": {
           "input": 4,
           "output": 20,
           "cache_read": 0.4,
+          "cache_write": 5,
           "tiers": [
             {
               "input": 8,
               "output": 30,
               "cache_read": 0.8,
+              "cache_write": 10,
               "tier": {
                 "type": "context",
                 "size": 272000
@@ -1119,7 +1191,8 @@
           "context_over_200k": {
             "input": 8,
             "output": 30,
-            "cache_read": 0.8
+            "cache_read": 0.8,
+            "cache_write": 10
           }
         },
         "limit": {
@@ -1191,14 +1264,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "ai-router",
+        "provider": "bumo",
         "id": "gpt-5.6-terra",
         "name": "GPT-5.6 Terra",
         "cost": {
-          "input": 2.5,
-          "output": 15,
-          "cache_read": 0.25,
-          "cache_write": 3.125
+          "input": 2.12,
+          "output": 12.72,
+          "cache_read": 0.212,
+          "cache_write": 2.65,
+          "tiers": [
+            {
+              "input": 4.24,
+              "output": 19.08,
+              "cache_read": 0.424,
+              "cache_write": 5.3,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 4.24,
+            "output": 19.08,
+            "cache_read": 0.424,
+            "cache_write": 5.3
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1209,29 +1300,14 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "tokenharbor",
         "id": "gpt-5.6-terra",
-        "name": "gpt-5.6-terra",
+        "name": "GPT-5.6 Terra",
         "cost": {
           "input": 2,
           "output": 12,
           "cache_read": 0.2,
-          "tiers": [
-            {
-              "input": 4,
-              "output": 18,
-              "cache_read": 0.4,
-              "tier": {
-                "type": "context",
-                "size": 272000
-              }
-            }
-          ],
-          "context_over_200k": {
-            "input": 4,
-            "output": 18,
-            "cache_read": 0.4
-          }
+          "cache_write": 2.5
         },
         "limit": {
           "context": 1050000,
@@ -1299,12 +1375,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "bothub",
+        "provider": "bumo",
         "id": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
         "cost": {
-          "input": 0.2677,
-          "output": 1.6064
+          "input": 0.212,
+          "output": 1.272,
+          "cache_read": 0.0212,
+          "cache_write": 0.265,
+          "tiers": [
+            {
+              "input": 0.424,
+              "output": 1.908,
+              "cache_read": 0.0424,
+              "cache_write": 0.53,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.424,
+            "output": 1.908,
+            "cache_read": 0.0424,
+            "cache_write": 0.53
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1315,14 +1411,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "ai-router",
+        "provider": "github-copilot",
         "id": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
         "cost": {
-          "input": 1,
-          "output": 6,
-          "cache_read": 0.1,
-          "cache_write": 1.25
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write": 0.25,
+          "tiers": [
+            {
+              "input": 0.4,
+              "output": 1.8,
+              "cache_read": 0.04,
+              "cache_write": 0.5,
+              "tier": {
+                "type": "context",
+                "size": 200000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.4,
+            "output": 1.8,
+            "cache_read": 0.04,
+            "cache_write": 0.5
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1392,12 +1506,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "bothub",
+        "provider": "bumo",
         "id": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
         "cost": {
-          "input": 0.2677,
-          "output": 1.6064
+          "input": 0.212,
+          "output": 1.272,
+          "cache_read": 0.0212,
+          "cache_write": 0.265,
+          "tiers": [
+            {
+              "input": 0.424,
+              "output": 1.908,
+              "cache_read": 0.0424,
+              "cache_write": 0.53,
+              "tier": {
+                "type": "context",
+                "size": 272000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.424,
+            "output": 1.908,
+            "cache_read": 0.0424,
+            "cache_write": 0.53
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1408,14 +1542,32 @@
         "lastUpdated": "2026-07-09"
       },
       {
-        "provider": "ai-router",
+        "provider": "github-copilot",
         "id": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
         "cost": {
-          "input": 1,
-          "output": 6,
-          "cache_read": 0.1,
-          "cache_write": 1.25
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write": 0.25,
+          "tiers": [
+            {
+              "input": 0.4,
+              "output": 1.8,
+              "cache_read": 0.04,
+              "cache_write": 0.5,
+              "tier": {
+                "type": "context",
+                "size": 200000
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 0.4,
+            "output": 1.8,
+            "cache_read": 0.04,
+            "cache_write": 0.5
+          }
         },
         "limit": {
           "context": 1050000,
@@ -1572,20 +1724,20 @@
         "lastUpdated": "2026-10-07"
       },
       {
-        "provider": "dothoosh",
+        "provider": "bumo",
         "id": "claude-haiku-5-5",
         "name": "Claude Haiku 5.5",
         "cost": {
-          "input": 0.128336,
-          "output": 0.64167,
-          "cache_read": 0.012837,
-          "cache_write": 0.16042,
+          "input": 0.106,
+          "output": 0.53,
+          "cache_read": 0.0106,
+          "cache_write": 0.1325,
           "tiers": [
             {
-              "input": 0.64167,
-              "output": 3.208337,
-              "cache_read": 0.064168,
-              "cache_write": 0.802086,
+              "input": 0.53,
+              "output": 2.65,
+              "cache_read": 0.053,
+              "cache_write": 0.6625,
               "tier": {
                 "type": "context",
                 "size": 100000
@@ -1601,20 +1753,20 @@
         "lastUpdated": "2026-10-07"
       },
       {
-        "provider": "ruapi",
+        "provider": "opencode-go",
         "id": "claude-haiku-5-5",
         "name": "Claude Haiku 5.5",
         "cost": {
-          "input": 0.12,
-          "output": 0.6,
-          "cache_read": 0.012,
-          "cache_write": 0.15,
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125,
           "tiers": [
             {
-              "input": 0.6,
-              "output": 3,
-              "cache_read": 0.06,
-              "cache_write": 0.75,
+              "input": 0.5,
+              "output": 2.5,
+              "cache_read": 0.05,
+              "cache_write": 0.625,
               "tier": {
                 "type": "context",
                 "size": 100000
@@ -1680,20 +1832,20 @@
         "lastUpdated": "2026-10-07"
       },
       {
-        "provider": "dothoosh",
+        "provider": "bumo",
         "id": "claude-haiku-5-5",
         "name": "Claude Haiku 5.5",
         "cost": {
-          "input": 0.128336,
-          "output": 0.64167,
-          "cache_read": 0.012837,
-          "cache_write": 0.16042,
+          "input": 0.106,
+          "output": 0.53,
+          "cache_read": 0.0106,
+          "cache_write": 0.1325,
           "tiers": [
             {
-              "input": 0.64167,
-              "output": 3.208337,
-              "cache_read": 0.064168,
-              "cache_write": 0.802086,
+              "input": 0.53,
+              "output": 2.65,
+              "cache_read": 0.053,
+              "cache_write": 0.6625,
               "tier": {
                 "type": "context",
                 "size": 100000
@@ -1709,20 +1861,20 @@
         "lastUpdated": "2026-10-07"
       },
       {
-        "provider": "ruapi",
+        "provider": "opencode-go",
         "id": "claude-haiku-5-5",
         "name": "Claude Haiku 5.5",
         "cost": {
-          "input": 0.12,
-          "output": 0.6,
-          "cache_read": 0.012,
-          "cache_write": 0.15,
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write": 0.125,
           "tiers": [
             {
-              "input": 0.6,
-              "output": 3,
-              "cache_read": 0.06,
-              "cache_write": 0.75,
+              "input": 0.5,
+              "output": 2.5,
+              "cache_read": 0.05,
+              "cache_write": 0.625,
               "tier": {
                 "type": "context",
                 "size": 100000
@@ -1792,17 +1944,17 @@
         "lastUpdated": "2026-08-22"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tokenharbor",
         "id": "deepseek-v4-pro",
         "name": "DeepSeek V4 Pro",
         "cost": {
-          "input": 1.694002,
-          "output": 5.082003,
-          "cache_read": 0.056467
+          "input": 1.32,
+          "output": 3.96,
+          "cache_read": 0.132
         },
         "limit": {
-          "context": 1048576,
-          "output": 393216
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-04-24",
         "lastUpdated": "2026-04-24"
@@ -1862,17 +2014,17 @@
         "lastUpdated": "2026-08-22"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tokenharbor",
         "id": "deepseek-v4-pro",
         "name": "DeepSeek V4 Pro",
         "cost": {
-          "input": 1.694002,
-          "output": 5.082003,
-          "cache_read": 0.056467
+          "input": 1.32,
+          "output": 3.96,
+          "cache_read": 0.132
         },
         "limit": {
-          "context": 1048576,
-          "output": 393216
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-04-24",
         "lastUpdated": "2026-04-24"
@@ -1915,13 +2067,13 @@
         "lastUpdated": "2026-10-17"
       },
       {
-        "provider": "kimchi",
+        "provider": "huawei-maas",
         "id": "deepseek-v4.1-flash",
-        "name": "DeepSeek-V4.1-Flash",
+        "name": "DeepSeek V4.1 Flash",
         "cost": {
-          "input": 0.3,
-          "output": 1.2,
-          "cache_read": 0.006
+          "input": 0.29985,
+          "output": 1.1994,
+          "cache_read": 0.02999
         },
         "limit": {
           "context": 1000000,
@@ -1931,17 +2083,17 @@
         "lastUpdated": "2026-09-10"
       },
       {
-        "provider": "ezkielyna",
+        "provider": "tokenharbor",
         "id": "deepseek-v4.1-flash",
         "name": "DeepSeek V4.1 Flash",
         "cost": {
-          "input": 0.04,
-          "output": 0.16,
-          "cache_read": 0.0054
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.0015
         },
         "limit": {
-          "context": 1000000,
-          "output": 384000
+          "context": 1048576,
+          "output": 128000
         },
         "releaseDate": "2026-09-10",
         "lastUpdated": "2026-09-10"
@@ -1984,13 +2136,13 @@
         "lastUpdated": "2026-10-17"
       },
       {
-        "provider": "kimchi",
+        "provider": "huawei-maas",
         "id": "deepseek-v4.1-flash",
-        "name": "DeepSeek-V4.1-Flash",
+        "name": "DeepSeek V4.1 Flash",
         "cost": {
-          "input": 0.3,
-          "output": 1.2,
-          "cache_read": 0.006
+          "input": 0.29985,
+          "output": 1.1994,
+          "cache_read": 0.02999
         },
         "limit": {
           "context": 1000000,
@@ -2000,17 +2152,17 @@
         "lastUpdated": "2026-09-10"
       },
       {
-        "provider": "ezkielyna",
+        "provider": "tokenharbor",
         "id": "deepseek-v4.1-flash",
         "name": "DeepSeek V4.1 Flash",
         "cost": {
-          "input": 0.04,
-          "output": 0.16,
-          "cache_read": 0.0054
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.0015
         },
         "limit": {
-          "context": 1000000,
-          "output": 384000
+          "context": 1048576,
+          "output": 128000
         },
         "releaseDate": "2026-09-10",
         "lastUpdated": "2026-09-10"
@@ -2176,14 +2328,13 @@
         "lastUpdated": "2026-05-07"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "abacus",
         "id": "gemini-3.1-flash-lite",
-        "name": "gemini-3.1-flash-lite",
+        "name": "Gemini 3.1 Flash Lite",
         "cost": {
           "input": 0.25,
           "output": 1.5,
-          "cache_read": 0.025,
-          "input_audio": 0.5
+          "cache_read": 0.025
         },
         "limit": {
           "context": 1048576,
@@ -2193,18 +2344,18 @@
         "lastUpdated": "2026-05-07"
       },
       {
-        "provider": "google-vertex",
+        "provider": "cortecs",
         "id": "gemini-3.1-flash-lite",
         "name": "Gemini 3.1 Flash Lite",
         "cost": {
-          "input": 0.25,
-          "output": 1.5,
+          "input": 0.272,
+          "output": 1.631,
           "cache_read": 0.025,
-          "input_audio": 0.5
+          "cache_write": 0.082
         },
         "limit": {
           "context": 1048576,
-          "output": 65536
+          "output": 65535
         },
         "releaseDate": "2026-05-07",
         "lastUpdated": "2026-05-07"
@@ -2249,13 +2400,13 @@
         "lastUpdated": "2026-07-21"
       },
       {
-        "provider": "dothoosh",
+        "provider": "opper",
         "id": "gemini-3.5-flash-lite",
         "name": "Gemini 3.5 Flash Lite",
         "cost": {
-          "input": 0.385001,
-          "output": 3.208337,
-          "cache_read": 0.038502
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03
         },
         "limit": {
           "context": 1048576,
@@ -2265,10 +2416,14 @@
         "lastUpdated": "2026-07-21"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "abacus",
         "id": "gemini-3.5-flash-lite",
         "name": "Gemini 3.5 Flash Lite",
-        "cost": null,
+        "cost": {
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03
+        },
         "limit": {
           "context": 1048576,
           "output": 65536
@@ -2356,13 +2511,13 @@
         "lastUpdated": "2026-10-13"
       },
       {
-        "provider": "dothoosh",
+        "provider": "github-copilot",
         "id": "gemini-4-argon",
         "name": "Gemini 4 Argon",
         "cost": {
-          "input": 2.566667,
-          "output": 12.833336,
-          "cache_read": 0.128336
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.2
         },
         "limit": {
           "context": 1048576,
@@ -2372,13 +2527,13 @@
         "lastUpdated": "2026-10-13"
       },
       {
-        "provider": "venice",
+        "provider": "tokenharbor",
         "id": "gemini-4-argon",
         "name": "Gemini 4 Argon",
         "cost": {
-          "input": 5,
-          "output": 25,
-          "cache_read": 0.25
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.2
         },
         "limit": {
           "context": 1000000,
@@ -2426,13 +2581,13 @@
         "lastUpdated": "2026-10-13"
       },
       {
-        "provider": "dothoosh",
+        "provider": "github-copilot",
         "id": "gemini-4-argon",
         "name": "Gemini 4 Argon",
         "cost": {
-          "input": 2.566667,
-          "output": 12.833336,
-          "cache_read": 0.128336
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.2
         },
         "limit": {
           "context": 1048576,
@@ -2442,13 +2597,13 @@
         "lastUpdated": "2026-10-13"
       },
       {
-        "provider": "venice",
+        "provider": "tokenharbor",
         "id": "gemini-4-argon",
         "name": "Gemini 4 Argon",
         "cost": {
-          "input": 5,
-          "output": 25,
-          "cache_read": 0.25
+          "input": 4,
+          "output": 20,
+          "cache_read": 0.2
         },
         "limit": {
           "context": 1000000,
@@ -2650,12 +2805,13 @@
         "lastUpdated": "2026-08-14"
       },
       {
-        "provider": "bothub",
+        "provider": "huawei-maas",
         "id": "glm-5.3",
         "name": "GLM-5.3",
         "cost": {
-          "input": 1.4243,
-          "output": 4.4765
+          "input": 1.1994,
+          "output": 4.1979,
+          "cache_read": 0.29985
         },
         "limit": {
           "context": 1000000,
@@ -2719,12 +2875,13 @@
         "lastUpdated": "2026-08-14"
       },
       {
-        "provider": "bothub",
+        "provider": "huawei-maas",
         "id": "glm-5.3",
         "name": "GLM-5.3",
         "cost": {
-          "input": 1.4243,
-          "output": 4.4765
+          "input": 1.1994,
+          "output": 4.1979,
+          "cache_read": 0.29985
         },
         "limit": {
           "context": 1000000,
@@ -2788,16 +2945,18 @@
         "lastUpdated": "2026-08-26"
       },
       {
-        "provider": "bothub",
+        "provider": "tokenharbor",
         "id": "glm-5.3-flash",
-        "name": "GLM-5.3-Flash",
+        "name": "GLM 5.3 Flash",
         "cost": {
-          "input": 0.1566,
-          "output": 0.522
+          "input": 0.15,
+          "output": 0.5,
+          "cache_read": 0.03,
+          "cache_write": 0
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-08-26",
         "lastUpdated": "2026-08-26"
@@ -2857,16 +3016,18 @@
         "lastUpdated": "2026-08-26"
       },
       {
-        "provider": "bothub",
+        "provider": "tokenharbor",
         "id": "glm-5.3-flash",
-        "name": "GLM-5.3-Flash",
+        "name": "GLM 5.3 Flash",
         "cost": {
-          "input": 0.1566,
-          "output": 0.522
+          "input": 0.15,
+          "output": 0.5,
+          "cache_read": 0.03,
+          "cache_write": 0
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-08-26",
         "lastUpdated": "2026-08-26"
@@ -2926,13 +3087,13 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "glm-5.4",
         "name": "GLM-5.4",
         "cost": {
-          "input": 1.19773,
-          "output": 4.192057,
-          "cache_read": 0.299433
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26
         },
         "limit": {
           "context": 1000000,
@@ -2996,13 +3157,13 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "glm-5.4",
         "name": "GLM-5.4",
         "cost": {
-          "input": 1.19773,
-          "output": 4.192057,
-          "cache_read": 0.299433
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26
         },
         "limit": {
           "context": 1000000,
@@ -3051,12 +3212,13 @@
         "lastUpdated": "2025-11-25"
       },
       {
-        "provider": "aihubmix",
+        "provider": "azure",
         "id": "gpt-image-1.5",
         "name": "GPT-Image-1.5",
         "cost": {
           "input": 5,
-          "output": 10
+          "output": 10,
+          "cache_read": 1.25
         },
         "limit": {
           "context": 0,
@@ -3066,13 +3228,12 @@
         "lastUpdated": "2025-11-25"
       },
       {
-        "provider": "azure",
+        "provider": "aihubmix",
         "id": "gpt-image-1.5",
         "name": "GPT-Image-1.5",
         "cost": {
           "input": 5,
-          "output": 10,
-          "cache_read": 1.25
+          "output": 10
         },
         "limit": {
           "context": 0,
@@ -3118,18 +3279,6 @@
         "lastUpdated": "2026-04-21"
       },
       {
-        "provider": "azure-cognitive-services",
-        "id": "gpt-image-2",
-        "name": "GPT-Image-2",
-        "cost": null,
-        "limit": {
-          "context": 0,
-          "output": 0
-        },
-        "releaseDate": "2026-04-21",
-        "lastUpdated": "2026-04-21"
-      },
-      {
         "provider": "kenari",
         "id": "gpt-image-2",
         "name": "GPT-Image-2",
@@ -3137,6 +3286,18 @@
         "limit": {
           "context": 272000,
           "output": 16384
+        },
+        "releaseDate": "2026-04-21",
+        "lastUpdated": "2026-04-21"
+      },
+      {
+        "provider": "azure-cognitive-services",
+        "id": "gpt-image-2",
+        "name": "GPT-Image-2",
+        "cost": null,
+        "limit": {
+          "context": 0,
+          "output": 0
         },
         "releaseDate": "2026-04-21",
         "lastUpdated": "2026-04-21"
@@ -3199,14 +3360,10 @@
         "lastUpdated": "2026-09-08"
       },
       {
-        "provider": "aihubmix",
+        "provider": "azure",
         "id": "gpt-image-2.5-flare",
         "name": "GPT Image 2.5 Flare",
-        "cost": {
-          "input": 5,
-          "output": 10,
-          "cache_read": 1.25
-        },
+        "cost": null,
         "limit": {
           "context": 0,
           "output": 0
@@ -3215,10 +3372,14 @@
         "lastUpdated": "2026-09-08"
       },
       {
-        "provider": "azure",
+        "provider": "aihubmix",
         "id": "gpt-image-2.5-flare",
         "name": "GPT Image 2.5 Flare",
-        "cost": null,
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
         "limit": {
           "context": 0,
           "output": 0
@@ -3262,14 +3423,10 @@
         "lastUpdated": "2026-09-08"
       },
       {
-        "provider": "aihubmix",
+        "provider": "azure",
         "id": "gpt-image-2.5-sunburst",
         "name": "GPT Image 2.5 Sunburst",
-        "cost": {
-          "input": 5,
-          "output": 10,
-          "cache_read": 1.25
-        },
+        "cost": null,
         "limit": {
           "context": 0,
           "output": 0
@@ -3278,10 +3435,14 @@
         "lastUpdated": "2026-09-08"
       },
       {
-        "provider": "azure",
+        "provider": "aihubmix",
         "id": "gpt-image-2.5-sunburst",
         "name": "GPT Image 2.5 Sunburst",
-        "cost": null,
+        "cost": {
+          "input": 5,
+          "output": 10,
+          "cache_read": 1.25
+        },
         "limit": {
           "context": 0,
           "output": 0
@@ -3449,23 +3610,7 @@
         "lastUpdated": "2026-09-21"
       },
       {
-        "provider": "cheapaimodel",
-        "id": "grok-4.7",
-        "name": "Grok 4.7",
-        "cost": {
-          "input": 0.199588,
-          "output": 0.598764,
-          "cache_read": 0.049897
-        },
-        "limit": {
-          "context": 500000,
-          "output": 500000
-        },
-        "releaseDate": "2026-09-21",
-        "lastUpdated": "2026-09-21"
-      },
-      {
-        "provider": "opencode",
+        "provider": "github-copilot",
         "id": "grok-4.7",
         "name": "Grok 4.7",
         "cost": {
@@ -3491,7 +3636,24 @@
         },
         "limit": {
           "context": 500000,
-          "output": 500000
+          "input": 372000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-21",
+        "lastUpdated": "2026-09-21"
+      },
+      {
+        "provider": "tokenharbor",
+        "id": "grok-4.7",
+        "name": "Grok 4.7",
+        "cost": {
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.5
+        },
+        "limit": {
+          "context": 500000,
+          "output": 128000
         },
         "releaseDate": "2026-09-21",
         "lastUpdated": "2026-09-21"
@@ -3550,23 +3712,7 @@
         "lastUpdated": "2026-09-21"
       },
       {
-        "provider": "cheapaimodel",
-        "id": "grok-4.7",
-        "name": "Grok 4.7",
-        "cost": {
-          "input": 0.199588,
-          "output": 0.598764,
-          "cache_read": 0.049897
-        },
-        "limit": {
-          "context": 500000,
-          "output": 500000
-        },
-        "releaseDate": "2026-09-21",
-        "lastUpdated": "2026-09-21"
-      },
-      {
-        "provider": "opencode",
+        "provider": "github-copilot",
         "id": "grok-4.7",
         "name": "Grok 4.7",
         "cost": {
@@ -3592,7 +3738,24 @@
         },
         "limit": {
           "context": 500000,
-          "output": 500000
+          "input": 372000,
+          "output": 128000
+        },
+        "releaseDate": "2026-09-21",
+        "lastUpdated": "2026-09-21"
+      },
+      {
+        "provider": "tokenharbor",
+        "id": "grok-4.7",
+        "name": "Grok 4.7",
+        "cost": {
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.5
+        },
+        "limit": {
+          "context": 500000,
+          "output": 128000
         },
         "releaseDate": "2026-09-21",
         "lastUpdated": "2026-09-21"
@@ -3636,26 +3799,29 @@
         "lastUpdated": "2026-07-06"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "hy3",
         "name": "Hy3",
-        "cost": null,
+        "cost": {
+          "input": 0.1543,
+          "output": 0.6286,
+          "cache_read": 0.0154
+        },
         "limit": {
-          "context": 256000,
-          "input": 192000,
+          "context": 196608,
           "output": 128000
         },
         "releaseDate": "2026-07-06",
         "lastUpdated": "2026-07-06"
       },
       {
-        "provider": "concentrate",
+        "provider": "tencent-tokenhub",
         "id": "hy3",
         "name": "Hy3",
         "cost": {
-          "input": 0.14,
-          "output": 0.58,
-          "cache_read": 0.035
+          "input": 0.132,
+          "output": 0.528,
+          "cache_read": 0.033
         },
         "limit": {
           "context": 256000,
@@ -3704,26 +3870,29 @@
         "lastUpdated": "2026-07-06"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "hy3",
         "name": "Hy3",
-        "cost": null,
+        "cost": {
+          "input": 0.1543,
+          "output": 0.6286,
+          "cache_read": 0.0154
+        },
         "limit": {
-          "context": 256000,
-          "input": 192000,
+          "context": 196608,
           "output": 128000
         },
         "releaseDate": "2026-07-06",
         "lastUpdated": "2026-07-06"
       },
       {
-        "provider": "concentrate",
+        "provider": "tencent-tokenhub",
         "id": "hy3",
         "name": "Hy3",
         "cost": {
-          "input": 0.14,
-          "output": 0.58,
-          "cache_read": 0.035
+          "input": 0.132,
+          "output": 0.528,
+          "cache_read": 0.033
         },
         "limit": {
           "context": 256000,
@@ -3772,13 +3941,13 @@
         "lastUpdated": "2026-11-04"
       },
       {
-        "provider": "nan",
+        "provider": "kenari",
         "id": "hy4",
         "name": "Hy4",
         "cost": {
-          "input": 1.170936,
-          "output": 3.511404,
-          "cache_read": 0.058968
+          "input": 0.3429,
+          "output": 1.2,
+          "cache_read": 0.0343
         },
         "limit": {
           "context": 1048576,
@@ -3789,13 +3958,13 @@
         "lastUpdated": "2026-11-04"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "hy4",
         "name": "Hy4",
         "cost": {
-          "input": 0.898298,
-          "output": 2.694894,
-          "cache_read": 0.044915
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -3844,13 +4013,13 @@
         "lastUpdated": "2026-11-04"
       },
       {
-        "provider": "nan",
+        "provider": "kenari",
         "id": "hy4",
         "name": "Hy4",
         "cost": {
-          "input": 1.170936,
-          "output": 3.511404,
-          "cache_read": 0.058968
+          "input": 0.3429,
+          "output": 1.2,
+          "cache_read": 0.0343
         },
         "limit": {
           "context": 1048576,
@@ -3861,13 +4030,13 @@
         "lastUpdated": "2026-11-04"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "hy4",
         "name": "Hy4",
         "cost": {
-          "input": 0.898298,
-          "output": 2.694894,
-          "cache_read": 0.044915
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -3916,13 +4085,13 @@
         "lastUpdated": "2026-11-30"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "hy4-flash",
         "name": "Hy4 flash",
         "cost": {
-          "input": 0.074858,
-          "output": 0.299433,
-          "cache_read": 0.002994
+          "input": 0.07142857,
+          "output": 0.28571429,
+          "cache_read": 0.00428571
         },
         "limit": {
           "context": 1048576,
@@ -3933,13 +4102,13 @@
         "lastUpdated": "2026-11-16"
       },
       {
-        "provider": "vivgrid",
+        "provider": "tencent-tokenhub",
         "id": "hy4-flash",
         "name": "Hy4 flash",
         "cost": {
           "input": 0.07,
           "output": 0.281,
-          "cache_read": 0.01
+          "cache_read": 0.003
         },
         "limit": {
           "context": 1048576,
@@ -3988,13 +4157,13 @@
         "lastUpdated": "2026-11-30"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "hy4-flash",
         "name": "Hy4 flash",
         "cost": {
-          "input": 0.074858,
-          "output": 0.299433,
-          "cache_read": 0.002994
+          "input": 0.07142857,
+          "output": 0.28571429,
+          "cache_read": 0.00428571
         },
         "limit": {
           "context": 1048576,
@@ -4005,13 +4174,13 @@
         "lastUpdated": "2026-11-16"
       },
       {
-        "provider": "vivgrid",
+        "provider": "tencent-tokenhub",
         "id": "hy4-flash",
         "name": "Hy4 flash",
         "cost": {
           "input": 0.07,
           "output": 0.281,
-          "cache_read": 0.01
+          "cache_read": 0.003
         },
         "limit": {
           "context": 1048576,
@@ -4060,13 +4229,13 @@
         "lastUpdated": "2026-08-28"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "hy4-preview",
         "name": "Hy4 preview",
         "cost": {
-          "input": 0.898298,
-          "output": 2.694894,
-          "cache_read": 0.044915
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -4077,13 +4246,13 @@
         "lastUpdated": "2026-08-28"
       },
       {
-        "provider": "vancine",
+        "provider": "edenai",
         "id": "hy4-preview",
         "name": "Hy4 preview",
         "cost": {
-          "input": 0.67,
-          "output": 2,
-          "cache_read": 0.034
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -4132,13 +4301,13 @@
         "lastUpdated": "2026-08-28"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "hy4-preview",
         "name": "Hy4 preview",
         "cost": {
-          "input": 0.898298,
-          "output": 2.694894,
-          "cache_read": 0.044915
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -4149,13 +4318,13 @@
         "lastUpdated": "2026-08-28"
       },
       {
-        "provider": "vancine",
+        "provider": "edenai",
         "id": "hy4-preview",
         "name": "Hy4 preview",
         "cost": {
-          "input": 0.67,
-          "output": 2,
-          "cache_read": 0.034
+          "input": 0.834,
+          "output": 2.501,
+          "cache_read": 0.042
         },
         "limit": {
           "context": 1048576,
@@ -4318,7 +4487,7 @@
         "lastUpdated": "2026-07-16"
       },
       {
-        "provider": "kimchi",
+        "provider": "github-copilot",
         "id": "kimi-k3",
         "name": "Kimi K3",
         "cost": {
@@ -4327,24 +4496,25 @@
           "cache_read": 0.3
         },
         "limit": {
-          "context": 262144,
-          "output": 60000
+          "context": 1048576,
+          "output": 1048576
         },
         "releaseDate": "2026-07-16",
         "lastUpdated": "2026-07-16"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tokenharbor",
         "id": "kimi-k3",
         "name": "Kimi K3",
         "cost": {
-          "input": 3.850003,
-          "output": 19.250002,
-          "cache_read": 0.385001
+          "input": 3,
+          "output": 15,
+          "cache_read": 0.3,
+          "cache_write": 3
         },
         "limit": {
-          "context": 1048576,
-          "output": 1048576
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-07-16",
         "lastUpdated": "2026-07-16"
@@ -4388,7 +4558,7 @@
         "lastUpdated": "2026-07-16"
       },
       {
-        "provider": "kimchi",
+        "provider": "github-copilot",
         "id": "kimi-k3",
         "name": "Kimi K3",
         "cost": {
@@ -4397,24 +4567,25 @@
           "cache_read": 0.3
         },
         "limit": {
-          "context": 262144,
-          "output": 60000
+          "context": 1048576,
+          "output": 1048576
         },
         "releaseDate": "2026-07-16",
         "lastUpdated": "2026-07-16"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tokenharbor",
         "id": "kimi-k3",
         "name": "Kimi K3",
         "cost": {
-          "input": 3.850003,
-          "output": 19.250002,
-          "cache_read": 0.385001
+          "input": 3,
+          "output": 15,
+          "cache_read": 0.3,
+          "cache_write": 3
         },
         "limit": {
-          "context": 1048576,
-          "output": 1048576
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-07-16",
         "lastUpdated": "2026-07-16"
@@ -4458,29 +4629,31 @@
         "lastUpdated": "2026-10-23"
       },
       {
-        "provider": "kimchi",
+        "provider": "tokenharbor",
         "id": "kimi-k3.1-pro",
         "name": "Kimi K3.1 Pro",
         "cost": {
           "input": 2,
           "output": 10,
-          "cache_read": 0.2
+          "cache_read": 0.2,
+          "cache_write": 2
         },
         "limit": {
-          "context": 1048576,
-          "output": 131072
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-10-23",
         "lastUpdated": "2026-10-23"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tencent-tokenhub",
         "id": "kimi-k3.1-pro",
         "name": "Kimi K3.1 Pro",
         "cost": {
-          "input": 2.566667,
-          "output": 12.833334,
-          "cache_read": 0.256667
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "cache_write": 2
         },
         "limit": {
           "context": 1048576,
@@ -4528,29 +4701,31 @@
         "lastUpdated": "2026-10-23"
       },
       {
-        "provider": "kimchi",
+        "provider": "tokenharbor",
         "id": "kimi-k3.1-pro",
         "name": "Kimi K3.1 Pro",
         "cost": {
           "input": 2,
           "output": 10,
-          "cache_read": 0.2
+          "cache_read": 0.2,
+          "cache_write": 2
         },
         "limit": {
-          "context": 1048576,
-          "output": 131072
+          "context": 1000000,
+          "output": 128000
         },
         "releaseDate": "2026-10-23",
         "lastUpdated": "2026-10-23"
       },
       {
-        "provider": "dothoosh",
+        "provider": "tencent-tokenhub",
         "id": "kimi-k3.1-pro",
         "name": "Kimi K3.1 Pro",
         "cost": {
-          "input": 2.566667,
-          "output": 12.833334,
-          "cache_read": 0.256667
+          "input": 2,
+          "output": 10,
+          "cache_read": 0.2,
+          "cache_write": 2
         },
         "limit": {
           "context": 1048576,
@@ -4689,17 +4864,17 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "nan",
+        "provider": "tokenharbor",
         "id": "mimo-v2.6-flash",
-        "name": "MiMo-V2.6-Flash",
+        "name": "MiMo V2.6 Flash",
         "cost": {
-          "input": 0.19656,
-          "output": 0.39312,
-          "cache_read": 0.0039312
+          "input": 0.14,
+          "output": 0.28,
+          "cache_read": 0.0028
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-09-22",
         "lastUpdated": "2026-09-22"
@@ -4758,17 +4933,17 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "nan",
+        "provider": "tokenharbor",
         "id": "mimo-v2.6-flash",
-        "name": "MiMo-V2.6-Flash",
+        "name": "MiMo V2.6 Flash",
         "cost": {
-          "input": 0.19656,
-          "output": 0.39312,
-          "cache_read": 0.0039312
+          "input": 0.14,
+          "output": 0.28,
+          "cache_read": 0.0028
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-09-22",
         "lastUpdated": "2026-09-22"
@@ -4827,17 +5002,17 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "xiaomi-token-plan-cn",
+        "provider": "tokenharbor",
         "id": "mimo-v2.6-pro",
-        "name": "MiMo-V2.6-Pro",
+        "name": "MiMo V2.6 Pro",
         "cost": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0
+          "input": 0.435,
+          "output": 0.87,
+          "cache_read": 0.0036
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-09-22",
         "lastUpdated": "2026-09-22"
@@ -4896,17 +5071,17 @@
         "lastUpdated": "2026-09-22"
       },
       {
-        "provider": "xiaomi-token-plan-cn",
+        "provider": "tokenharbor",
         "id": "mimo-v2.6-pro",
-        "name": "MiMo-V2.6-Pro",
+        "name": "MiMo V2.6 Pro",
         "cost": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0
+          "input": 0.435,
+          "output": 0.87,
+          "cache_read": 0.0036
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-09-22",
         "lastUpdated": "2026-09-22"
@@ -4965,45 +5140,45 @@
         "lastUpdated": "2026-06-01"
       },
       {
-        "provider": "kimchi",
+        "provider": "opper",
         "id": "minimax-m3",
-        "name": "MiniMax M3",
+        "name": "MiniMax-M3",
         "cost": {
-          "input": 0.3,
-          "output": 1.2,
-          "cache_read": 0.06
+          "input": 0.6,
+          "output": 2.4,
+          "cache_read": 0.12,
+          "tiers": [
+            {
+              "input": 1.2,
+              "output": 4.8,
+              "cache_read": 0.24,
+              "tier": {
+                "type": "context",
+                "size": 524288
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 1.2,
+            "output": 4.8,
+            "cache_read": 0.24
+          }
         },
         "limit": {
-          "context": 1048576,
-          "output": 524288
+          "context": 1000000,
+          "output": 131072
         },
         "releaseDate": "2026-06-01",
         "lastUpdated": "2026-06-01"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "minimax-m3",
         "name": "MiniMax-M3",
         "cost": {
-          "input": 0.31527479,
-          "output": 1.26109917,
-          "cache_read": 0.06305496,
-          "tiers": [
-            {
-              "input": 0.63054959,
-              "output": 2.52219835,
-              "cache_read": 0.12610992,
-              "tier": {
-                "type": "context",
-                "size": 512000
-              }
-            }
-          ],
-          "context_over_200k": {
-            "input": 0.63054959,
-            "output": 2.52219835,
-            "cache_read": 0.12610992
-          }
+          "input": 0.36,
+          "output": 1.42857143,
+          "cache_read": 0.06857143
         },
         "limit": {
           "context": 1048576,
@@ -5066,45 +5241,45 @@
         "lastUpdated": "2026-06-01"
       },
       {
-        "provider": "kimchi",
+        "provider": "opper",
         "id": "minimax-m3",
-        "name": "MiniMax M3",
+        "name": "MiniMax-M3",
         "cost": {
-          "input": 0.3,
-          "output": 1.2,
-          "cache_read": 0.06
+          "input": 0.6,
+          "output": 2.4,
+          "cache_read": 0.12,
+          "tiers": [
+            {
+              "input": 1.2,
+              "output": 4.8,
+              "cache_read": 0.24,
+              "tier": {
+                "type": "context",
+                "size": 524288
+              }
+            }
+          ],
+          "context_over_200k": {
+            "input": 1.2,
+            "output": 4.8,
+            "cache_read": 0.24
+          }
         },
         "limit": {
-          "context": 1048576,
-          "output": 524288
+          "context": 1000000,
+          "output": 131072
         },
         "releaseDate": "2026-06-01",
         "lastUpdated": "2026-06-01"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "minimax-m3",
         "name": "MiniMax-M3",
         "cost": {
-          "input": 0.31527479,
-          "output": 1.26109917,
-          "cache_read": 0.06305496,
-          "tiers": [
-            {
-              "input": 0.63054959,
-              "output": 2.52219835,
-              "cache_read": 0.12610992,
-              "tier": {
-                "type": "context",
-                "size": 512000
-              }
-            }
-          ],
-          "context_over_200k": {
-            "input": 0.63054959,
-            "output": 2.52219835,
-            "cache_read": 0.12610992
-          }
+          "input": 0.36,
+          "output": 1.42857143,
+          "cache_read": 0.06857143
         },
         "limit": {
           "context": 1048576,
@@ -5151,9 +5326,9 @@
         "lastUpdated": "2026-10-19"
       },
       {
-        "provider": "kimchi",
+        "provider": "tokenharbor",
         "id": "minimax-m3.1-flash",
-        "name": "MiniMax M3.1 Flash",
+        "name": "Minimax M3.1 Flash",
         "cost": {
           "input": 0.15,
           "output": 0.6,
@@ -5161,19 +5336,19 @@
         },
         "limit": {
           "context": 1000000,
-          "output": 524288
+          "output": 128000
         },
         "releaseDate": "2026-10-19",
         "lastUpdated": "2026-10-19"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "minimax-m3.1-flash",
         "name": "MiniMax-M3.1-Flash",
         "cost": {
-          "input": 0.149716,
-          "output": 0.598865,
-          "cache_read": 0.014972
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.015
         },
         "limit": {
           "context": 1000000,
@@ -5220,9 +5395,9 @@
         "lastUpdated": "2026-10-19"
       },
       {
-        "provider": "kimchi",
+        "provider": "tokenharbor",
         "id": "minimax-m3.1-flash",
-        "name": "MiniMax M3.1 Flash",
+        "name": "Minimax M3.1 Flash",
         "cost": {
           "input": 0.15,
           "output": 0.6,
@@ -5230,19 +5405,19 @@
         },
         "limit": {
           "context": 1000000,
-          "output": 524288
+          "output": 128000
         },
         "releaseDate": "2026-10-19",
         "lastUpdated": "2026-10-19"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "minimax-m3.1-flash",
         "name": "MiniMax-M3.1-Flash",
         "cost": {
-          "input": 0.149716,
-          "output": 0.598865,
-          "cache_read": 0.014972
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.015
         },
         "limit": {
           "context": 1000000,
@@ -5289,13 +5464,13 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "minimax-m4",
         "name": "MiniMax-M4",
         "cost": {
-          "input": 0.749235,
-          "output": 2.996938,
-          "cache_read": 0.044954
+          "input": 0.9143,
+          "output": 3.43,
+          "cache_read": 0.0571
         },
         "limit": {
           "context": 1000000,
@@ -5305,17 +5480,17 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "venice",
+        "provider": "tencent-tokenhub",
         "id": "minimax-m4",
-        "name": "MiniMax M4",
+        "name": "MiniMax-M4",
         "cost": {
-          "input": 1,
-          "output": 3.875,
-          "cache_read": 0.0625
+          "input": 0.8,
+          "output": 3.1,
+          "cache_read": 0.05
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 262144
         },
         "releaseDate": "2026-12-03",
         "lastUpdated": "2026-12-03"
@@ -5358,13 +5533,13 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "kenari",
         "id": "minimax-m4",
         "name": "MiniMax-M4",
         "cost": {
-          "input": 0.749235,
-          "output": 2.996938,
-          "cache_read": 0.044954
+          "input": 0.9143,
+          "output": 3.43,
+          "cache_read": 0.0571
         },
         "limit": {
           "context": 1000000,
@@ -5374,17 +5549,17 @@
         "lastUpdated": "2026-12-03"
       },
       {
-        "provider": "venice",
+        "provider": "tencent-tokenhub",
         "id": "minimax-m4",
-        "name": "MiniMax M4",
+        "name": "MiniMax-M4",
         "cost": {
-          "input": 1,
-          "output": 3.875,
-          "cache_read": 0.0625
+          "input": 0.8,
+          "output": 3.1,
+          "cache_read": 0.05
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 262144
         },
         "releaseDate": "2026-12-03",
         "lastUpdated": "2026-12-03"
@@ -5427,6 +5602,22 @@
         "lastUpdated": "2026-08-05"
       },
       {
+        "provider": "meta",
+        "id": "muse-spark-1.2-contributor",
+        "name": "Muse Spark 1.2 Contributor",
+        "cost": {
+          "input": 0.1,
+          "output": 0.2,
+          "cache_read": 0.002
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-08-05",
+        "lastUpdated": "2026-08-05"
+      },
+      {
         "provider": "concentrate",
         "id": "muse-spark-1.2-contributor",
         "name": "Muse Spark 1.2",
@@ -5441,22 +5632,6 @@
         },
         "releaseDate": "2026-08-05",
         "lastUpdated": "2026-08-05"
-      },
-      {
-        "provider": "llmgateway",
-        "id": "muse-spark-1.2-contributor",
-        "name": "Muse Spark 1.2 Contributor",
-        "cost": {
-          "input": 0.1,
-          "output": 0.2,
-          "cache_read": 0.002
-        },
-        "limit": {
-          "context": 1048576,
-          "output": 1048576
-        },
-        "releaseDate": "2026-08-06",
-        "lastUpdated": "2026-08-06"
       }
     ]
   },
@@ -5496,6 +5671,22 @@
         "lastUpdated": "2026-08-05"
       },
       {
+        "provider": "meta",
+        "id": "muse-spark-1.2-contributor",
+        "name": "Muse Spark 1.2 Contributor",
+        "cost": {
+          "input": 0.1,
+          "output": 0.2,
+          "cache_read": 0.002
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-08-05",
+        "lastUpdated": "2026-08-05"
+      },
+      {
         "provider": "concentrate",
         "id": "muse-spark-1.2-contributor",
         "name": "Muse Spark 1.2",
@@ -5510,22 +5701,6 @@
         },
         "releaseDate": "2026-08-05",
         "lastUpdated": "2026-08-05"
-      },
-      {
-        "provider": "llmgateway",
-        "id": "muse-spark-1.2-contributor",
-        "name": "Muse Spark 1.2 Contributor",
-        "cost": {
-          "input": 0.1,
-          "output": 0.2,
-          "cache_read": 0.002
-        },
-        "limit": {
-          "context": 1048576,
-          "output": 1048576
-        },
-        "releaseDate": "2026-08-06",
-        "lastUpdated": "2026-08-06"
       }
     ]
   },
@@ -5565,6 +5740,22 @@
         "lastUpdated": "2026-09-02"
       },
       {
+        "provider": "meta",
+        "id": "muse-spark-1.3-contributor",
+        "name": "Muse Spark 1.3 Contributor",
+        "cost": {
+          "input": 0.1,
+          "output": 0.2,
+          "cache_read": 0.002
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-09-02",
+        "lastUpdated": "2026-09-02"
+      },
+      {
         "provider": "bothub",
         "id": "muse-spark-1.3-contributor",
         "name": "Muse Spark 1.3 Contributor",
@@ -5575,22 +5766,6 @@
         "limit": {
           "context": 1048576,
           "output": 943718
-        },
-        "releaseDate": "2026-09-02",
-        "lastUpdated": "2026-09-02"
-      },
-      {
-        "provider": "llmgateway",
-        "id": "muse-spark-1.3-contributor",
-        "name": "Muse Spark 1.3 Contributor",
-        "cost": {
-          "input": 0.1,
-          "output": 0.2,
-          "cache_read": 0.002
-        },
-        "limit": {
-          "context": 1048576,
-          "output": 1048576
         },
         "releaseDate": "2026-09-02",
         "lastUpdated": "2026-09-02"
@@ -5633,6 +5808,22 @@
         "lastUpdated": "2026-09-02"
       },
       {
+        "provider": "meta",
+        "id": "muse-spark-1.3-contributor",
+        "name": "Muse Spark 1.3 Contributor",
+        "cost": {
+          "input": 0.1,
+          "output": 0.2,
+          "cache_read": 0.002
+        },
+        "limit": {
+          "context": 1048576,
+          "output": 131072
+        },
+        "releaseDate": "2026-09-02",
+        "lastUpdated": "2026-09-02"
+      },
+      {
         "provider": "bothub",
         "id": "muse-spark-1.3-contributor",
         "name": "Muse Spark 1.3 Contributor",
@@ -5643,22 +5834,6 @@
         "limit": {
           "context": 1048576,
           "output": 943718
-        },
-        "releaseDate": "2026-09-02",
-        "lastUpdated": "2026-09-02"
-      },
-      {
-        "provider": "llmgateway",
-        "id": "muse-spark-1.3-contributor",
-        "name": "Muse Spark 1.3 Contributor",
-        "cost": {
-          "input": 0.1,
-          "output": 0.2,
-          "cache_read": 0.002
-        },
-        "limit": {
-          "context": 1048576,
-          "output": 1048576
         },
         "releaseDate": "2026-09-02",
         "lastUpdated": "2026-09-02"
@@ -5822,19 +5997,7 @@
         "lastUpdated": "2026-06-02"
       },
       {
-        "provider": "sap-ai-core",
-        "id": "qwen3.7-plus",
-        "name": "Qwen3.7 Plus",
-        "cost": null,
-        "limit": {
-          "context": 1000000,
-          "output": 131072
-        },
-        "releaseDate": "2026-06-02",
-        "lastUpdated": "2026-06-02"
-      },
-      {
-        "provider": "alibaba-token-plan",
+        "provider": "alibaba-token-plan-cn",
         "id": "qwen3.7-plus",
         "name": "Qwen3.7 Plus",
         "cost": {
@@ -5846,6 +6009,23 @@
         "limit": {
           "context": 1000000,
           "output": 65536
+        },
+        "releaseDate": "2026-06-02",
+        "lastUpdated": "2026-06-02"
+      },
+      {
+        "provider": "alibaba-coding-plan-cn",
+        "id": "qwen3.7-plus",
+        "name": "Qwen3.7 Plus",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 131072
         },
         "releaseDate": "2026-06-02",
         "lastUpdated": "2026-06-02"
@@ -5907,19 +6087,7 @@
         "lastUpdated": "2026-06-02"
       },
       {
-        "provider": "sap-ai-core",
-        "id": "qwen3.7-plus",
-        "name": "Qwen3.7 Plus",
-        "cost": null,
-        "limit": {
-          "context": 1000000,
-          "output": 131072
-        },
-        "releaseDate": "2026-06-02",
-        "lastUpdated": "2026-06-02"
-      },
-      {
-        "provider": "alibaba-token-plan",
+        "provider": "alibaba-token-plan-cn",
         "id": "qwen3.7-plus",
         "name": "Qwen3.7 Plus",
         "cost": {
@@ -5931,6 +6099,23 @@
         "limit": {
           "context": 1000000,
           "output": 65536
+        },
+        "releaseDate": "2026-06-02",
+        "lastUpdated": "2026-06-02"
+      },
+      {
+        "provider": "alibaba-coding-plan-cn",
+        "id": "qwen3.7-plus",
+        "name": "Qwen3.7 Plus",
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 131072
         },
         "releaseDate": "2026-06-02",
         "lastUpdated": "2026-06-02"
@@ -5974,6 +6159,23 @@
         "lastUpdated": "2026-08-26"
       },
       {
+        "provider": "tokenharbor",
+        "id": "qwen3.8-flash",
+        "name": "Qwen3.8 Flash",
+        "cost": {
+          "input": 0.15,
+          "output": 0.47,
+          "cache_read": 0.016,
+          "cache_write": 0.2
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-08-26",
+        "lastUpdated": "2026-08-26"
+      },
+      {
         "provider": "nan",
         "id": "qwen3.8-flash",
         "name": "Qwen3.8 Flash",
@@ -5984,23 +6186,6 @@
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
-        },
-        "releaseDate": "2026-08-26",
-        "lastUpdated": "2026-08-26"
-      },
-      {
-        "provider": "alibaba-token-plan",
-        "id": "qwen3.8-flash",
-        "name": "Qwen3.8 Flash",
-        "cost": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0,
-          "cache_write": 0
-        },
-        "limit": {
-          "context": 1000000,
           "output": 131072
         },
         "releaseDate": "2026-08-26",
@@ -6045,6 +6230,23 @@
         "lastUpdated": "2026-08-26"
       },
       {
+        "provider": "tokenharbor",
+        "id": "qwen3.8-flash",
+        "name": "Qwen3.8 Flash",
+        "cost": {
+          "input": 0.15,
+          "output": 0.47,
+          "cache_read": 0.016,
+          "cache_write": 0.2
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-08-26",
+        "lastUpdated": "2026-08-26"
+      },
+      {
         "provider": "nan",
         "id": "qwen3.8-flash",
         "name": "Qwen3.8 Flash",
@@ -6055,23 +6257,6 @@
         },
         "limit": {
           "context": 1048576,
-          "output": 131072
-        },
-        "releaseDate": "2026-08-26",
-        "lastUpdated": "2026-08-26"
-      },
-      {
-        "provider": "alibaba-token-plan",
-        "id": "qwen3.8-flash",
-        "name": "Qwen3.8 Flash",
-        "cost": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0,
-          "cache_write": 0
-        },
-        "limit": {
-          "context": 1000000,
           "output": 131072
         },
         "releaseDate": "2026-08-26",
@@ -6116,29 +6301,33 @@
         "lastUpdated": "2026-08-03"
       },
       {
-        "provider": "teamorouter",
+        "provider": "tokenharbor",
         "id": "qwen3.8-max",
         "name": "Qwen3.8 Max",
         "cost": {
-          "input": 1.7143,
-          "output": 5.1429,
-          "cache_read": 0.2143,
-          "cache_write": 2.1429
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.25,
+          "cache_write": 2.5
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-08-03",
         "lastUpdated": "2026-08-03"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "opper",
         "id": "qwen3.8-max",
         "name": "Qwen3.8 Max",
-        "cost": null,
+        "cost": {
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.25
+        },
         "limit": {
-          "context": 1000000,
+          "context": 983616,
           "output": 131072
         },
         "releaseDate": "2026-08-03",
@@ -6183,29 +6372,33 @@
         "lastUpdated": "2026-08-03"
       },
       {
-        "provider": "teamorouter",
+        "provider": "tokenharbor",
         "id": "qwen3.8-max",
         "name": "Qwen3.8 Max",
         "cost": {
-          "input": 1.7143,
-          "output": 5.1429,
-          "cache_read": 0.2143,
-          "cache_write": 2.1429
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.25,
+          "cache_write": 2.5
         },
         "limit": {
           "context": 1000000,
-          "output": 131072
+          "output": 128000
         },
         "releaseDate": "2026-08-03",
         "lastUpdated": "2026-08-03"
       },
       {
-        "provider": "sap-ai-core",
+        "provider": "opper",
         "id": "qwen3.8-max",
         "name": "Qwen3.8 Max",
-        "cost": null,
+        "cost": {
+          "input": 2,
+          "output": 6,
+          "cache_read": 0.25
+        },
         "limit": {
-          "context": 1000000,
+          "context": 983616,
           "output": 131072
         },
         "releaseDate": "2026-08-03",
@@ -6250,7 +6443,24 @@
         "lastUpdated": "2026-11-16"
       },
       {
-        "provider": "alibaba-token-plan",
+        "provider": "tokenharbor",
+        "id": "qwen4-max",
+        "name": "Qwen4 Max",
+        "cost": {
+          "input": 1.5,
+          "output": 4.5,
+          "cache_read": 0.075,
+          "cache_write": 1.875
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-16",
+        "lastUpdated": "2026-11-16"
+      },
+      {
+        "provider": "alibaba-token-plan-cn",
         "id": "qwen4-max",
         "name": "Qwen4 Max",
         "cost": {
@@ -6259,22 +6469,6 @@
         },
         "limit": {
           "context": 1000000,
-          "output": 262144
-        },
-        "releaseDate": "2026-11-16",
-        "lastUpdated": "2026-11-16"
-      },
-      {
-        "provider": "empiriolabs",
-        "id": "qwen4-max",
-        "name": "Qwen4 Max",
-        "cost": {
-          "input": 1.5,
-          "output": 4.5,
-          "cache_read": 0.075
-        },
-        "limit": {
-          "context": 983616,
           "output": 262144
         },
         "releaseDate": "2026-11-16",
@@ -6319,7 +6513,24 @@
         "lastUpdated": "2026-11-16"
       },
       {
-        "provider": "alibaba-token-plan",
+        "provider": "tokenharbor",
+        "id": "qwen4-max",
+        "name": "Qwen4 Max",
+        "cost": {
+          "input": 1.5,
+          "output": 4.5,
+          "cache_read": 0.075,
+          "cache_write": 1.875
+        },
+        "limit": {
+          "context": 1000000,
+          "output": 128000
+        },
+        "releaseDate": "2026-11-16",
+        "lastUpdated": "2026-11-16"
+      },
+      {
+        "provider": "alibaba-token-plan-cn",
         "id": "qwen4-max",
         "name": "Qwen4 Max",
         "cost": {
@@ -6328,22 +6539,6 @@
         },
         "limit": {
           "context": 1000000,
-          "output": 262144
-        },
-        "releaseDate": "2026-11-16",
-        "lastUpdated": "2026-11-16"
-      },
-      {
-        "provider": "empiriolabs",
-        "id": "qwen4-max",
-        "name": "Qwen4 Max",
-        "cost": {
-          "input": 1.5,
-          "output": 4.5,
-          "cache_read": 0.075
-        },
-        "limit": {
-          "context": 983616,
           "output": 262144
         },
         "releaseDate": "2026-11-16",
@@ -6388,13 +6583,13 @@
         "lastUpdated": "2026-11-30"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "step-5",
         "name": "Step 5",
         "cost": {
-          "input": 1.048928,
-          "output": 2.996938,
-          "cache_read": 0.104893
+          "input": 1,
+          "output": 2.7,
+          "cache_read": 0.1
         },
         "limit": {
           "context": 1000000,
@@ -6459,13 +6654,13 @@
         "lastUpdated": "2026-11-30"
       },
       {
-        "provider": "tencent-token-plan",
+        "provider": "tencent-tokenhub",
         "id": "step-5",
         "name": "Step 5",
         "cost": {
-          "input": 1.048928,
-          "output": 2.996938,
-          "cache_read": 0.104893
+          "input": 1,
+          "output": 2.7,
+          "cache_read": 0.1
         },
         "limit": {
           "context": 1000000,
@@ -6634,21 +6829,6 @@
         "lastUpdated": "2024-01-25"
       },
       {
-        "provider": "sap-ai-core",
-        "id": "text-embedding-3-small",
-        "name": "text-embedding-3-small",
-        "cost": {
-          "input": 0.02,
-          "output": 0
-        },
-        "limit": {
-          "context": 8191,
-          "output": 1536
-        },
-        "releaseDate": "2024-01-25",
-        "lastUpdated": "2024-01-25"
-      },
-      {
         "provider": "azure-cognitive-services",
         "id": "text-embedding-3-small",
         "name": "text-embedding-3-small",
@@ -6658,6 +6838,21 @@
         },
         "limit": {
           "context": 8192,
+          "output": 1536
+        },
+        "releaseDate": "2024-01-25",
+        "lastUpdated": "2024-01-25"
+      },
+      {
+        "provider": "sap-ai-core",
+        "id": "text-embedding-3-small",
+        "name": "text-embedding-3-small",
+        "cost": {
+          "input": 0.02,
+          "output": 0
+        },
+        "limit": {
+          "context": 8191,
           "output": 1536
         },
         "releaseDate": "2024-01-25",
@@ -6700,21 +6895,6 @@
         "lastUpdated": "2024-01-25"
       },
       {
-        "provider": "sap-ai-core",
-        "id": "text-embedding-3-small",
-        "name": "text-embedding-3-small",
-        "cost": {
-          "input": 0.02,
-          "output": 0
-        },
-        "limit": {
-          "context": 8191,
-          "output": 1536
-        },
-        "releaseDate": "2024-01-25",
-        "lastUpdated": "2024-01-25"
-      },
-      {
         "provider": "azure-cognitive-services",
         "id": "text-embedding-3-small",
         "name": "text-embedding-3-small",
@@ -6724,6 +6904,21 @@
         },
         "limit": {
           "context": 8192,
+          "output": 1536
+        },
+        "releaseDate": "2024-01-25",
+        "lastUpdated": "2024-01-25"
+      },
+      {
+        "provider": "sap-ai-core",
+        "id": "text-embedding-3-small",
+        "name": "text-embedding-3-small",
+        "cost": {
+          "input": 0.02,
+          "output": 0
+        },
+        "limit": {
+          "context": 8191,
           "output": 1536
         },
         "releaseDate": "2024-01-25",
