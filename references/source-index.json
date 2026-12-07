@@ -119,122 +119,6 @@
       "caveat": "Fetch each provider endpoint separately. The catalog proves Pi metadata only, not account entitlement or successful inference."
     },
     {
-      "id": "pi-dev-openai-codex-catalog",
-      "provider": "Pi.dev",
-      "purpose": "Official Pi catalog for OpenAI Codex model IDs, limits, prices, and thinking levels.",
-      "scope": [
-        "models",
-        "pricing",
-        "limits",
-        "effort"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://pi.dev/api/models/providers/openai-codex",
-      "access": {
-        "primary": "http-json",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Pi metadata is separate from OpenAI/ChatGPT entitlement, Codex quota, and CLIProxyAPI gateway access."
-    },
-    {
-      "id": "pi-dev-anthropic-catalog",
-      "provider": "Pi.dev",
-      "purpose": "Official Pi catalog for Anthropic model IDs, limits, prices, and thinking levels.",
-      "scope": [
-        "models",
-        "pricing",
-        "limits",
-        "effort"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://pi.dev/api/models/providers/anthropic",
-      "access": {
-        "primary": "http-json",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Pi metadata is separate from Anthropic subscription/API entitlement, quota, and CLIProxyAPI gateway access."
-    },
-    {
-      "id": "pi-dev-google-catalog",
-      "provider": "Pi.dev",
-      "purpose": "Official Pi catalog for Google model IDs, limits, prices, and thinking levels.",
-      "scope": [
-        "models",
-        "pricing",
-        "limits",
-        "effort"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://pi.dev/api/models/providers/google",
-      "access": {
-        "primary": "http-json",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Pi metadata is separate from Google/Antigravity entitlement, work-unit quota, and CLIProxyAPI gateway access."
-    },
-    {
-      "id": "pi-dev-opencode-go-catalog",
-      "provider": "Pi.dev",
-      "purpose": "Official Pi catalog for OpenCode Go model IDs, limits, prices, and thinking levels.",
-      "scope": [
-        "models",
-        "pricing",
-        "limits",
-        "effort"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://pi.dev/api/models/providers/opencode-go",
-      "access": {
-        "primary": "http-json",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Pi metadata is separate from OpenCode Go subscription entitlement, allowance, inference, and CLIProxyAPI gateway access."
-    },
-    {
       "id": "pi-dev-provider-index",
       "provider": "Pi.dev",
       "purpose": "Provider index for discovering catalog endpoints.",
@@ -476,117 +360,6 @@
       },
       "refresh": "every-run",
       "caveat": "Published allowance ceilings are not observed remaining quota; plan and usage windows must be recorded separately."
-    },
-    {
-      "id": "opencode-models-api",
-      "provider": "OpenCode Console",
-      "purpose": "Official OpenCode model-list API for direct Console models, including temporary free models such as Tinsel Alpha Free.",
-      "scope": [
-        "models",
-        "pricing",
-        "limits",
-        "plans"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://opencode.ai/inference/v1/models",
-      "access": {
-        "primary": "http-json",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "optional workspace key"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Direct OpenCode Console catalog is a different billing and route domain from OpenCode Go and CLIProxyAPI; catalog presence does not prove region eligibility or inference."
-    },
-    {
-      "id": "opencode-console-models",
-      "provider": "OpenCode Console",
-      "purpose": "Official model and pricing page for Console prices, free-model conditions, privacy, and regional availability.",
-      "scope": [
-        "models",
-        "pricing",
-        "plans"
-      ],
-      "evidenceType": "official_pricing",
-      "url": "https://opencode.ai/docs/console/models",
-      "access": {
-        "primary": "http-html",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "every-run",
-      "caveat": "Tinsel Alpha Free is temporary and region-limited; free pricing is not a permanent quota or a CLIProxyAPI entitlement."
-    },
-    {
-      "id": "opencode-console-api-models",
-      "provider": "OpenCode Console",
-      "purpose": "Official API documentation for authenticated model-list responses and workspace-scoped model visibility.",
-      "scope": [
-        "models",
-        "entitlement"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://opencode.ai/docs/console/api/models",
-      "access": {
-        "primary": "http-html",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "none"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "on-api-change",
-      "caveat": "The documented API response is not evidence that the current local account or region can use every listed model."
-    },
-    {
-      "id": "opencode-console-api-inference",
-      "provider": "OpenCode Console",
-      "purpose": "Official OpenCode inference API documentation and endpoint/protocol mapping.",
-      "scope": [
-        "models",
-        "limits"
-      ],
-      "evidenceType": "official_catalog",
-      "url": "https://opencode.ai/docs/console/api/inference/",
-      "access": {
-        "primary": "http-html",
-        "fallback": [
-          "firecrawl-local",
-          "agent-reach"
-        ],
-        "auth": "workspace key"
-      },
-      "verification": {
-        "status": "verified",
-        "checkedAt": "2026-12-06",
-        "method": "bounded HTTP GET",
-        "httpStatus": 200
-      },
-      "refresh": "on-api-change",
-      "caveat": "Inference support and successful requests must be probed separately and are not established by the public catalog."
     },
     {
       "id": "cliproxyapi-user-api-docs",
@@ -2025,6 +1798,233 @@
       },
       "refresh": "never",
       "caveat": "A 404 is not evidence that no model list exists; it only rules out this public URL. No claim is drawn from it."
+    },
+    {
+      "id": "pi-dev-openai-codex-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for OpenAI Codex model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/openai-codex",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from OpenAI/ChatGPT entitlement, Codex quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-anthropic-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for Anthropic model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/anthropic",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from Anthropic subscription/API entitlement, quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-google-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for Google model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/google",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from Google/Antigravity entitlement, work-unit quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-opencode-go-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for OpenCode Go model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/opencode-go",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from OpenCode Go subscription entitlement, allowance, inference, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "opencode-models-api",
+      "provider": "OpenCode Console",
+      "purpose": "Official OpenCode model-list API for direct Console models, including temporary free models such as Tinsel Alpha Free.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/inference/v1/models",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "optional workspace key"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Direct OpenCode Console catalog is a different billing and route domain from OpenCode Go and CLIProxyAPI; catalog presence does not prove region eligibility or inference."
+    },
+    {
+      "id": "opencode-console-models",
+      "provider": "OpenCode Console",
+      "purpose": "Official model and pricing page for Console prices, free-model conditions, privacy, and regional availability.",
+      "scope": [
+        "models",
+        "pricing",
+        "plans"
+      ],
+      "evidenceType": "official_pricing",
+      "url": "https://opencode.ai/docs/console/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Tinsel Alpha Free is temporary and region-limited; free pricing is not a permanent quota or a CLIProxyAPI entitlement."
+    },
+    {
+      "id": "opencode-console-api-models",
+      "provider": "OpenCode Console",
+      "purpose": "Official API documentation for authenticated model-list responses and workspace-scoped model visibility.",
+      "scope": [
+        "models",
+        "entitlement"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "The documented API response is not evidence that the current local account or region can use every listed model."
+    },
+    {
+      "id": "opencode-console-api-inference",
+      "provider": "OpenCode Console",
+      "purpose": "Official OpenCode inference API documentation and endpoint/protocol mapping.",
+      "scope": [
+        "models",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/inference/",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "workspace key"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Inference support and successful requests must be probed separately and are not established by the public catalog."
     },
     {
       "id": "opencode-console-api",

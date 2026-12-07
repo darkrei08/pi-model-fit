@@ -7,7 +7,7 @@ Read-only checkpoint before a real Pi session reload. This report closes reload-
 | Item | Value |
 | --- | --- |
 | Snapshot time (UTC) | 2026-11-30T15:59:49Z |
-| Repository | `/root/git/personale/pi.dev/pi-model-fit` |
+| Repository | `<pi-model-fit>` |
 | Branch | `feat/orchestrated-task-completion-20261125` |
 | `HEAD` | `b855ca17d4456262c4e25af352358d548313e81a` (`chore(memory): sync engram cache after preflight fix`) |
 | Tracking state | `origin/feat/orchestrated-task-completion-20261125`, ahead 2 |

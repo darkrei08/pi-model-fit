@@ -16,7 +16,7 @@ Baseline at sweep time: `HEAD` `986aed5` on `feat/orchestrated-task-completion-2
 
 - `eca1c28 docs(model-fit): record independent fast-anything verification` is an ancestor of `origin/main` and records the verifier PASS (L8).
 - `dbdb30a feat(perf): add read-only fast-anything profiling` exists on branch `perf/fast-anything-integration` (unmerged, never pushed) and contains `scripts/fast-anything.mjs`, `scripts/fast-anything.test.mjs` and `reports/2026-11-22-fast-anything-scan.md`. It is cited as the worktree commit, not as merged work.
-- Live host still matches L4: `fast-anything --version` -> `fast-anything 0.7.0`, `rustc --version` -> `rustc 1.88.0`, `fast-anything` entry present in `/root/.pi/agent/mcp.json`.
+- Live host still matches L4: `fast-anything --version` -> `fast-anything 0.7.0`, `rustc --version` -> `rustc 1.88.0`, `fast-anything` entry present in `~/.pi/agent/mcp.json`.
 
 `odd/tasks/full-subscription-fit-20261122.md` (T2, was `in_progress`)
 
@@ -43,7 +43,7 @@ Baseline at sweep time: `HEAD` `986aed5` on `feat/orchestrated-task-completion-2
 
 `odd/tasks/complete-model-research-and-canonical-fit-20261122.md` (T6, was `in_progress`)
 
-- `git -C /root/git/personale/dotenv status --short` still lists `setup_env.sh`, `pi/agent/extensions/model-preflight.mjs` and `pi/agent/extensions/model-preflight.test.mjs` as modified, so the two fixes recorded as blocked in L10/L11 are still uncommitted. The row now reads `blocked` with that command and reason instead of an indefinite `in_progress`.
+- `git -C <dotenv> status --short` still lists `setup_env.sh`, `pi/agent/extensions/model-preflight.mjs` and `pi/agent/extensions/model-preflight.test.mjs` as modified, so the two fixes recorded as blocked in L10/L11 are still uncommitted. The row now reads `blocked` with that command and reason instead of an indefinite `in_progress`.
 
 ## Not swept
 
