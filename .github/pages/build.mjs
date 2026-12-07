@@ -171,6 +171,10 @@ function modelsPage(data) {
   const evidence = document.querySelector("#filter-evidence");
   const free = document.querySelector("#filter-free");
   const count = document.querySelector("#filter-count");
+  const pickPanel = document.querySelector("#pick-panel");
+  const pickList = document.querySelector("#pick-list");
+  const pickCount = document.querySelector("#pick-count");
+  const picked = new Set((new URLSearchParams(location.search).get("pick") || "").split(",").filter(Boolean));
   const state = new URLSearchParams(location.search);
 
   search.value = state.get("q") || "";
@@ -178,15 +182,20 @@ function modelsPage(data) {
   evidence.value = state.get("evidence") || "";
   free.checked = state.get("free") === "1";
 
+  for (const box of pickList.querySelectorAll("input")) box.checked = picked.has(box.value);
+  if (picked.size > 0) pickPanel.open = true;
+  pickCount.textContent = picked.size === 0 ? "none selected" : picked.size + " selected";
+
   function apply() {
     const q = search.value.trim().toLowerCase();
     let shown = 0;
     for (const row of rows) {
       const okQuery = !q || row.dataset.route.toLowerCase().includes(q) || row.dataset.provider.toLowerCase().includes(q);
       const okProvider = !provider.value || row.dataset.provider === provider.value;
+      const okPicked = picked.size === 0 || picked.has(row.dataset.route);
       const okEvidence = !evidence.value || row.dataset.evidence === evidence.value;
       const okFree = !free.checked || row.dataset.free === "yes";
-      const visible = okQuery && okProvider && okEvidence && okFree;
+      const visible = okQuery && okProvider && okEvidence && okFree && okPicked;
       row.hidden = !visible;
       if (visible) shown += 1;
     }
@@ -195,6 +204,7 @@ function modelsPage(data) {
     if (q) next.set("q", search.value.trim());
     if (provider.value) next.set("provider", provider.value);
     if (evidence.value) next.set("evidence", evidence.value);
+    if (picked.size > 0) next.set("pick", [...picked].join(","));
     if (free.checked) next.set("free", "1");
     const query = next.toString();
     history.replaceState(null, "", query ? "?" + query : location.pathname);
@@ -226,12 +236,38 @@ function modelsPage(data) {
   });
 
   for (const control of [search, provider, evidence, free]) control.addEventListener("input", apply);
+
+  pickList.addEventListener("change", (event) => {
+    const box = event.target.closest("input[type=checkbox]");
+    if (!box) return;
+    if (box.checked) picked.add(box.value); else picked.delete(box.value);
+    pickCount.textContent = picked.size === 0 ? "none selected" : picked.size + " selected";
+    apply();
+  });
+  const bulk = (test) => {
+    picked.clear();
+    for (const box of pickList.querySelectorAll("input")) {
+      const row = rows.find((candidate) => candidate.dataset.route === box.value);
+      box.checked = Boolean(row && test(row));
+      if (box.checked) picked.add(box.value);
+    }
+    pickCount.textContent = picked.size === 0 ? "none selected" : picked.size + " selected";
+    apply();
+  };
+  document.querySelector("#pick-measured").addEventListener("click", () => bulk((row) => row.dataset.bench !== "-1"));
+  document.querySelector("#pick-free").addEventListener("click", () => bulk((row) => row.dataset.free === "yes"));
+  document.querySelector("#pick-none").addEventListener("click", () => bulk(() => false));
   document.querySelector("#filter-reset").addEventListener("click", () => {
-    search.value = ""; provider.value = ""; evidence.value = ""; free.checked = false; apply(); search.focus();
+    search.value = ""; provider.value = ""; evidence.value = ""; free.checked = false;
+    bulk(() => false); apply(); search.focus();
   });
   apply();
 })();
 </script>`;
+
+  const picker = data.routes
+    .map((row) => `<label class="pick"><input type="checkbox" value="${escapeHtml(row.route)}"> <span class="mono">${escapeHtml(row.id)}</span></label>`)
+    .join("\n");
 
   return page({
     title: "Models",
@@ -257,6 +293,17 @@ function modelsPage(data) {
   <button type="button" id="filter-reset">Reset</button>
   <span class="count" id="filter-count">${data.counts.routes} of ${data.counts.routes} routes</span>
 </div>
+
+<details class="picker" id="pick-panel">
+  <summary>Pick specific routes <span class="skip">(${data.counts.routes})</span></summary>
+  <div class="pick-actions">
+    <button type="button" id="pick-measured">Measured only</button>
+    <button type="button" id="pick-free">Free only</button>
+    <button type="button" id="pick-none">Clear selection</button>
+    <span class="count" id="pick-count">none selected</span>
+  </div>
+  <div class="pick-list" id="pick-list">${picker}</div>
+</details>
 
 <div class="table-wrap">
 <table id="models">

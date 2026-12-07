@@ -156,6 +156,21 @@ td.mono, .mono { font-family: var(--mono); font-size: .84em; letter-spacing: -.0
 .flash .why { grid-column: 2 / -1; color: var(--ink-soft); font-size: .84rem; }
 .flash .badge { justify-self: end; }
 
+/* The picker: a checkbox per route, collapsed until used, scrollable so 100 rows stay usable. */
+.picker { margin: 0 0 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.picker > summary { cursor: pointer; padding: .6rem .9rem; font-size: .84rem; color: var(--ink-soft); list-style-position: inside; }
+.picker > summary:hover { color: var(--ink); }
+.picker[open] > summary { border-bottom: 1px solid var(--rule); color: var(--ink); }
+.pick-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem .9rem; border-bottom: 1px solid var(--rule); }
+.pick-actions button { font: inherit; font-size: .8rem; padding: .3rem .65rem; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 8px; cursor: pointer; }
+.pick-actions button:hover { color: var(--ink); border-color: var(--ink-faint); }
+.pick-actions .count { margin-left: auto; padding: 0; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .05rem .9rem; padding: .7rem .9rem .9rem; max-height: 15rem; overflow: auto; }
+.pick { display: flex; align-items: center; gap: .45rem; font-size: .8rem; color: var(--ink-soft); cursor: pointer; padding: .12rem .2rem; border-radius: 6px; }
+.pick:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); }
+.pick input { accent-color: var(--accent); width: .9rem; height: .9rem; flex: none; }
+.pick .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 footer.site { border-top: 1px solid var(--rule); background: var(--surface); }
 footer.site .inner { max-width: 1240px; margin: 0 auto; padding: 1.6rem var(--gutter) 2.4rem; color: var(--ink-faint); font-size: .84rem; display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; align-items: baseline; }
 footer.site a { color: var(--ink-soft); }

@@ -95,6 +95,15 @@ test("the sources page lists every registered source and its verification state"
   assert.match(pages.sources, /harness not committed/, "the page must not imply a committed harness");
 });
 
+test("the picker offers one checkbox per route and survives a shareable URL", () => {
+  const boxes = [...pages.models.matchAll(/<label class="pick"><input type="checkbox" value="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(boxes.length, result.data.counts.routes, "every route needs a checkbox");
+  assert.equal(new Set(boxes).size, boxes.length, "a route must not appear twice in the picker");
+  for (const route of boxes) assert.ok(result.data.routes.some((row) => row.route === route), `unknown route ${route}`);
+  assert.match(pages.models, /id="pick-list"/);
+  assert.match(pages.models, /new URLSearchParams\(location\.search\)\.get\("pick"\)/);
+});
+
 test("the reports index lists every report and each page renders its markdown", () => {
   for (const report of result.data.reports) {
     assert.ok(pages.reports.includes(`${report.slice(0, -3)}.html`), `reports.html does not link ${report}`);
