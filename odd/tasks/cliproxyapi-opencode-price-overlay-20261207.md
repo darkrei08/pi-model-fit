@@ -111,3 +111,35 @@ diff; memoria del repo stack aggiornata con i modelli ancora sui default.
 Riporta: comandi eseguiti, status code, modello per modello cosa riporta ora
 /v1/models, e cio' che resta non verificato. Nessun push.
 ```
+
+## Log
+
+2026-12-07 applied in the gateway stack domain. The block is `api-keys.openai-compatibility`
+with `name: "opencode-go"`, not `opencode-compatibility` as this ticket wrote it, and the
+live config is `cliproxy-stack/data/cliproxy/gitstore/config/config.yaml`, not the
+`cliproxy-store` workspace checkout, which was 306 diff lines behind and still held a
+four-model allowlist.
+
+What the probe changed about the ticket's premise: `/v1/models` without a query string
+carries only `id`, `object`, `created`, `owned_by`, so it can never prove a limit. The
+gateway exposes limits on `/v1/models?client_version=pi`, where `max-context-length`
+becomes `context_window`. Before the change four models declared it and 35 did not, so Pi
+saw 272000 for 35 of 39 routes.
+
+Declared now: 37 of 38 routes carry `max-context-length` from
+`references/opencode-api/2026-12-06-models-overlay.json`; `go/beam-free` is removed;
+`go/hy4-preview` keeps the 272000 default because the official catalog publishes no
+window for it. `max_tokens` is absent on every route and the block has no output-token
+field, so the 16384 output default stands.
+
+Verification after `docker restart cliproxy-stack-cli-proxy-api-1`: `/v1/models?client_version=pi`
+answers 200 with 38 `go/*` routes, `go/deepseek-v4.1-flash` 1000000,
+`go/kimi-k3` 1048576, `go/beam-contributor` 1048576, no `go/beam-free`, and a
+`go/deepseek-v4.1-flash` chat completion answers 200. Pi needed
+`~/.pi/agent/cliproxyapi-models.json` removed before `pi --list-models` reported the new
+values, because the provider caches the catalog.
+
+Evidence: backup `data/cliproxy/backups/20261207T155625Z/config.yaml` (0600), config
+committed by the GitStore keeper as `cffa73e`, memory in `374a6ff` with ADR 0005.
+Not verified: the output ceiling, any route added upstream after 2026-12-06, and whether
+a Go Plus workspace exposes the per-model `go` block.

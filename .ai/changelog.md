@@ -38,3 +38,9 @@ The contract states that `.ai/` is authoritative and Engram is a cache, that evi
 - 2026-11-30: made `pi-extensible-workflows` the sole workflow scheduler and documented the fallback. Live `settings.json` now filters `gentle-ai.ts` and `workflow-autostart.mjs`; `docs/agents/workflow-precedence.md` records the precedence and the isolated-process fallback. `skill-parity.mjs` excludes the four local-only evidence/ODD files so the deployed skill remains identical at 236 files.
 
 - 2026-11-30: `preflight.mjs` now fails closed on cached evidence whose probe status is not `ok`. A fresh `unknown` snapshot no longer bypasses the `pi --list-models` probe; README and SKILL state the cache rule, with regression coverage in `scripts/preflight.test.mjs`.
+
+- 2026-12-07: retired the duplicated `odd/<slug>/tasks` mirror layout. 20 mirrors, 11 divergent, every divergent one an older snapshot of its flat spec; `scripts/skill-contract.test.mjs` now fails if the layout returns.
+
+- 2026-12-07: committed the 2026-12-06 gateway snapshot and its report, the newest evidence in the repository, which had been left untracked for a day.
+
+- 2026-12-07: the OpenCode Go limits landed in the gateway stack (`cffa73e`): 37 of 38 `go/*` routes declare the real `max-context-length`, `go/beam-free` is gone, and `/v1/models?client_version=pi` reports the real window. Pi needed `~/.pi/agent/cliproxyapi-models.json` removed before it saw the new values. The output ceiling stays at the 16384 default because the block has no output-token field.

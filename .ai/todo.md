@@ -10,9 +10,10 @@
 - [x] Backup restore drill cited (evidence owned by the gateway stack domain): 2026-11-25, `./scripts/backup-local.sh` then `./scripts/restore-drill.sh` in `cliproxy-stack`, exit 0, dump `data/backups/keeper-20261125T080251Z.dump`, restic snapshot `01fa0ff4` tagged `dump:20261125T080251Z` and present in `data/backups/restic-repo`. The drill script ships in `cliproxy-stack` commit `073123b`; this repository only records the result.
 - [x] The stale `.ai/` draft in `.worktrees/memory-and-research-contract` is resolved by the merge, not by reconciliation: the contract landed as `46a587a` on `docs/repo-memory-contract`, merged here by `7be1cfc`, and that branch never committed an `.ai/` tree. Its draft stays local scratch and does not re-enter this repository.
 
-- [ ] Apply the OpenCode price and limit overlay on the gateway stack: `odd/tasks/cliproxyapi-opencode-price-overlay-20261207.md`, branch `dev` of `cliproxy-stack`/`cliproxy-store`. Blocked on that domain, not on this repository. Done when `/v1/models` reports the real context per `go/*` route and `go/beam-free` is gone.
-- [ ] Confirm whether the gateway `openai-compatibility` block honours `max-context-length` at all; the ticket's check A2 is the only proof, and a silently ignored field is a documented failure rather than a pass.
+- [x] Apply the OpenCode price and limit overlay on the gateway stack: done 2026-12-07 in `cffa73e`. 37 of 38 `go/*` routes declare `max-context-length` from the 2026-12-06 overlay, `go/beam-free` is removed, `/v1/models?client_version=pi` reports the real window, and `pi --list-models` agrees once the provider cache is dropped. Evidence in `odd/tasks/cliproxyapi-opencode-price-overlay-20261207.md`; the remaining defaults are recorded in the store ADR 0005.
+- [x] Confirm whether the gateway `openai-compatibility` block honours `max-context-length`: yes, but only on `/v1/models?client_version=pi`, where it becomes `context_window`. The same block has no output-token field, so `max_tokens` stays absent and Pi keeps its 16384 default.
 - [ ] Establish whether the documented per-Go-model `go` block (`monthly_usage`, `limited_regions`, `zdr`, `training`) appears on a Go Plus workspace; it is absent on this Go workspace.
+- [ ] Declare `max-context-length` for any `go/*` route the official catalog adds after 2026-12-06; `go/hy4-preview` is the one route still on the 272000 default because the catalog publishes no window for it.
 
 ## Tech debt
 
