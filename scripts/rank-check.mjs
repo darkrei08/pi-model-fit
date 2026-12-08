@@ -6,7 +6,7 @@
 //   references/benchmarks/2026-11-21/summary.json    probe rows, level 4, route and effort pinned
 //   node scripts/inventory.mjs --json                live route list and current role assignments
 //   references/threshold-policy.json                 role floors
-//   references/gateway-sync/2026-11-21/catalog.json  route catalog and published prices
+//   newest references/gateway-sync/<date>/catalog.json  route catalog and published prices
 //   references/plan-allowances.json                  capacity allowances and peak prices
 //   references/model-observations.json               official benchmark rows, level 2
 //
@@ -14,7 +14,7 @@
 // per-task PASS/FAIL. The catalog of the same date supplies the declared effort
 // ladders; a live route's runtime context and max output win over the catalog.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
@@ -28,6 +28,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LADDER = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const idx = (level) => LADDER.indexOf(level);
 const json = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
+
+// The newest dated gateway snapshot. One resolver, so a refresh only adds a
+// directory and every consumer of the catalog moves with it.
+function newestGatewaySnapshot() {
+  const base = join(ROOT, "references/gateway-sync");
+  return readdirSync(base).filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort().at(-1);
+}
+const GATEWAY_SNAPSHOT = newestGatewaySnapshot();
 
 // Task class of each policy role, from matching-types.md: the probe task that is
 // decisive for the closest rubric type.
@@ -58,7 +66,7 @@ const policy = loadThresholdPolicy(join(ROOT, "references/threshold-policy.json"
 const summary = json("references/benchmarks/2026-11-21/summary.json");
 const allowances = json("references/plan-allowances.json");
 const observations = json("references/model-observations.json");
-const gateway = json("references/gateway-sync/2026-11-21/catalog.json");
+const gateway = JSON.parse(readFileSync(join(ROOT, "references/gateway-sync", GATEWAY_SNAPSHOT, "catalog.json"), "utf8"));
 const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts/inventory.mjs"), "--json"], { encoding: "utf8" }));
 const live = new Set(inventory.availableModels);
 const liveMeta = inventory.modelsMetadata;
