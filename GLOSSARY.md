@@ -61,3 +61,25 @@ _Avoid_: available, healthy, compatible
 **Evidence Dispute**:
 A recorded disagreement between an observed CLIProxyAPI state and a user-declared inventory, with the observed state winning for the current report.
 _Avoid_: conflict resolution, override
+
+## Effort intelligence
+
+**Executable Configuration**:
+One candidate unit: provider route, exact model, native reasoning effort, context configuration and harness profile that can actually be requested.
+_Avoid_: model score, model ranking
+
+**Effort Capability Registry**:
+The normalized reasoning controls a route supports (values, default, minimum, maximum, disableable, adaptive, explicit budget), each with its source and provenance.
+_Avoid_: effort list, effort map
+
+**Recommendation**:
+The chosen executable configuration with its alternatives, confidence and explanation, produced deterministically from dated evidence and an explicit policy.
+_Avoid_: best model, winner
+
+**Unknown**:
+A fact that was not observed. It is reported as unknown and never replaced by a default.
+_Avoid_: assumed, default
+
+**Unavailable**:
+A fact observed to be absent or unreachable at a stated date and source, such as a route with no live credential.
+_Avoid_: broken, missing
