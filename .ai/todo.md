@@ -4,9 +4,9 @@
 
 ## Open
 
-- [ ] `delivery` facet: record the effort a route's backend actually applied, so the 12 roles that now return `insufficient evidence` can be ranked. This is the #78 gap and the only blocker on the recommendation algorithm producing more than 3 assignments out of 15.
-- [ ] Universe gap: 106 of the 127 live routes have no row in `references/gateway-sync/2026-11-21` catalog. Refresh the snapshot or declare the missing routes unroutable.
-- [ ] Local `models.json` understates `openai-codex/gpt-6.1-sol` context at 272K against pi.dev's 500K (`node scripts/drift.mjs` exits 1).
+- [ ] `delivery` facet: the applied effort has no carrier (#92), so the open question is a schema decision: may the ranking accept the post-clamp sent value as a weaker, labeled state? Then #93 records it with request-log correlation.
+- [ ] Universe gap is 39 after #94: 32 `opencode-go/*` (outside any CLIProxyAPI snapshot), 5 workflow aliases, 2 needing an authenticated gateway read. Decide between an OpenCode Go snapshot or declaring them unroutable.
+- [ ] Apply the verified one-hunk drift fix (`openai-codex/gpt-6.1-sol` contextWindow 272000 -> 500000 in `~/.pi/agent/models.json`); the patch is verified in the note from #95 but the runtime file needs operator approval.
 - [ ] Apply the three assignments the algorithm can currently justify, and the 3 catalog rows with `maxOutput: null` or no price that block capacity checks.
 
 - [x] Populate and commit `.engram/chunks/` with `aimem sync`. Delivered in `6815a5c`: `.engram/manifest.json` and two chunk files are tracked, so a fresh clone rehydrates the cache contract.

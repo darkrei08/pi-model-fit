@@ -11,6 +11,17 @@ Why: effort was decided in one place with a hardcoded measurement date, and no n
 
 What to know next time: `node scripts/rank-check.mjs` is the truthful state of the map, and today it assigns 3 of 15 roles and returns `insufficient evidence` for 12. The binding gap is the `delivery` facet, nothing records the effort the backend actually applied. Two delegated runs produced notes that cited evidence ids which did not exist and read #83 loosely; both defects were caught only by grepping the note for its identifiers and re-reading the rule, so grep before committing a generated note.
 
+## 2026-12-08 - Map 91: the applied effort has no carrier
+
+Charted map #91 with four tickets and closed three in the same session.
+
+- #92 answered the blocking question: no existing signal records the reasoning effort a backend actually applied. Requested is logged three times, the post-clamp sent value twice, applied never. Only reasoning token counts come back, and they are a consequence, not a verdict. Probe-row verdicts: verified 0, clamped 0, unknown 159.
+- #94 adopted the 2026-12-06 gateway snapshot (100 validated rows) and made `scripts/rank-check.mjs` resolve the newest snapshot in one place. Universe gap 106 -> 39, verdicts unchanged at 3 assigned / 12 insufficient. 32 of the 39 are `opencode-go/*`, which no CLIProxyAPI snapshot can cover.
+- #95 swept the whole local registry: one drift, `openai-codex/gpt-6.1-sol` contextWindow 272000 against 500000. 272000 is the long-context price threshold, not a capability. Patch verified on a copy, not applied because the runtime file is operator-owned.
+- #93 is rescoped to record the sent value with request-log correlation, never labeled applied.
+
+What to know next time: naming a sent value "effective" is the trap in this area. Also the map's frontier changed shape: what remains is a schema decision (may the ranking accept a weaker, labeled sent state) rather than more measurement.
+
 ## 2026-11-30 — Release 0.4.11: hermetic report test
 
 The `v0.4.10` tag workflow failed at "Verify package": `scripts/report.test.mjs` expected `**GGA Configuration Source**: `.gga PROVIDER metadata``, but a clean GitHub checkout has no `.gga` (it is an untracked symlink to the local GGA profile), so the source resolved to `UNKNOWN` and npm publication plus GitHub Release never ran. Fixed by having the fixture write its own non-secret `PROVIDER` metadata beside the temporary Pi config, and by resolving that metadata from the Pi config directory first, the skill root second. Verified with a clean-checkout simulation (`git ls-files` copy, no `.gga`): report tests pass 4/4.
