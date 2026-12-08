@@ -3,6 +3,14 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-08 — Map 66 complete: effort intelligence contract
+
+Wayfinder map #66 closed all 24 child tickets. The deliverable is a contract, not settings: eight research notes under `references/research/2026-12-08-*.md` plus `scripts/rank-check.mjs`, covering comparison rows and forbidden comparisons (#82), the four-level confidence scale (#83), nine task classes (#84), effective token capacity and the 80% hard stop (#85), adaptive effort escalation (#86), pre-execution token estimation (#87), the 13-field role capability schema (#88), pricing and plan source precedence with 18 unpublishable fields (#89), and the deterministic recommendation algorithm (#90).
+
+Why: effort was decided in one place with a hardcoded measurement date, and no note said which evidence may move a recommendation. Now only a route-and-effort-pinned row can, which means only the 2026-11-21 probe rows (159 rows, 37 routes) qualify at level 4.
+
+What to know next time: `node scripts/rank-check.mjs` is the truthful state of the map, and today it assigns 3 of 15 roles and returns `insufficient evidence` for 12. The binding gap is the `delivery` facet, nothing records the effort the backend actually applied. Two delegated runs produced notes that cited evidence ids which did not exist and read #83 loosely; both defects were caught only by grepping the note for its identifiers and re-reading the rule, so grep before committing a generated note.
+
 ## 2026-11-30 — Release 0.4.11: hermetic report test
 
 The `v0.4.10` tag workflow failed at "Verify package": `scripts/report.test.mjs` expected `**GGA Configuration Source**: `.gga PROVIDER metadata``, but a clean GitHub checkout has no `.gga` (it is an untracked symlink to the local GGA profile), so the source resolved to `UNKNOWN` and npm publication plus GitHub Release never ran. Fixed by having the fixture write its own non-secret `PROVIDER` metadata beside the temporary Pi config, and by resolving that metadata from the Pi config directory first, the skill root second. Verified with a clean-checkout simulation (`git ls-files` copy, no `.gga`): report tests pass 4/4.
