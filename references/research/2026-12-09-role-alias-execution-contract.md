@@ -394,57 +394,46 @@ For v1, no change is required: the pi-model-fit hook covers the workflow path, a
 `pi-role` launcher (`src/launcher.ts`) forwards argv without catalog validation anyway (prior
 note #73, fact 20). Deferring avoids a coordinated release for a path with no capability data.
 
-### pi-extensible-workflows (must NOT change)
+### pi-extensible-workflows (must change: operator decided to persist, Q5)
 
-No change. It already provides every extension point the contract needs:
-`AgentPreparationHook.priority` (`src/types.ts:372`), `WorkflowExtension.agentPreparationHooks`
-(`src/types.ts:389`), hook ordering (`src/agent-execution.ts:1089`), alias resolution
-(`src/utils.ts:149`), and persistence of prepared configurations
-(`src/agent-execution.ts:1060-1109`). Adding a field to `WorkflowModelAlias` or to
-`AgentPreparationContext` would change `LaunchSnapshot` (`src/types.ts:218-233`) and its
-`LAUNCH_SNAPSHOT_IDENTITY_VERSION = 6` (`src/types.ts:216`), which is a compatibility cost for
-information a preparation hook can already obtain from pi-model-fit.
+The operator chose to persist the accepted effort in the workflow snapshot, so the earlier
+"no change" position is superseded. The smallest change consistent with the sources read:
+- `src/types.ts`: add one optional field to `PreparedAgentConfiguration` (`:379`), for example
+  `acceptedEffort?: string`, filled by the pi-model-fit preparation hook through the existing
+  hook result.
+- `src/types.ts`: bump `LAUNCH_SNAPSHOT_IDENTITY_VERSION` from 6 (`:216`) to 7, since
+  `LaunchSnapshot` (`:218-233`) now carries the new field.
+- Validation and tests for the snapshot round-trip, plus the identity-version fixture.
+Rough size: 40-80 lines including tests, and it is a compatibility event for every consumer
+that pins the snapshot version.
+Everything else already exists: `AgentPreparationHook.priority` (`src/types.ts:372`),
+`WorkflowExtension.agentPreparationHooks` (`:389`), hook ordering
+(`src/agent-execution.ts:1089`), alias resolution (`src/utils.ts:149`) and prepared-config
+persistence (`:1060-1109`).
 
-## 6. Open choices for the operator
+## 6. Operator decisions
 
-1. **Guard behavior when the route has a higher declared level than requested.**
-   - (a) Rewrite to the smallest declared level at or above the request, and continue.
-   - (b) Fail closed and require the alias to name the exact level.
-   - (c) Leave the request and let Pi clamp.
-   Recommendation: (a). It is the #88 next-level-up rule, deterministic and recorded in the
-   prepared model string. (c) is the current silent behavior and is rejected.
+Answered by the operator on 2026-12-09 after the evidence note
+(`2026-12-09-grilling-97-evidence.md`). The options and the original recommendation stay
+below each decision as rationale.
 
-2. **Guard behavior when the route ladder is unknown (no catalog row).**
-   - (a) Fail for roles with a floor, warn for roles without one.
-   - (b) Warn always and run.
-   - (c) Fail always.
-   Recommendation: (a). #90 already treats an unknown ladder as unable to satisfy
-   `min_effort`; a role without a floor has nothing to enforce.
+| # | Decision | Chosen | Differs from the recommendation? |
+| --- | --- | --- | --- |
+| 1 | Route declares only a higher level than requested | rewrite to the smallest declared level at or above the request, and continue | no |
+| 2 | Effort ladder unknown | fail always, for every role, with or without an effort floor | yes: the recommendation was fail only for floored roles |
+| 3 | Effort registry location | generated pi-model-fit artifact (`references/effort-ladders.json`) | no |
+| 4 | Alias naming | keep `<role>-model`, pi-model-fit owns the values | no |
+| 5 | Persist the accepted effort in the snapshot | yes: extend `PreparedAgentConfiguration` and bump the identity version | yes: the recommendation was report-only |
+| 6 | Where the requirement enters | existing `role`/`model` options, profile derived from the role name | no |
 
-3. **Where the effort registry lives.**
-   - (a) A generated pi-model-fit artifact (`reports/` or `references/`), read by the hook.
-   - (b) Inline in the pi-ext-roles settings file, next to the aliases.
-   - (c) Read live from the Pi model registry at preparation (needs an upstream context field).
-   Recommendation: (a). It is pi-model-fit's authority per ADR 0005 item 1, it is a file read
-   (allowed by ADR 0005 item 4), and it needs no upstream change.
+Consequences to carry into implementation:
+- Q2 fail-always means a role with no reasoning requirement is also blocked when its route
+  has no catalog row. That is the operator's risk choice: no silent execution on unknown
+  capabilities. It makes catalog coverage (map #96, ticket #94 line of work) a prerequisite
+  for more roles to be routable.
+- Q5 turns the pi-extensible-workflows section above from "no change" into a required
+  upstream change, and it needs a matching ticket in that repository.
 
-4. **Alias naming.**
-   - (a) Keep `<role>-model` and let pi-model-fit own the values.
-   - (b) Introduce capability aliases (`cap-reasoning-high`) as in note #73, option B.
-   - (c) Put `requires:` in role frontmatter (note #73, option C).
-   Recommendation: (a) for v1. (b) doubles the namespace, and (c) needs an upstream feature.
-
-5. **Persist accepted/effective effort in the workflow snapshot.**
-   - (a) No: read the effective level back and report it, but do not persist it.
-   - (b) Yes: extend `PreparedAgentConfiguration` and bump `identityVersion`.
-   Recommendation: (a). (b) is a `pi-extensible-workflows` change, and the ticket's smallest
-   change is to avoid it.
-
-6. **Where the requirement object enters the workflow.**
-   - (a) Today's role/model options, with the profile derived by pi-model-fit from the role name.
-   - (b) A new explicit `profile` agent option (needs a preparation hook `optionsSchema` entry).
-   Recommendation: (a) for v1, because the role name already exists and the hook's
-   `optionsSchema` can add `profile` later without breaking callers.
 
 ## 7. Verification
 
