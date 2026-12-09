@@ -1,3 +1,20 @@
+# v0.4.13
+
+Release data: 2026-12-09 (UTC). Patch release making the rank-check test hermetic.
+
+`v0.4.12` was tagged but never published: its publish workflow failed at "Verify package" because `scripts/rank-check.test.mjs` asserted that the live ranking reports sent rows, which needs a Pi inventory that a clean CI checkout does not have. The tag stays as a marker of the failed release; nothing reached npm and no GitHub Release was created.
+
+## Contents
+
+- `scripts/rank-check.test.mjs` skips the live-summary half of its last test when `pi` is not on PATH, and keeps the pure assertions on a constructed delivery record.
+- No runtime code changed.
+
+## Verified
+
+- `npm test` without a Pi on PATH: PASS (3 pass, 1 skipped, 0 fail).
+- `npm test` with the live inventory: PASS (214 tests).
+- `npm run package:check`: PASS.
+
 # v0.4.12
 
 Release data: 2026-12-09 (UTC). Minor release covering 176 commits since v0.4.11: the evidence pipeline and its site, the weekly refresh, the deterministic recommendation engine, and the effort-intelligence research contract.

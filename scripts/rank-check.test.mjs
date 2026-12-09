@@ -33,7 +33,15 @@ test("a sent row changes the why-not code, a verified row clears it", () => {
   assert.equal(deliveryWhy({ needsReasoning: false, delivery: sent }), null);
 });
 
-test("the summary counts sent rows separately from verified ones", () => {
+test("the summary counts sent rows separately from verified ones", (t) => {
+  // The sent rows only reach the summary when the live Pi inventory resolves the
+  // routes, so this half is skipped where no Pi is installed (a CI checkout).
+  try {
+    execFileSync("pi", ["--version"], { stdio: "ignore" });
+  } catch {
+    t.skip("no live Pi inventory in this environment");
+    return;
+  }
   const output = execFileSync(process.execPath, [join(ROOT, "scripts/rank-check.mjs")], { encoding: "utf8" });
   const summary = output.split("\n").find((line) => line.startsWith("summary"));
   assert.match(summary, /sent=(\d+)/);
