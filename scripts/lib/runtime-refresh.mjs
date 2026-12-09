@@ -123,6 +123,10 @@ export function validationError(artifact, now) {
     return "malformed artifact: incomplete selection";
   }
   if (selection.effort != null && !THINKING_LEVELS.has(selection.effort)) return `invalid effort: ${selection.effort}`;
+  // The route is the id plus an optional effort suffix (see parseRoute): a
+  // selection that disagrees with it would apply one model and persist another.
+  const [, routeId = selection.route, routeEffort = null] = selection.route.match(/^(.*?)(?::([A-Za-z][A-Za-z0-9_-]*))?$/);
+  if (routeId !== `${selection.provider}/${selection.model}` || routeEffort !== (selection.effort ?? null)) return "malformed artifact: selection does not match its route";
   if (!Array.isArray(group.entries) || !group.entries.some((entry) => entry?.state === "reachable" && entry.route === selection.route)) return "malformed artifact: selection is not in the selected group";
   return null;
 }
@@ -176,7 +180,7 @@ export function createSingleFlight() {
  * Transaction: validate, apply model and effort, persist the matrix, and on a
  * persistence failure roll the session back to the values captured before it.
  * @param {{
- *   pi: { setModel: Function, setThinkingLevel?: Function },
+ *   pi: { setModel: Function, setThinkingLevel?: Function, getThinkingLevel?: Function },
  *   context?: { modelRegistry?: { find?: Function }, model?: unknown, thinkingLevel?: unknown, ui?: { notify?: Function } },
  *   loadArtifact: Function,
  *   persist: (update: (current: Record<string, any>) => Record<string, any>) => Promise<unknown>,
@@ -198,7 +202,8 @@ export async function refreshRuntime({ pi, context, loadArtifact, persist, now =
   if (!model) return { applied: false, reason: `model unavailable in Pi registry: ${provider}/${modelId}` };
 
   const previousModel = context?.model;
-  const previousThinkingLevel = context?.thinkingLevel;
+  // The event context is a snapshot that may omit the level: the live getter is the fallback.
+  const previousThinkingLevel = context?.thinkingLevel ?? pi.getThinkingLevel?.();
   let appliedModel = false;
   try {
     if (!(await pi.setModel(model))) throw new Error(`Pi rejected model: ${provider}/${modelId}`);
@@ -210,10 +215,7 @@ export async function refreshRuntime({ pi, context, loadArtifact, persist, now =
       // NOTE: the extension context is a snapshot, so an intervening manual
       // selection is not observable; the rollback restores the captured values.
       try {
-        if (previousModel) {
-          const restored = await pi.setModel(previousModel);
-          if (restored === false) throw new Error("previous model was rejected");
-        }
+        if (previousModel && !(await pi.setModel(previousModel))) throw new Error("previous model was rejected");
         if (previousThinkingLevel != null) pi.setThinkingLevel?.(previousThinkingLevel);
       } catch (rollbackError) {
         return { applied: false, reason: `refresh blocked: ${error?.message ?? error}; session rollback failed: ${rollbackError?.message ?? rollbackError}` };

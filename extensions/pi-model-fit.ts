@@ -274,7 +274,9 @@ export default function (pi: ExtensionAPI): void {
     },
   });
 
-  pi.on("session_start", async (_event, ctx) => {
+  pi.on("session_start", async (event, ctx) => {
+    // Resume, fork and reload carry the user's existing selection: only a fresh session takes the default.
+    if (event?.reason !== "startup" && event?.reason !== "new") return;
     // No probe runs here, so the hook cannot delay the session; a failure is swallowed.
     try {
       await refresh(ctx, { cachedOnly: true });

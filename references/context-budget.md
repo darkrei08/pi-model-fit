@@ -44,10 +44,10 @@ The policy keeps local orchestration limits separate from model capability recom
 
 `/model-fit-apply` and the `session_start` hook apply the preflight snapshot to the active session and persist the HA failover matrix. The logic is shared with any CLI consumer in `scripts/lib/runtime-refresh.mjs`. The `/model-fit-refresh` prompt template is a different thing: it researches and reports, and does not apply anything.
 
-- **Artifact contract**: the preflight snapshot at `~/.cache/pi-model-fit/preflight.json` (or `PI_MODEL_PREFLIGHT_CACHE`): `expiresAt` (ISO), `probe.status`, `matrix.<group>.{state, entries[].{route, state}, cooldownMs}`, `runtime.{defaultGroup, selection{provider, model, effort, route, state}}`.
-- **Fail-closed**: a missing or invalid expiry, a non-ok probe, a missing matrix or runtime selection, a blocked group, an unreachable or incomplete selection, or a selection outside its group is rejected before any session or file change.
+- **Artifact contract**: the preflight snapshot at `~/.cache/pi-model-fit/preflight.json` (or `PI_MODEL_PREFLIGHT_CACHE`): `expiresAt` (ISO), `probe.status`, `matrix.<group>.{state, entries[].{route, state}, cooldownMs?}`, `runtime.{defaultGroup, selection{provider, model, effort, route, state}}`. The selection must agree with its route (`provider/model[:effort]`) and appear in its group.
+- **Fail-closed**: a missing or invalid expiry, a non-ok probe, a missing matrix or runtime selection, a blocked group, an unreachable or incomplete selection, a selection that disagrees with its route, or a selection outside its group is rejected before any session or HA config change.
 - **Apply**: the model is resolved from the live Pi registry; the effort is set only when the snapshot carries one.
 - **Persist**: `~/.pi/agent/ha.json` is read and written under an ownership-checked lock (`<path>.lock`, the pid inside), through a temporary file in the same directory with an atomic rename, preserving unrelated groups and fields and the file mode. A foreign or stale lock is never removed; a malformed config is never overwritten.
-- **Rollback**: if persistence fails after the model was applied, the session is restored to the captured model and effort. A failed rollback is reported explicitly: the filesystem and the session are not one atomic unit.
-- **Superseded**: a newer refresh aborts an older one before it applies.
-- **Startup**: the hook refreshes only when the cached snapshot is not fresh, and a failure never blocks the session.
+- **Rollback**: if persistence fails after the model was applied, the session is restored to the captured model and effort (the level is read from the context or the live getter). A failed rollback is reported explicitly: the filesystem and the session are not one atomic unit.
+- **Concurrency**: one refresh at a time per process (`createSingleFlight`); a concurrent call joins the running one instead of starting a second probe.
+- **Startup**: the `session_start` hook runs only for a fresh session (`startup` or `new`), applies only a fresh cached snapshot, never probes, and a failure never blocks the session.

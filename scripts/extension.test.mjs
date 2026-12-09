@@ -81,8 +81,12 @@ test("session_start applies a fresh cached snapshot without probing", async () =
       setModel: async (model) => { calls.push(model.id); return true; },
       setThinkingLevel: (level) => calls.push(`effort:${level}`),
     });
-    await handlers.session_start({}, { modelRegistry: { find: () => ({ id: "a" }) }, ui: { notify: () => {} } });
+    await handlers.session_start({ reason: "startup" }, { modelRegistry: { find: () => ({ id: "a" }) }, ui: { notify: () => {} } });
     assert.deepEqual(calls, ["a", "effort:high"]);
+    // A resumed session keeps the user's selection: the hook must not reapply the default.
+    calls.length = 0;
+    await handlers.session_start({ reason: "resume" }, { modelRegistry: { find: () => ({ id: "a" }) }, ui: { notify: () => {} } });
+    assert.deepEqual(calls, []);
     const config = JSON.parse(readFileSync(ha, "utf8"));
     assert.deepEqual(config.groups.main.entries, [{ id: snapshot.runtime.selection.route }]);
     assert.deepEqual(config.groups.other.entries, [{ id: "keep" }]);

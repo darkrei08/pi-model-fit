@@ -53,7 +53,8 @@ test("rejects stale, malformed and contradictory artifacts", () => {
   delete incomplete.runtime.selection.model;
   assert.match(validationError(incomplete, now), /incomplete selection/);
   const notInGroup = artifact();
-  notInGroup.runtime.selection.route = "cliproxyapi/c:low";
+  notInGroup.runtime.selection.route = "cliproxyapi/a:low";
+  notInGroup.runtime.selection.effort = "low";
   assert.match(validationError(notInGroup, now), /not in the selected group/);
 });
 
@@ -247,6 +248,17 @@ test("rolls the session back when persistence fails, and reports a failed rollba
     now: clock,
   });
   assert.match(broken.reason, /session rollback failed: previous model was rejected/);
+  calls.length = 0;
+  // The event context may omit the level: the rollback reads the live getter instead of leaving it applied.
+  const viaGetter = await refreshRuntime({
+    pi: { ...pi, getThinkingLevel: () => "medium" },
+    context: { modelRegistry: { find: () => ({ id: "new" }) }, model: { id: "old" } },
+    loadArtifact: async () => selection(),
+    persist: async () => { throw new Error("disk full"); },
+    now: clock,
+  });
+  assert.equal(viaGetter.applied, false);
+  assert.deepEqual(calls, ["new", "effort:high", "old", "effort:medium"]);
 });
 
 test("rejects an effort outside Pi's thinking levels", async () => {
@@ -259,5 +271,19 @@ test("rejects an effort outside Pi's thinking levels", async () => {
     now: clock,
   });
   assert.deepEqual(result, { applied: false, reason: "invalid effort: turbo" });
+  assert.equal(touched, 0);
+});
+
+test("rejects a selection that disagrees with its route", async () => {
+  let touched = 0;
+  const result = await refreshRuntime({
+    pi: { setModel: async () => { touched += 1; return true; } },
+    context: { modelRegistry: { find: () => ({ id: "a" }) } },
+    // The route is in the group but names another model: applying it would persist the wrong one.
+    loadArtifact: async () => selection({ route: "cliproxyapi/b:low", effort: "low" }),
+    persist: async () => { touched += 1; },
+    now: clock,
+  });
+  assert.deepEqual(result, { applied: false, reason: "malformed artifact: selection does not match its route" });
   assert.equal(touched, 0);
 });
