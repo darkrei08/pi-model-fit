@@ -28,7 +28,7 @@ Not reopened: historical ledgers whose work is already covered by later commits.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Agent Reach installed and callable | PASS | `/root/.local/bin/agent-reach`; `AGENT_REACH_ENABLED=1 node scripts/doctor.mjs --layer agent-reach --json` → `state: up`, `Agent Reach CLI answered: agent-reach — internet access for AI agents` |
+| Agent Reach installed and callable | PASS | `~/.local/bin/agent-reach`; `AGENT_REACH_ENABLED=1 node scripts/doctor.mjs --layer agent-reach --json` → `state: up`, `Agent Reach CLI answered: agent-reach — internet access for AI agents` |
 | Agent Reach probed in pi-model-fit | PASS | `scripts/doctor.mjs:14,113,154,170` |
 | Agent Reach session pushed | FAIL | worktree `data-research-stack-agent-reach` branch `feat/agent-reach-bridge` is `ahead 5`; `ls-remote origin feat/agent-reach-bridge` is empty |
 | Bladebro installed | FAIL | `command -v bladebro` empty; `doctor --layer browser` reports `bladebro missing` |

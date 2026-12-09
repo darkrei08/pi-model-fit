@@ -9,7 +9,7 @@ All commands below were executed as-is; the raw output is the evidence quoted in
 | Item | Value |
 | --- | --- |
 | Snapshot time (UTC) | 2026-11-25T14:24:54Z |
-| Repository | `/root/git/personale/pi.dev/pi-model-fit` |
+| Repository | `<pi-model-fit>` |
 | `main` | `98e9057` 2026-11-25 `docs(release): publish v0.4.1 evidence and today report` |
 | `origin/main` | `98e9057` (in sync with local `main`) |
 | Checkout under audit | `feat/orchestrated-task-completion-20261125` @ `6815a5c` |
@@ -58,7 +58,7 @@ already published. SHA and merge evidence included; deletion is proposed, not pe
 | `fix/report-output-guard` | `a442d6a` | 2026-11-25 | yes | none | `.worktrees/report-output-guard` |
 | `feat/memory-and-research-contract` | `0078154` | 2026-11-23 | yes | none | `.worktrees/memory-and-research-contract` (dirty, see F) |
 | `docs/v040-model-indexes` | `3853553` | 2026-11-25 | yes | none | none |
-| `worktree/quiet-meadow-552d` | `e9e7e3e` | 2026-10-26 | yes | none | `/root/.herdr/worktrees/pi-model-fit/worktree-quiet-meadow-552d` |
+| `worktree/quiet-meadow-552d` | `e9e7e3e` | 2026-10-26 | yes | none | `<pi-model-fit-worktree>/worktree-quiet-meadow-552d` |
 | `refactor/split-history` | `6b0c04e` | 2026-11-21 | yes | none | none |
 | `slice/s1` | `f45ee53` | 2026-11-21 | yes | none | none |
 | `slice/s2` | `58aa22a` | 2026-11-21 | yes | none | none |
@@ -73,7 +73,7 @@ Notes:
   under two names.
 - `worktree/quiet-meadow-552d` is a leftover worktree branch whose tip `e9e7e3e` is exactly the
   PR 18 merge commit (`docs(odd): record cross-repo delivery corrections`); its worktree lives
-  outside the repository at `/root/.herdr/worktrees/...`.
+  outside the repository at `<worktrees>/...`.
 - Main-line integration commits for the three 2026-11-25 branches:
   `43958a7 merge: integrate fix/report-output-guard`,
   `7be1cfc merge: integrate docs/repo-memory-contract`,
@@ -133,7 +133,7 @@ branch, so no detached worktree holds unique commits.
 | `.worktrees/research-contract-hardening` | `feat/research-contract-hardening` | `9de5bc5` | yes | no |
 | `.worktrees/report-output-guard` | `fix/report-output-guard` | `a442d6a` | yes | no |
 | `.worktrees/memory-and-research-contract` | `feat/memory-and-research-contract` | `0078154` | yes | **9 entries, see F** |
-| `/root/.herdr/worktrees/pi-model-fit/worktree-quiet-meadow-552d` | `worktree/quiet-meadow-552d` | `e9e7e3e` | yes | no |
+| `<pi-model-fit-worktree>/worktree-quiet-meadow-552d` | `worktree/quiet-meadow-552d` | `e9e7e3e` | yes | no |
 
 `git worktree prune --dry-run -v` printed nothing: all 48 entries have a live directory,
 so there is no stale administrative state to clean up.

@@ -88,15 +88,15 @@ Catalogue visibility proves none of entitlement, inference health, or quota.
 
 | File | Backup |
 |---|---|
-| `/root/.pi/agent/settings.json` | `settings.json.2026-11-21.bak` |
-| `/root/.pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` |
-| `/root/git/personale/dotenv/pi/agent/settings.json` | `settings.json.2026-11-21.bak` |
-| `/root/git/personale/dotenv/pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` |
-| `/root/git/personale/dotenv/pi/agent/ha-failover.example.json` | `ha-failover.example.json.2026-11-21.bak` |
-| `/root/git/personale/dotenv/.gga` | `.gga.2026-11-21.bak` |
-| `/root/git/personale/pi.dev/pi-model-fit/references/comparison-canon.md` | `comparison-canon.md.2026-11-21.bak` |
-| `/root/git/personale/pi.dev/pi-model-fit/reports/2026-11-21.md` | regenerated artifact |
-| `/root/git/personale/pi.dev/pi-model-fit/reports/2026-11-21-reviewer-separation.md` | this file |
+| `~/.pi/agent/settings.json` | `settings.json.2026-11-21.bak` |
+| `~/.pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` |
+| `<dotenv>/pi/agent/settings.json` | `settings.json.2026-11-21.bak` |
+| `<dotenv>/pi/agent/pi-ext-roles/settings.json` | `settings.json.2026-11-21.bak` |
+| `<dotenv>/pi/agent/ha-failover.example.json` | `ha-failover.example.json.2026-11-21.bak` |
+| `<dotenv>/.gga` | `.gga.2026-11-21.bak` |
+| `<pi-model-fit>/references/comparison-canon.md` | `comparison-canon.md.2026-11-21.bak` |
+| `<pi-model-fit>/reports/2026-11-21.md` | regenerated artifact |
+| `<pi-model-fit>/reports/2026-11-21-reviewer-separation.md` | this file |
 | dotenv docs and checker: `README.md`, `REVIEW_RULES.md`, `check-config.sh`, `tests/medium-effort-policy.test.mjs`, `agents/gga-pi/bin/kilo` | no sibling backup; tracked in Git |
 
 Task entry: [`odd/tasks/reviewer-provider-separation-20261121.md`](../odd/tasks/reviewer-provider-separation-20261121.md).

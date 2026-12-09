@@ -1,10 +1,10 @@
 # Model Evaluation & Role Fit Report (2026-10-19)
 
 Generated on: `2026-10-19T19:51:55.649Z`
-Runtime: Node v22.23.3 | Pi Directory: `/root/.pi/agent`
+Runtime: Node v22.23.3 | Pi Directory: `~/.pi/agent`
 Configuration Sources:
-- Roles: `/root/.pi/agent/pi-ext-roles/roles`
-- Settings: `/root/.pi/agent/pi-ext-roles/settings.json`
+- Roles: `~/.pi/agent/pi-ext-roles/roles`
+- Settings: `~/.pi/agent/pi-ext-roles/settings.json`
 
 ## 0. Source status and provider availability
 

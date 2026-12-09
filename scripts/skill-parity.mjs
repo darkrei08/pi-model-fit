@@ -12,7 +12,6 @@ const RUNTIME_PREFIXES = [".worktrees/", ".codegraph/", ".atl/"];
 export const LOCAL_ONLY_FILES = new Set([
   "docs/agents/workflow-precedence.md",
   "docs/reviews/2026-11-30-reviewloop-overlap.md",
-  "odd/reload-preparation-and-deoverlap-20261130/tasks",
   "odd/tasks/reload-preparation-and-deoverlap-20261130.md",
 ]);
 

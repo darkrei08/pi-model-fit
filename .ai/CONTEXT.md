@@ -16,7 +16,7 @@ A skill, not an application: Pi advertises `SKILL.md` and the agent runs the bun
 - `prompts/` — `/model-fit-*` entry points.
 - `directives/` — durable per-domain task directives.
 - `reports/` — dated local outputs; evidence, not source of truth.
-- `odd/` — task specs and wayfinder maps for multi-step work.
+- `odd/` — task specs and wayfinder maps for multi-step work. One layout only: `odd/tasks/<slug>.md`. The retired `odd/<slug>/tasks` mirror duplicated 20 specs, 11 of them divergent, and was deleted on 2026-12-07; `scripts/skill-contract.test.mjs` fails if it comes back.
 - `.ai/` — repository memory (this file and its siblings).
 
 ## Tech stack

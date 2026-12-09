@@ -1,7 +1,0 @@
-T1-T6 tracked in `odd/tasks/model-fit-benchmarks-skillopt.md`.
-
-2026-10-21: Design frozen before source implementation. No provider credentials, live aliases, role files, dotenv settings, or SkillOpt adoption are mutated.
-
-2026-10-21: T1-T4 implemented. Full scripts/*.test.mjs passed 10/10. Live benchmark correctness PASS; context safety UNKNOWN for incomplete metadata; inference/latency NOT RUN; quota UNKNOWN. SkillOpt mock dry-run rejected 0.0 -> 0.0 with no edits. Permission/trust proposal documented without host changes.
-
-2026-11-22: T6 fail-closed recommendation selection applied to main: `scripts/report-helpers.mjs` (no unavailable fallback, `UNVERIFIED` for unproven routes), `scripts/report.mjs` recommendation and GGA rendering, regression test in `scripts/benchmark.test.mjs`. No credentials, aliases, role files, or SkillOpt adoption changed; the PR's dated audit report was not carried over.

@@ -15,3 +15,24 @@
 - **Cause:** the rules were in operator messages, wayfinder maps and Engram, none of which a fresh clone carries.
 - **Fix:** `.ai/` holds the contract and is authoritative; Engram is a cache; arbitration order is written in `.ai/conventions.md`.
 - **Learned:** a memory file that names its owner and its arbitration rule stops the same argument from being replayed.
+
+## Gateway rows carry default limits and no price
+
+- **Symptom:** every `cliproxyapi/go/*` route reports 272K context and 16.4K output in `pi --list-models`, and a cost comparison between Go routes is impossible.
+- **Cause:** the gateway's `opencode-go` block is an `openai-compatibility` entry with an explicit allowlist. Models without a declared `max-context-length` inherit the block default, and `/v1/models` has no price field at all: it returns `id`, `object`, `created`, `owned_by`.
+- **Fix:** read limits and prices from `GET https://opencode.ai/console/api/v1/models` and derive the Pi overlay with `node scripts/opencode-overlay.mjs`. The gateway fix is `odd/tasks/cliproxyapi-opencode-price-overlay-20261207.md`, owned by the stack.
+- **Learned:** a catalog response is not a limit source unless it carries the limit. A route row that looks uniform across 37 models is a default, not data.
+
+## The OpenCode 5-hour allowance has no API
+
+- **Symptom:** a Go role assignment cannot be justified by remaining headroom, and any number quoted for it would be invented.
+- **Cause:** `range=5h` and `range=1d` both return 400 on the usage export, `/console/api/v1/budgets` and `/console/api/v1/usage` return 404, and budgets are monthly and UI-only. The documented per-model `go.monthly_usage` block is absent from every measured Go row.
+- **Fix:** record the headroom as `UNKNOWN` and use per-UTC-day spend from `range=7d` as the only observed evidence. Probes are in `references/opencode-api/2026-12-07-probes.md`.
+- **Learned:** absence of an endpoint is a finding, not a gap to fill with arithmetic. A dollar ceiling is not a token quota.
+
+## The OpenCode catalog is unstable within a day
+
+- **Symptom:** the Go catalog held 37 models on 2026-12-06 and 36 on 2026-12-07, and one call returned `{"providers": {...}}` while a later call returned the provider map at the top level.
+- **Cause:** upstream catalog churn and an inconsistent response envelope.
+- **Fix:** the overlay reads the dated snapshot, never the live response, and every consumer accepts both shapes.
+- **Learned:** never report a live catalog count as stable across dates, and never key a parser to one wrapper shape.

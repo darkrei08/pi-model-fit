@@ -127,3 +127,70 @@ Second 2026-11-22 pass, run after the full local fit stack (`/tmp/fit-run`) and 
 Vekexasia outcome: no vekexasia-endorsed model can be cited. The published documentation is model-agnostic and its model choice lives in private settings, so the comparison is limited to the mechanism (role + `provider/model:effort` + alias), which matches this repository's own contract.
 
 Open items after this pass: remaining live allowance per opaque plan; upstream weekly quota for Anthropic, Google and Codex; entitlement, inference and quota for the four free OpenCode Go routes; whether the Argon and GPT-6.2 feedback survives a task-matched measurement.
+
+## 2026-12-06 official provider resource index
+
+Requested per-provider official resource sweep. Every URL below was opened in this pass with a bounded HTTP GET (status recorded) from the operator host. None of them proves local entitlement, inference success or quota; a catalog row is metadata only. Rows marked `route catalog` describe Pi's own route metadata, not the vendor API.
+
+### Pi.network (Pi harness) catalogs
+
+| URL | Consulted | Type | Provider | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|---|
+| https://pi.dev/api/models/providers/openai-codex | 2026-12-06 | route catalog JSON | openai-codex | 10 model entries with `contextWindow`, `maxTokens`, `cost`, `thinkingLevelMap` | HTTP 200, 7,864 bytes, parsed | high for Pi metadata |
+| https://pi.dev/api/models/providers/anthropic | 2026-12-06 | route catalog JSON | anthropic | 16 entries, includes `promptCache` and `inputLimits` fields | HTTP 200, 11,486 bytes, parsed | high for Pi metadata |
+| https://pi.dev/api/models/providers/google | 2026-12-06 | route catalog JSON | google | 24 entries, no `thinkingLevelMap` on the sampled row | HTTP 200, 14,887 bytes, parsed | high for Pi metadata |
+| https://pi.dev/api/models/providers/opencode-go | 2026-12-06 | route catalog JSON | opencode-go | 31 entries with `thinkingLevelMap` | HTTP 200, 18,193 bytes, parsed | high for Pi metadata |
+| https://pi.dev/api/models/providers/ | 2026-12-06 | route catalog JSON | all | Root index still returns 501; per-provider endpoints are the working contract | HTTP 501 | unresolved, use per-provider URLs |
+
+### OpenAI / Codex
+
+| URL | Consulted | Type | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|
+| https://developers.openai.com/api/docs/models | 2026-12-06 | official docs | Model IDs, context, output and capability table | HTTP 200 | high for vendor claims |
+| https://developers.openai.com/api/docs/pricing | 2026-12-06 | official pricing | API input/output/cache prices | HTTP 200 | high, separate from ChatGPT/Codex subscription quota |
+| https://pi.dev/api/models/providers/openai-codex | 2026-12-06 | Pi route catalog | Pi-side limits and prices for the Codex routes | HTTP 200 | high for route metadata |
+
+### Anthropic / Claude
+
+| URL | Consulted | Type | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|
+| https://platform.claude.com/docs/en/models/overview | 2026-12-06 | official docs | Claude model family and limits | HTTP 200 | high |
+| https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions | 2026-12-06 | official docs | Pinned snapshot IDs and versioning policy | HTTP 200 | high |
+| https://www.anthropic.com/pricing | 2026-12-06 | official pricing | Claude plan and API pricing | HTTP 200 | high, subscription quota still opaque |
+| https://pi.dev/api/models/providers/anthropic | 2026-12-06 | Pi route catalog | Pi-side limits, prices, prompt-cache metadata | HTTP 200 | high for route metadata |
+
+### OpenCode Go (subscription route)
+
+| URL | Consulted | Type | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|
+| https://opencode.ai/inference/go/v1/models | 2026-12-06 | official catalog JSON | 31 Go model ids, the subscription route catalog | HTTP 200 | high for listing |
+| https://opencode.ai/docs/console/go/ | 2026-12-06 | official pricing / plans | Go $10, Go Plus $40, Teams $20/member; 5h 20% / week 50% / month 100% windows | HTTP 200 | high for published allowance accounting |
+| https://pi.dev/api/models/providers/opencode-go | 2026-12-06 | Pi route catalog | Pi-side limits, prices, thinking levels | HTTP 200 | high for route metadata |
+
+### OpenCode Console (direct, includes free models)
+
+| URL | Consulted | Type | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|
+| https://opencode.ai/inference/v1/models | 2026-12-06 | official catalog JSON | 110 model ids including the free set; `tinsel-alpha-free` = 1,048,576 context, 524,288 output, cost 0, `responses` API, input modalities text/image/video/audio/pdf | HTTP 200, 142,802 bytes, parsed | high for listing |
+| https://opencode.ai/docs/console/models | 2026-12-06 | official pricing page | Console USD per 1M token prices; free models are limited-time and region-limited; Tinsel Alpha Free retains requests 30 days and is not used for training | HTTP 200 | high for the claim |
+| https://opencode.ai/docs/console/api/models | 2026-12-06 | official API docs | `GET https://opencode.ai/inference/v1/models`, optional Bearer key, response includes limits, capabilities, modalities, pricing | HTTP 200 | high |
+| https://opencode.ai/docs/console/api/inference/ | 2026-12-06 | official API docs | Inference endpoints under `/inference/openai/v1` and `/inference/go/openai/v1` | HTTP 200 | high |
+
+### Tinsel Alpha Free reachability from this host
+
+The free model is catalog-listed and the OpenCode key is accepted by the endpoint, but both direct probes returned a region block. This is an availability result, not a pricing or entitlement result.
+
+| Probe | Endpoint | Result |
+|---|---|---|
+| `POST /inference/openai/v1/responses`, model `tinsel-alpha-free` | OpenCode Console | HTTP 403 `RegionError: This model is not available in your country` |
+| `POST /inference/openai/v1/chat/completions`, model `tinsel-alpha-free` | OpenCode Console | HTTP 403 `RegionError: This model is not available in your country` |
+| `opencode run -m opencode/tinsel-alpha-free` | OpenCode CLI | same error rendered in the TUI |
+| `GET /v1/models` on the authenticated CLIProxyAPI gateway | local gateway | 100 models, zero `tinsel` ids |
+
+Consequence for routing: Tinsel Alpha Free cannot be assigned to any alias or role on this host, and it cannot appear through CLIProxyAPI, because the gateway's `opencode-go` block is pinned to the Go base URL and an explicit four-model allowlist. The block is a region restriction enforced upstream, so a gateway configuration change would not remove it.
+
+## 2026-12-07 community benchmark input
+
+| URL | Consulted | Type | Provider | Exact claim | Verification | Confidence |
+|---|---|---|---|---|---|---|
+| https://www.reddit.com/r/opencode/s/Y8c5mTpFhP | 2026-12-07 | community benchmark | OpenCode free tier | 10 free models, 15 Codeforces problems rated 2400-3400, hidden stdin/stdout tests, Tinsel Alpha 11/15 and DeepSeek V4.1 Flash 10/15 at the top | post and author replies read; structured copy at `references/community-benchmarks/2026-12-07-opencode-free-codecontests.json` | weak as a ranking, useful as a hypothesis: single run, 15 problems, no temperature control, not reproduced here |

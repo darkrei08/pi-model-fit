@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-recurring-price-refresh",
-  "updatedAt": "2026-11-22",
+  "updatedAt": "2026-12-07",
   "purpose": "Stable source registry for recurring model, price, benchmark, and user-evidence refreshes.",
   "refreshPolicy": {
     "readEveryRun": true,
@@ -1798,6 +1798,557 @@
       },
       "refresh": "never",
       "caveat": "A 404 is not evidence that no model list exists; it only rules out this public URL. No claim is drawn from it."
+    },
+    {
+      "id": "pi-dev-openai-codex-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for OpenAI Codex model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/openai-codex",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from OpenAI/ChatGPT entitlement, Codex quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-anthropic-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for Anthropic model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/anthropic",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from Anthropic subscription/API entitlement, quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-google-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for Google model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/google",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from Google/Antigravity entitlement, work-unit quota, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "pi-dev-opencode-go-catalog",
+      "provider": "Pi.dev",
+      "purpose": "Official Pi catalog for OpenCode Go model IDs, limits, prices, and thinking levels.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "effort"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://pi.dev/api/models/providers/opencode-go",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Pi metadata is separate from OpenCode Go subscription entitlement, allowance, inference, and CLIProxyAPI gateway access."
+    },
+    {
+      "id": "opencode-models-api",
+      "provider": "OpenCode Console",
+      "purpose": "Official OpenCode model-list API for direct Console models, including temporary free models such as Tinsel Alpha Free.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/inference/v1/models",
+      "access": {
+        "primary": "http-json",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "optional workspace key"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Direct OpenCode Console catalog is a different billing and route domain from OpenCode Go and CLIProxyAPI; catalog presence does not prove region eligibility or inference."
+    },
+    {
+      "id": "opencode-console-models",
+      "provider": "OpenCode Console",
+      "purpose": "Official model and pricing page for Console prices, free-model conditions, privacy, and regional availability.",
+      "scope": [
+        "models",
+        "pricing",
+        "plans"
+      ],
+      "evidenceType": "official_pricing",
+      "url": "https://opencode.ai/docs/console/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-run",
+      "caveat": "Tinsel Alpha Free is temporary and region-limited; free pricing is not a permanent quota or a CLIProxyAPI entitlement."
+    },
+    {
+      "id": "opencode-console-api-models",
+      "provider": "OpenCode Console",
+      "purpose": "Official API documentation for authenticated model-list responses and workspace-scoped model visibility.",
+      "scope": [
+        "models",
+        "entitlement"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "The documented API response is not evidence that the current local account or region can use every listed model."
+    },
+    {
+      "id": "opencode-console-api-inference",
+      "provider": "OpenCode Console",
+      "purpose": "Official OpenCode inference API documentation and endpoint/protocol mapping.",
+      "scope": [
+        "models",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/inference/",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "workspace key"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Inference support and successful requests must be probed separately and are not established by the public catalog."
+    },
+    {
+      "id": "opencode-console-api",
+      "provider": "OpenCode Console",
+      "purpose": "Official Console API overview: endpoint families, key scopes, restricted keys, revocation.",
+      "scope": [
+        "models",
+        "entitlement",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Key scopes limit which endpoints and models a key can call; the page is not evidence of a specific key's scope."
+    },
+    {
+      "id": "opencode-console-api-batches",
+      "provider": "OpenCode Console",
+      "purpose": "Official batch API: submit, poll, page results, cancel and delete.",
+      "scope": [
+        "models",
+        "limits"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/batches",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Batch endpoints accept messages, chat-completions, responses and embeddings only; a routed model must support the chosen protocol."
+    },
+    {
+      "id": "opencode-console-api-providers",
+      "provider": "OpenCode Console",
+      "purpose": "Official BYOK provider routing through /inference/custom/<connection_id>.",
+      "scope": [
+        "models",
+        "entitlement"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/providers",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "A custom connection bills your own provider key; billing_source becomes byok and is outside the Go allowance."
+    },
+    {
+      "id": "opencode-console-api-usage-export",
+      "provider": "OpenCode Console",
+      "purpose": "Official usage export API returning per-day CSV with tokens and USD cost per provider and model.",
+      "scope": [
+        "quota",
+        "usage"
+      ],
+      "evidenceType": "gateway",
+      "url": "https://opencode.ai/docs/console/api/usage-export",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Observed spend per UTC day; it is not remaining allowance within a live 5-hour window."
+    },
+    {
+      "id": "opencode-console-budgets",
+      "provider": "OpenCode Console",
+      "purpose": "Official budget levels, reset windows and what counts toward a budget.",
+      "scope": [
+        "plans",
+        "quota"
+      ],
+      "evidenceType": "official_pricing",
+      "url": "https://opencode.ai/docs/console/budgets",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Budgets publish a ceiling, never the remaining allowance."
+    },
+    {
+      "id": "opencode-console-billing",
+      "provider": "OpenCode Console",
+      "purpose": "Official billing, credits, auto-recharge, balance and invoiced billing.",
+      "scope": [
+        "pricing",
+        "plans"
+      ],
+      "evidenceType": "official_pricing",
+      "url": "https://opencode.ai/docs/console/billing",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Balance and payment state only; no per-model price."
+    },
+    {
+      "id": "opencode-console-providers",
+      "provider": "OpenCode Console",
+      "purpose": "Official console provider connections including Azure, Bedrock, Vertex, Cloudflare AI Gateway, Databricks and custom providers.",
+      "scope": [
+        "models",
+        "entitlement"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/providers",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Connection models appear as console-<slug> providers and never consume the Go allowance."
+    },
+    {
+      "id": "opencode-console-websearch",
+      "provider": "OpenCode Console",
+      "purpose": "Official hosted web search: workspace-level enablement at $0.01 per successful search.",
+      "scope": [
+        "pricing"
+      ],
+      "evidenceType": "official_pricing",
+      "url": "https://opencode.ai/docs/console/websearch",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "A separate spend line, not a model price, and not a substitute for a search provider key."
+    },
+    {
+      "id": "opencode-harness-pi",
+      "provider": "OpenCode Console",
+      "purpose": "Official Pi harness setup: opencode and opencode-go providers, OPENCODE_API_KEY, pi update --models, Console MCP.",
+      "scope": [
+        "models",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/harnesses/pi",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-06",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "States that free-tier chat models require OpenCode and return HTTP 403 from Pi; measured here as a region block as well."
+    },
+    {
+      "id": "opencode-console-api-models-auth",
+      "provider": "OpenCode Console",
+      "purpose": "Authenticated workspace model catalog at /console/api/v1/models returning per-model limit, cost and capabilities.",
+      "scope": [
+        "models",
+        "pricing",
+        "limits"
+      ],
+      "evidenceType": "gateway",
+      "url": "https://opencode.ai/console/api/v1/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "deployment_specific",
+        "checkedAt": null,
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Requires a workspace key; the response is workspace-scoped and redacted before storage. Catalog membership is not region eligibility or inference proof."
+    },
+    {
+      "id": "opencode-console-api-models-fields",
+      "provider": "OpenCode Console",
+      "purpose": "Official field contract for the model-list response, including the documented per-Go-model usage, training, ZDR and restricted-region metadata.",
+      "scope": [
+        "models",
+        "limits",
+        "quota",
+        "plans"
+      ],
+      "evidenceType": "official_catalog",
+      "url": "https://opencode.ai/docs/console/api/models",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-07",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "on-api-change",
+      "caveat": "Documents a `go` block with monthly_usage, training, zdr and limited_regions per Go model; that block was absent from every Go row in the measured response on 2026-12-07 (references/opencode-api/2026-12-07-probes.md, probe P1). Treat the block as documented but not observed."
+    },
+    {
+      "id": "reddit-opencode-free-model-codecontests",
+      "provider": "Community (r/opencode)",
+      "purpose": "User-run benchmark of every free OpenCode model on 15 Codeforces problems rated 2400-3400, graded by executing hidden stdin/stdout tests instead of an LLM judge.",
+      "scope": [
+        "benchmarks",
+        "models"
+      ],
+      "evidenceType": "community",
+      "url": "https://www.reddit.com/r/opencode/s/Y8c5mTpFhP",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "browseros-neo"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-07",
+        "method": "read the post and its author replies; structured copy at references/community-benchmarks/2026-12-07-opencode-free-codecontests.json"
+      },
+      "caveat": "Self-selected single run of 15 problems with no temperature control and no reproduction here. It never proves local gateway registration, entitlement, inference or quota."
     }
   ],
   "canonicalInputs": [

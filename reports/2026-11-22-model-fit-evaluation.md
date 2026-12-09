@@ -46,7 +46,7 @@
 | Check | Esito |
 |---|---|
 | `command -v bladebro` | FAIL, output vuoto |
-| `command -v agent-reach` | PASS, `/root/.local/bin/agent-reach` |
+| `command -v agent-reach` | PASS, `~/.local/bin/agent-reach` |
 | `doctor --layer agent-reach` con `AGENT_REACH_ENABLED=1` | PASS, `state: up` |
 | `doctor --layer browser` | BrowserOS `up`, Playwright `up`, Chromium `up`, Bladebro `missing` |
 | branch agent-reach | `feat/agent-reach-bridge...origin/main [ahead 5]`, `ls-remote origin` vuoto |

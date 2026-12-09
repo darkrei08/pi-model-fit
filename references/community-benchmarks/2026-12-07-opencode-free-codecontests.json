@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "sourceId": "reddit-opencode-free-model-codecontests",
+  "url": "https://www.reddit.com/r/opencode/s/Y8c5mTpFhP",
+  "author": "novfulu",
+  "community": "r/opencode",
+  "accessedAt": "2026-12-07",
+  "publishedAt": "2026-12-07",
+  "claimType": "community_benchmark",
+  "method": {
+    "taskSet": "15 Codeforces problems rated 2400-3400 from google-deepmind/code_contests",
+    "filter": "problems with a single correct output; constructive and special-judge problems removed",
+    "grading": "the model writes a complete program, the program runs against 6 to 17 hidden stdin/stdout tests, exact string match after trimming trailing whitespace",
+    "attempts": "one shot per model, no tools, no debugging, Python only",
+    "effort": "highest reasoning variant offered by each model",
+    "judge": "none; exit codes and stdout comparison only"
+  },
+  "caveats": [
+    "15 problems and one run each, with no temperature control: a two-problem difference is not a ranking",
+    "the two hardest problems (3300 and 3400) were answered by no model because free-tier limits killed the runs, so the top of the table is unsettled",
+    "Tidepool Alpha returned model unavailable on all 15 problems across three sessions and was excluded rather than scored zero",
+    "Python only, and Python is a poor fit for these limits, so some failures are timeouts rather than wrong logic"
+  ],
+  "results": [
+    { "model": "Tinsel Alpha", "solved": 11, "attempted": 13, "solvedPct": 73.3, "testsPassedPct": 85 },
+    { "model": "DeepSeek V4.1 Flash", "solved": 10, "attempted": 12, "solvedPct": 66.7, "testsPassedPct": 94 },
+    { "model": "SubQ Savant 1.4", "solved": 10, "attempted": 13, "solvedPct": 66.7, "testsPassedPct": 71 },
+    { "model": "Nemotron 3.5 Super VL", "solved": 9, "attempted": 12, "solvedPct": 60.0, "testsPassedPct": 83 },
+    { "model": "Seaglass Alpha", "solved": 7, "attempted": 13, "solvedPct": 46.7, "testsPassedPct": 78 },
+    { "model": "Hy4 Flash", "solved": 7, "attempted": 13, "solvedPct": 46.7, "testsPassedPct": 67 },
+    { "model": "Iceman", "solved": 6, "attempted": 13, "solvedPct": 40.0, "testsPassedPct": 74 },
+    { "model": "Flint 40B", "solved": 5, "attempted": 12, "solvedPct": 33.3, "testsPassedPct": 76 },
+    { "model": "MiMo v2.6 Flash", "solved": 3, "attempted": 9, "solvedPct": 20.0, "testsPassedPct": 59 },
+    { "model": "Tidepool Alpha", "solved": null, "attempted": 0, "solvedPct": null, "testsPassedPct": null, "note": "model unavailable on all 15 problems, excluded" }
+  ],
+  "localRoutes": {
+    "DeepSeek V4.1 Flash": "go/deepseek-v4.1-flash",
+    "Hy4 Flash": "go/hy4-flash",
+    "Iceman": "go/iceman-contributor-free",
+    "MiMo v2.6 Flash": "go/mimo-v2.6-flash",
+    "SubQ Savant 1.4": "go/subq-savant-1.4-free"
+  },
+  "unmatched": ["Tinsel Alpha", "Nemotron 3.5 Super VL", "Seaglass Alpha", "Flint 40B", "Tidepool Alpha"],
+  "note": "Third-party claim. It never proves local gateway registration, entitlement, inference or quota, and this repository did not reproduce it. Use it as a hypothesis that the local measured benchmark can confirm or contradict."
+}
