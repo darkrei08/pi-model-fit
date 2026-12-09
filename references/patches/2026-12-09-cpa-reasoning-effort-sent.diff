@@ -1,0 +1,148 @@
+diff --git a/internal/redisqueue/plugin.go b/internal/redisqueue/plugin.go
+index 7e5d71a55..48b5fed1c 100644
+--- a/internal/redisqueue/plugin.go
++++ b/internal/redisqueue/plugin.go
+@@ -83,6 +83,8 @@ func (p *usageQueuePlugin) HandleUsage(ctx context.Context, record coreusage.Rec
+ 	if reasoningEffort == "" {
+ 		reasoningEffort = coreusage.ReasoningEffortFromContext(ctx)
+ 	}
++	// No context fallback: this field only ever carries the post-clamp sent value.
++	reasoningEffortSent := strings.TrimSpace(record.ReasoningEffortSent)
+ 	serviceTier := strings.TrimSpace(record.ServiceTier)
+ 	if serviceTier == "" {
+ 		serviceTier = strings.TrimSpace(record.RequestServiceTier)
+@@ -193,6 +195,7 @@ func (p *usageQueuePlugin) HandleUsage(ctx context.Context, record coreusage.Rec
+ 		IsFork:                clientRequestMetadata.IsFork,
+ 		IsCompaction:          clientRequestMetadata.IsCompaction,
+ 		ReasoningEffort:       reasoningEffort,
++		ReasoningEffortSent:   reasoningEffortSent,
+ 		ServiceTier:           serviceTier,
+ 		EffectiveServiceTier:  effectiveServiceTier,
+ 		ResponseServiceTier:   responseServiceTier,
+@@ -242,6 +245,7 @@ type queuedUsageDetail struct {
+ 	IsFork                bool                        `json:"is_fork,omitempty"`
+ 	IsCompaction          bool                        `json:"is_compaction,omitempty"`
+ 	ReasoningEffort       string                      `json:"reasoning_effort"`
++	ReasoningEffortSent   string                      `json:"reasoning_effort_sent,omitempty"`
+ 	ServiceTier           string                      `json:"service_tier"`
+ 	EffectiveServiceTier  string                      `json:"effective_service_tier,omitempty"`
+ 	ResponseServiceTier   string                      `json:"response_service_tier,omitempty"`
+diff --git a/internal/redisqueue/plugin_test.go b/internal/redisqueue/plugin_test.go
+index a8e1f6b05..09a9a3a91 100644
+--- a/internal/redisqueue/plugin_test.go
++++ b/internal/redisqueue/plugin_test.go
+@@ -42,6 +42,7 @@ func TestUsageQueuePluginPayloadIncludesStableFieldsAndSuccess(t *testing.T) {
+ 			AuthType:             "apikey",
+ 			Source:               "user@example.com",
+ 			ReasoningEffort:      "medium",
++			ReasoningEffortSent:  "high",
+ 			ServiceTier:          "auto",
+ 			EffectiveServiceTier: "priority",
+ 			ResponseServiceTier:  "default",
+@@ -73,6 +74,7 @@ func TestUsageQueuePluginPayloadIncludesStableFieldsAndSuccess(t *testing.T) {
+ 		requireStringField(t, payload, "x_forwarded_for", "203.0.113.5, 198.51.100.8")
+ 		requireStringField(t, payload, "user_agent", "test-client/1.0")
+ 		requireStringField(t, payload, "reasoning_effort", "medium")
++		requireStringField(t, payload, "reasoning_effort_sent", "high")
+ 		requireStringField(t, payload, "service_tier", "auto")
+ 		requireStringField(t, payload, "effective_service_tier", "priority")
+ 		requireMissingField(t, payload, "request_service_tier")
+diff --git a/internal/runtime/executor/helps/usage_helpers.go b/internal/runtime/executor/helps/usage_helpers.go
+index 8d2ec07fc..c22672832 100644
+--- a/internal/runtime/executor/helps/usage_helpers.go
++++ b/internal/runtime/executor/helps/usage_helpers.go
+@@ -53,6 +53,7 @@ type UsageReporter struct {
+ 	parentSessionID      string
+ 	source               string
+ 	reasoning            string
++	reasoningSent        string
+ 	serviceTier          string
+ 	effectiveServiceTier string
+ 	generate             bool
+@@ -428,7 +429,13 @@ func (r *UsageReporter) SetTranslatedRequestMetadata(payload []byte, format stri
+ 	if r == nil {
+ 		return
+ 	}
+-	r.reasoning = thinking.ExtractTranslatedReasoningEffort(payload, format)
++	translatedEffort := thinking.ExtractTranslatedReasoningEffort(payload, format)
++	r.reasoning = translatedEffort
++	// The payload here is the one the applier (internal/thinking/apply.go) just
++	// wrote, so this is the post-clamp value actually sent upstream. Keep it in a
++	// separate field: ReasoningEffort can still hold the client-requested value
++	// on executor paths that never call this setter.
++	r.reasoningSent = translatedEffort
+ 	r.effectiveServiceTier = extractEffectiveServiceTier(payload)
+ }
+ 
+@@ -777,6 +784,7 @@ func (r *UsageReporter) buildRecordForModel(model string, detail usage.Detail, f
+ 		AccessTokenSHA256:    r.accessTokenFingerprint(),
+ 		AuthType:             r.authType,
+ 		ReasoningEffort:      r.reasoning,
++		ReasoningEffortSent:  r.reasoningSent,
+ 		ServiceTier:          r.serviceTier,
+ 		EffectiveServiceTier: r.effectiveServiceTier,
+ 		ResponseServiceTier:  strings.TrimSpace(detail.ResponseServiceTier),
+diff --git a/internal/runtime/executor/helps/usage_helpers_test.go b/internal/runtime/executor/helps/usage_helpers_test.go
+index cce60051a..16f77782b 100644
+--- a/internal/runtime/executor/helps/usage_helpers_test.go
++++ b/internal/runtime/executor/helps/usage_helpers_test.go
+@@ -23,6 +23,7 @@ import (
+ 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
+ 	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/thinking/provider/codex"
++	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/thinking/provider/kimi"
+ 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+ 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
+@@ -2260,3 +2261,36 @@ func TestUsageReporterIsHierarchyParentExcludesMessageHashAliases(t *testing.T)
+ 		t.Fatalf("reporter.parentSessionID = %q, want empty for message-hash alias", reporter.parentSessionID)
+ 	}
+ }
++
++func TestUsageReporterRecordsPostClampSentReasoningEffort(t *testing.T) {
++	models := registry.GetKimiModels()
++	reg := registry.GetGlobalRegistry()
++	clientID := "test-usage-sent-effort"
++	reg.RegisterClient(clientID, "kimi", models)
++	t.Cleanup(func() { reg.UnregisterClient(clientID) })
++
++	source := []byte(`{"model":"kimi-k2.5","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"max"}}`)
++	if requested := thinking.ExtractReasoningEffort(source, "claude", "kimi-k2.5"); requested != "max" {
++		t.Fatalf("requested effort = %q, want max", requested)
++	}
++	sentPayload, errApply := thinking.ApplyThinking(source, "kimi-k2.5", "claude", "claude", "kimi")
++	if errApply != nil {
++		t.Fatalf("ApplyThinking() error = %v", errApply)
++	}
++
++	reporter := NewUsageReporter(context.Background(), "kimi", "kimi-k2.5", nil)
++	reporter.SetTranslatedRequestMetadata(sentPayload, "claude")
++	record := reporter.buildRecordForModel("kimi-k2.5", usage.Detail{}, false, usage.Failure{})
++	if record.ReasoningEffortSent != "high" {
++		t.Fatalf("ReasoningEffortSent = %q, want post-clamp high; payload=%s", record.ReasoningEffortSent, sentPayload)
++	}
++}
++
++func TestUsageReporterLeavesSentReasoningEffortEmptyWithoutThinkingConfig(t *testing.T) {
++	reporter := NewUsageReporter(context.Background(), "openai", "gpt-5.4", nil)
++	reporter.SetTranslatedRequestMetadata([]byte(`{"model":"gpt-5.4","messages":[]}`), "openai")
++	record := reporter.buildRecordForModel("gpt-5.4", usage.Detail{}, false, usage.Failure{})
++	if record.ReasoningEffortSent != "" {
++		t.Fatalf("ReasoningEffortSent = %q, want empty", record.ReasoningEffortSent)
++	}
++}
+diff --git a/sdk/cliproxy/usage/manager.go b/sdk/cliproxy/usage/manager.go
+index dd1f84ec4..c49ee87c4 100644
+--- a/sdk/cliproxy/usage/manager.go
++++ b/sdk/cliproxy/usage/manager.go
+@@ -54,6 +54,10 @@ type Record struct {
+ 	Source            string
+ 	// ReasoningEffort stores the translated upstream thinking level for request event logs.
+ 	ReasoningEffort string
++	// ReasoningEffortSent stores the post-clamp effort written into the final
++	// outbound request. It is never the client-requested value; it is empty when
++	// the applier produced no thinking config to record.
++	ReasoningEffortSent string
+ 	// ServiceTier stores the client-requested service tier.
+ 	ServiceTier string
+ 	// EffectiveServiceTier stores the tier in the final outbound request after
