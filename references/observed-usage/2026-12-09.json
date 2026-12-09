@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-09T07:52:52.977Z",
+  "windowDays": 1,
+  "source": [
+    "/root/.beacon/endpoint/logs/runtime.jsonl",
+    "/var/log/beacon-agent/runtime.jsonl"
+  ],
+  "note": "Observed local usage from the Beacon endpoint log. Covers this host only; a session that ran elsewhere is absent.",
+  "models": [
+    {
+      "model": "subq-savant-1.4-free",
+      "harnesses": [
+        "pi_cli"
+      ],
+      "sessions": 19,
+      "events": 430,
+      "inputTokens": 4818114,
+      "outputTokens": 294660,
+      "cacheReadTokens": 72978304,
+      "costUsd": 0
+    }
+  ]
+}
