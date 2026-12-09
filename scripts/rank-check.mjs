@@ -9,6 +9,7 @@
 //   newest references/gateway-sync/<date>/catalog.json  route catalog and published prices
 //   references/plan-allowances.json                  capacity allowances and peak prices
 //   references/model-observations.json               official benchmark rows, level 2
+//   references/sent-effort-observations.json         gateway debug log: post-clamp sent effort per model
 //
 // The probe rows are the evidence universe: one row per route x effort case with
 // per-task PASS/FAIL. The catalog of the same date supplies the declared effort
@@ -18,6 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
+import { countSentRows, deliverySatisfied, deliveryWhy, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
 
 // A reporting check, not a gate: even an unreadable input exits 0 after printing.
 process.on("uncaughtException", (error) => {
@@ -66,6 +68,7 @@ const policy = loadThresholdPolicy(join(ROOT, "references/threshold-policy.json"
 const summary = json("references/benchmarks/2026-11-21/summary.json");
 const allowances = json("references/plan-allowances.json");
 const observations = json("references/model-observations.json");
+const sentObservations = json("references/sent-effort-observations.json");
 const gateway = JSON.parse(readFileSync(join(ROOT, "references/gateway-sync", GATEWAY_SNAPSHOT, "catalog.json"), "utf8"));
 const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts/inventory.mjs"), "--json"], { encoding: "utf8" }));
 const live = new Set(inventory.availableModels);
@@ -190,12 +193,14 @@ function evidenceFor(candidate, roleName) {
     else if (row.level < 3) out.push({ id: row.id, code: "below_threshold", detail: `level ${row.level}: ${row.levelWhy.join(", ")}` });
   }
   const capability = inScope.filter((row) => row.task === task);
-  const delivery = []; // the probe records the requested effort, never the delivered one
+  // The probe records the requested effort, never the delivered one; the only
+  // delivery row available is the gateway log's sent value, which is not verified.
+  const delivery = sentRowsFor(candidate.route, sentObservations);
   const level = inScope.reduce((max, row) => Math.max(max, row.level), 0);
   const reasoning = policy.roles?.[roleName]?.needsReasoning === true;
-  const sufficient = capability.length > 0 && (!reasoning || delivery.length > 0);
+  const sufficient = capability.length > 0 && deliverySatisfied({ needsReasoning: reasoning, delivery });
   if (capability.length === 0) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "capability" });
-  if (reasoning && delivery.length === 0) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "delivery" });
+  if (reasoning && verifiedRows(delivery).length === 0) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "delivery" });
   const success = capability.length ? Math.round((capability.filter((row) => row.result === "PASS").length * 10000) / capability.length) : null;
   const latency = capability.length ? capability.reduce((sum, row) => sum + (row.latency ?? 0), 0) / capability.length : null;
   return { inScope, capability, delivery, level, sufficient, missing, out, success, latency };
@@ -226,7 +231,7 @@ function claim(a, b) {
 function evaluate(roleName) {
   const role = roleRequirement(policy, roleName);
   if (!policy.roles?.[roleName]) {
-    return { role, task: taskOf(roleName), current: null, currentEvaluable: false, verdict: "unroutable", reason: "role has no floors", counts: { eligibility: 0, shape: 0, capacity: 0, evidence: 0, ranked: 0 }, ordered: [], excluded: [], total: catalog.size };
+    return { role, task: taskOf(roleName), current: null, currentEvaluable: false, verdict: "unroutable", reason: "role has no floors", counts: { eligibility: 0, shape: 0, capacity: 0, evidence: 0, ranked: 0 }, ordered: [], excluded: [], total: catalog.size, deliverySent: 0, deliveryVerified: 0 };
   }
   const task = taskOf(roleName);
   const current = inventory.roles.find((row) => row.role === roleName) ?? null;
@@ -275,7 +280,8 @@ function evaluate(roleName) {
     });
     if (!evidence.sufficient) {
       if (evidence.capability.length === 0) c.why.push({ code: "evidence_insufficient", observed: 0, required: 1 });
-      if (role.needsReasoning && evidence.delivery.length === 0) c.why.push({ code: "needs_reasoning_unverified", observed: 0, required: 1 });
+      const why = deliveryWhy({ needsReasoning: role.needsReasoning, delivery: evidence.delivery });
+      if (why) c.why.push(why);
       c.stage = "evidence";
       counts.evidence++;
     }
@@ -289,7 +295,10 @@ function evaluate(roleName) {
     : counts.eligibility + counts.shape === candidates.length ? "unroutable"
     : counts.capacity === verified ? "capacity-blocked"
     : "insufficient-evidence";
-  return { role, task, current, currentEvaluable, counts, ordered, excluded: candidates.filter((c) => c.stage), verdict, total: candidates.length };
+  const reached = [...ordered, ...candidates.filter((c) => c.stage)];
+  const deliverySent = reached.reduce((n, c) => n + countSentRows(c.evidence?.delivery ?? []), 0);
+  const deliveryVerified = reached.reduce((n, c) => n + verifiedRows(c.evidence?.delivery ?? []).length, 0);
+  return { role, task, current, currentEvaluable, counts, ordered, excluded: candidates.filter((c) => c.stage), verdict, total: candidates.length, deliverySent, deliveryVerified };
 }
 
 function render(name, result) {
@@ -301,6 +310,7 @@ function render(name, result) {
   lines.push(`shape        ${result.counts.shape} excluded, ${result.total - result.counts.eligibility - result.counts.shape} verified`);
   lines.push(`capacity     ${result.counts.capacity} blocked`);
   lines.push(`evidence     ${result.counts.evidence} insufficient, ${result.counts.ranked} sufficient`);
+  lines.push(`delivery     ${result.deliverySent} sent, ${result.deliveryVerified} verified`);
   lines.push(`ordering     ${result.counts.ranked} ranked`);
   for (const [i, c] of result.ordered.entries()) {
     lines.push(`  #${i + 1} ${c.route}:${c.effort}  level=${c.level} success=${c.success ?? "null"} cps=${c.costPerSuccess ?? "null"} cost=${c.capacity.costHigh ?? "null"} capacity=${c.capacity.state} ctx=${c.ctx} maxOut=${c.maxOut ?? "null"} claim=${c.claim}`);
@@ -346,4 +356,5 @@ console.log(`universe  catalog ${catalog.size}, listed ${live.size}, gap ${unive
 console.log(`evidence census  probe ${summary.length} rows: all level 4 (route and effort pinned); ${probeUnrecognized} use an effort outside the fixed ladder and cannot be assigned. Official ${officialRows.length} rows: all level 2 (no route, and effort unknown or not the only pin).`);
 const results = roles.map((role) => [role, evaluate(role)]);
 for (const [role, result] of results) console.log(render(role, result));
-console.log(`\nsummary  roles=${results.length} assigned=${results.filter(([, r]) => r.verdict === "assigned").length} insufficient=${results.filter(([, r]) => r.verdict === "insufficient-evidence").length} capacity-blocked=${results.filter(([, r]) => r.verdict === "capacity-blocked").length} unroutable=${results.filter(([, r]) => r.verdict === "unroutable").length}`);
+const sentTotal = results.reduce((n, [, r]) => n + r.deliverySent, 0);
+console.log(`\nsummary  roles=${results.length} assigned=${results.filter(([, r]) => r.verdict === "assigned").length} insufficient=${results.filter(([, r]) => r.verdict === "insufficient-evidence").length} capacity-blocked=${results.filter(([, r]) => r.verdict === "capacity-blocked").length} unroutable=${results.filter(([, r]) => r.verdict === "unroutable").length} sent=${sentTotal}`);

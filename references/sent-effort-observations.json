@@ -1,0 +1,71 @@
+{
+  "provenance": {
+    "source": "docker logs cliproxy-stack-cli-proxy-api-1 (gateway stdout, debug logging)",
+    "container": "cliproxy-stack-cli-proxy-api-1",
+    "image": "cli-proxy-api:v8.1.8",
+    "captured": "2026-12-09",
+    "log_line": "thinking: processed config to apply",
+    "log_window": {
+      "first": "2026-12-04 08:07:11",
+      "last": "2026-12-08 21:57:26"
+    },
+    "lines": 8118,
+    "request_id": "absent: every line carries [--------]",
+    "meaning": "post-clamp sent reasoning effort; never the applied effort"
+  },
+  "models": {
+    "beam-contributor": {
+      "high": 766
+    },
+    "beam-free": {
+      "high": 3,
+      "low": 1
+    },
+    "codex-auto-review": {
+      "medium": 4
+    },
+    "deepseek-v4-pro": {
+      "high": 40
+    },
+    "deepseek-v4.1-flash": {
+      "high": 2133,
+      "low": 8
+    },
+    "gemini-4-hydrogen-high": {
+      "high": 822
+    },
+    "gpt-5.6-luna": {
+      "high": 1634,
+      "low": 2
+    },
+    "gpt-5.6-sol": {
+      "high": 908
+    },
+    "gpt-6-luna": {
+      "high": 18,
+      "low": 2,
+      "medium": 265
+    },
+    "gpt-6-sol": {
+      "high": 14
+    },
+    "gpt-6.1-sol": {
+      "high": 1
+    },
+    "gpt-6.1-terra": {
+      "high": 1308,
+      "low": 3
+    },
+    "gpt-6.2-sol": {
+      "high": 75,
+      "low": 4
+    },
+    "iceman-contributor-free": {
+      "high": 2
+    },
+    "subq-savant-1.4-free": {
+      "high": 96,
+      "low": 9
+    }
+  }
+}
