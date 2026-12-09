@@ -46,6 +46,8 @@ test("the extension loads without importing anything from outside its own direct
 test("the extension registers the pi-model-fit command", async () => {
   const { default: register } = await import("../extensions/pi-model-fit.ts");
   const commands = [];
-  register({ registerCommand: (name) => { commands.push(name); } });
-  assert.deepEqual(commands, ["pi-model-fit"]);
+  const events = [];
+  register({ registerCommand: (name) => { commands.push(name); }, on: (name) => { events.push(name); return () => {}; } });
+  assert.deepEqual(commands, ["pi-model-fit", "model-fit-refresh"]);
+  assert.deepEqual(events, ["session_start"]);
 });

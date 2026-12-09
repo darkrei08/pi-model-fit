@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 
@@ -241,5 +242,49 @@ export default function (pi: ExtensionAPI): void {
         }
       }
     },
+  });
+
+  // Runtime model refresh (#13): the decision logic is shared with the CLI in
+  // scripts/lib/runtime-refresh.mjs. Pi loads this file through a symlink, so the
+  // module is resolved from the real repository root at call time.
+  const shared = () => import(pathToFileURL(join(root, "scripts", "lib", "runtime-refresh.mjs")).href);
+  const preflight = () => import(pathToFileURL(join(root, "scripts", "preflight.mjs")).href);
+  let single: ((fn: () => Promise<unknown>) => Promise<unknown>) | undefined;
+  const refresh = async (ctx: ExtensionCommandContext, { onlyIfStale = false } = {}): Promise<{ applied?: boolean; reason?: string } | undefined> => {
+    const { createSingleFlight, refreshRuntime, validationError } = await shared();
+    single ??= createSingleFlight();
+    return single(async () => {
+      const { runPreflight } = await preflight();
+      if (onlyIfStale) {
+        const cached = await runPreflight({ refresh: false }).catch(() => undefined);
+        if (cached && !validationError(cached, Date.now())) return { applied: false, reason: "fresh snapshot" };
+      }
+      return refreshRuntime({
+        pi,
+        context: ctx,
+        loadArtifact: (options: { refresh: boolean }) => runPreflight(options),
+        persist: async (update: (current: Record<string, unknown>) => Record<string, unknown>) => {
+          const { withFileLock } = await shared();
+          return withFileLock(join(homedir(), ".pi", "agent", "ha.json"), update);
+        },
+      });
+    });
+  };
+
+  pi.registerCommand("model-fit-refresh", {
+    description: "Refresh the model-fit artifact and apply the canonical HA selection to the active session.",
+    handler: async (_message, ctx) => {
+      const result = await refresh(ctx);
+      if (!result?.applied) ctx.ui.notify(`model-fit-refresh: ${result?.reason ?? "not applied"}`, "warning");
+    },
+  });
+
+  pi.on("session_start", async (_event, ctx) => {
+    // Startup never blocks on a refresh: a failure is swallowed, the session continues.
+    try {
+      await refresh(ctx, { onlyIfStale: true });
+    } catch {
+      // ignore
+    }
   });
 }
