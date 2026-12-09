@@ -1,3 +1,20 @@
+# v0.4.14
+
+Release data: 2026-12-09 (UTC). Patch release with research notes only; no runtime code changed.
+
+## Contents
+
+- `references/research/2026-12-09-role-catalog.md` (#98): the enterprise role catalog, the 21 installed roles in 9 capability profiles, and the independence constraints for reviewer, verifier, qa and security.
+- `references/research/2026-12-09-country-subscription-catalog.md` (#100): the Italy/EUR subscription catalog for the four configured providers, with source URLs, access dates and the ECB reference rate.
+- `references/research/2026-12-09-shared-budget-reservation.md` (#101): the bounded-lease reservation model, its failure modes and the zero-extra-cost enforcement table.
+- `references/research/2026-12-09-evidence-correlation.md` (#102): correlation identifiers across the orchestration mailbox, Herdr Workspace History, Engram, Beacon and GGA, plus the minimal evidence contract.
+- `references/research/2026-12-09-role-alias-execution-contract.md` and `2026-12-09-grilling-97-evidence.md` (#97): the six operator decisions for the role-to-alias execution contract.
+
+## Verified
+
+- `node --test scripts/*.test.mjs` on `dev` after the merges: PASS (214 tests).
+- `npm run package:check`: PASS.
+
 # v0.4.13
 
 Release data: 2026-12-09 (UTC). Patch release making the rank-check test hermetic.
