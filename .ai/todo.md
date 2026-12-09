@@ -4,6 +4,8 @@
 
 ## Open
 
+- [ ] #13: runtime refresh is ported to `scripts/lib/runtime-refresh.mjs` and wired in the extension (`a31876f`, `2611aa3`, `3ebc499`, `24ef468`); the remaining gate is one live `/model-fit-refresh` run in a restarted Pi session with the updated package.
+
 - [ ] `delivery` facet: the applied effort has no carrier (#92), so the open question is a schema decision: may the ranking accept the post-clamp sent value as a weaker, labeled state? Then #93 records it with request-log correlation.
 - [ ] Universe gap is 39 after #94: 32 `opencode-go/*` (outside any CLIProxyAPI snapshot), 5 workflow aliases, 2 needing an authenticated gateway read. Decide between an OpenCode Go snapshot or declaring them unroutable.
 - [x] Applied the verified one-hunk drift fix on 2026-12-09: `openai-codex/gpt-6.1-sol` contextWindow 272000 -> 500000 in `~/.pi/agent/models.json` (its pricing tier boundary stays 272000). The installed `pi-model-fit` moved from 0.4.11 to 0.4.14 and the settings pin to `npm:pi-model-fit@0.4.14`.
