@@ -179,10 +179,21 @@ disfavors as a primary namespace, and (c) needs an upstream parser change.
 
 ## Q5. Persist the accepted/effective effort in the workflow snapshot: no (report only), or yes (extend PreparedAgentConfiguration and bump identityVersion)?
 
-**Online evidence.** None after three attempts: each search failed with
-`cliproxyapi: Codex returned no web search call; openai-codex: No credentials for
-openai-codex/gpt-5.6-luna`. The search backend cannot answer this question in this
-deployment, so the conclusion below rests on local evidence only.
+**Online evidence (third attempt, Firecrawl route).** The earlier Codex-backed searches
+failed three times; the Firecrawl search route answered. What it returned:
+- arXiv 2603.21692, "Reasoning Provenance for Autonomous AI Agents": proposes an Agent
+  Execution Record that keeps intent, observation and inference as queryable fields on
+  every step, with versioned plans, evidence chains, structured verdicts with confidence
+  and delegation chains. It argues for recording provenance per step, not for discarding
+  it.
+- OpenTelemetry GenAI semantic conventions (opentelemetry.io, "Inside the LLM Call: GenAI
+  Observability"): standardizes attributes on model calls so latency, tool calls and
+  retries can be attributed.
+- DProvenanceKit (GitHub, Apache-2.0): records instrumented execution steps and compares a
+  candidate run against a known-good baseline to catch regressions.
+None of these discusses a workflow snapshot's identity version; they support keeping the
+value as recorded evidence (a), not necessarily persisting it in the launch snapshot (b).
+Papers and vendor guidance, not measurements of this stack.
 
 **Local evidence.**
 - The contract note, hop 6: `PreparedAgentConfiguration` lives in
@@ -252,5 +263,5 @@ step.
 | 2 | weak | (a) narrowed by write scope: fail for floored or writing roles, warn and bound otherwise | yes: whether the floor is the right risk proxy |
 | 3 | weak online; strong local | (a) generated pi-model-fit artifact | yes: exact path and refresh policy |
 | 4 | weak | (a) keep `<role>-model` | yes: suffix and versioning policy |
-| 5 | none online; strong local | (a) report only, no snapshot change | yes: where the report lands |
+| 5 | weak online (record, not necessarily persist); strong local | (a) report only, no snapshot change | yes: where the report lands |
 | 6 | weak online (favors explicit profile); weak local | (a) existing role/model options, derive the profile | yes: whether a distinct profile is ever needed |
