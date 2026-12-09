@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, u
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { applyMatrixToConfig, readHaConfig, validationError, withFileLock } from "./lib/runtime-refresh.mjs";
+import { applyMatrixToConfig, createSingleFlight, readHaConfig, refreshRuntime, validationError, withFileLock } from "./lib/runtime-refresh.mjs";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
 const artifact = () => ({
@@ -163,4 +163,91 @@ test("serializes concurrent writers so no update is lost", async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("single-flight joins a running refresh and runs a later one again", async () => {
+  const single = createSingleFlight();
+  let runs = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const fn = () => { runs += 1; return gate.then(() => runs); };
+  const first = single(fn);
+  const second = single(fn);
+  assert.equal(first, second);
+  release();
+  assert.equal(await first, 1);
+  assert.equal(runs, 1);
+  assert.equal(await single(async () => "again"), "again");
+});
+
+const selection = (overrides = {}) => ({
+  expiresAt: "2026-12-09T13:00:00Z",
+  probe: { status: "ok" },
+  matrix: { main: { name: "Main", state: "ready", entries: [{ route: "cliproxyapi/a:high", state: "reachable" }] } },
+  runtime: { defaultGroup: "main", selection: { provider: "cliproxyapi", model: "a", effort: "high", route: "cliproxyapi/a:high", state: "reachable", ...overrides } },
+});
+const clock = () => now;
+
+test("applies a valid refresh and persists the matrix", async () => {
+  const calls = [];
+  const result = await refreshRuntime({
+    pi: { setModel: async (m) => { calls.push(["setModel", m.id]); return true; }, setThinkingLevel: (l) => calls.push(["effort", l]) },
+    context: { modelRegistry: { find: () => ({ id: "a" }) }, model: { id: "old" }, thinkingLevel: "low", ui: { notify: (...a) => calls.push(["notify", ...a]) } },
+    loadArtifact: async () => selection(),
+    persist: async (update) => update({ groups: {} }),
+    now: clock,
+  });
+  assert.deepEqual(result, { applied: true });
+  assert.deepEqual(calls, [["setModel", "a"], ["effort", "high"], ["notify", "model-fit-refresh applied: cliproxyapi/a:high", "info"]]);
+});
+
+test("rejects a stale artifact and an unavailable model before touching the session", async () => {
+  let touched = 0;
+  const base = { pi: { setModel: async () => { touched += 1; return true; } }, persist: async () => { touched += 1; }, now: clock };
+  const stale = await refreshRuntime({ ...base, context: {}, loadArtifact: async () => ({ ...selection(), expiresAt: "2026-12-09T11:00:00Z" }) });
+  assert.match(stale.reason, /stale artifact/);
+  const missing = await refreshRuntime({ ...base, context: { modelRegistry: { find: () => undefined } }, loadArtifact: async () => selection() });
+  assert.match(missing.reason, /model unavailable/);
+  const loadFailed = await refreshRuntime({ ...base, context: {}, loadArtifact: async () => { throw new Error("timeout"); } });
+  assert.match(loadFailed.reason, /load failed: timeout/);
+  assert.equal(touched, 0);
+});
+
+test("rolls the session back when persistence fails, and reports a failed rollback", async () => {
+  const calls = [];
+  const pi = { setModel: async (m) => { calls.push(m.id); return m.id !== "old-broken"; }, setThinkingLevel: (l) => calls.push(`effort:${l}`) };
+  const failed = await refreshRuntime({
+    pi,
+    context: { modelRegistry: { find: () => ({ id: "new" }) }, model: { id: "old" }, thinkingLevel: "low" },
+    loadArtifact: async () => selection(),
+    persist: async () => { throw new Error("disk full"); },
+    now: clock,
+  });
+  assert.equal(failed.applied, false);
+  assert.match(failed.reason, /refresh blocked: disk full/);
+  assert.deepEqual(calls, ["new", "effort:high", "old", "effort:low"]);
+  calls.length = 0;
+  const broken = await refreshRuntime({
+    pi,
+    context: { modelRegistry: { find: () => ({ id: "new" }) }, model: { id: "old-broken" }, thinkingLevel: "low" },
+    loadArtifact: async () => selection(),
+    persist: async () => { throw new Error("disk full"); },
+    now: clock,
+  });
+  assert.match(broken.reason, /session rollback failed: previous model was rejected/);
+});
+
+test("a superseded refresh does not apply", async () => {
+  const generation = { token: 0 };
+  let applied = 0;
+  const result = await refreshRuntime({
+    pi: { setModel: async () => { applied += 1; return true; } },
+    context: { modelRegistry: { find: () => ({ id: "a" }) } },
+    loadArtifact: async () => { generation.token += 1; return selection(); },
+    persist: async () => {},
+    now: clock,
+    generation,
+  });
+  assert.deepEqual(result, { applied: false, superseded: true, reason: "superseded by a newer refresh" });
+  assert.equal(applied, 0);
 });

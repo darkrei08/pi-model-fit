@@ -123,3 +123,76 @@ export function applyMatrixToConfig(config, artifact) {
   }
   return { ...config, groups };
 }
+
+/**
+ * One refresh at a time per process: a concurrent call joins the running one
+ * instead of starting a second probe.
+ * @template T
+ * @param {() => Promise<T>} fn
+ */
+export function createSingleFlight() {
+  let current = null;
+  return (fn) => {
+    if (current) return current;
+    current = Promise.resolve().then(fn).finally(() => { current = null; });
+    return current;
+  };
+}
+
+/**
+ * Apply one validated snapshot to the session and the HA config.
+ * Transaction: validate, apply model and effort, persist the matrix, and on a
+ * persistence failure roll the session back to the values captured before it.
+ * A newer refresh (higher generation token) aborts an older one before it applies.
+ * @param {{
+ *   pi: { setModel: Function, setThinkingLevel?: Function },
+ *   context?: { modelRegistry?: { find?: Function }, model?: unknown, thinkingLevel?: unknown, ui?: { notify?: Function } },
+ *   loadArtifact: Function,
+ *   persist: (update: (current: Record<string, any>) => Record<string, any>) => Promise<unknown>,
+ *   now?: () => number,
+ *   generation?: { token: number },
+ * }} deps
+ */
+export async function refreshRuntime({ pi, context, loadArtifact, persist, now = () => Date.now(), generation = { token: 0 } }) {
+  const startedAt = ++generation.token;
+  let artifact;
+  try {
+    artifact = await loadArtifact({ refresh: true });
+  } catch (error) {
+    return { applied: false, reason: `load failed: ${error?.message ?? error}` };
+  }
+  const error = validationError(artifact, now());
+  if (error) return { applied: false, reason: error };
+  if (generation.token !== startedAt) return { applied: false, superseded: true, reason: "superseded by a newer refresh" };
+
+  const { provider, model: modelId, effort } = artifact.runtime.selection;
+  const model = context?.modelRegistry?.find?.(provider, modelId);
+  if (!model) return { applied: false, reason: `model unavailable in Pi registry: ${provider}/${modelId}` };
+
+  const previousModel = context?.model;
+  const previousThinkingLevel = context?.thinkingLevel;
+  let appliedModel = false;
+  try {
+    if (!(await pi.setModel(model))) throw new Error(`Pi rejected model: ${provider}/${modelId}`);
+    appliedModel = true;
+    if (effort != null) pi.setThinkingLevel?.(effort);
+    await persist((current) => applyMatrixToConfig(current, artifact));
+  } catch (error) {
+    if (appliedModel) {
+      // NOTE: the extension context is a snapshot, so an intervening manual
+      // selection is not observable; the rollback restores the captured values.
+      try {
+        if (previousModel) {
+          const restored = await pi.setModel(previousModel);
+          if (restored === false) throw new Error("previous model was rejected");
+        }
+        if (previousThinkingLevel != null) pi.setThinkingLevel?.(previousThinkingLevel);
+      } catch (rollbackError) {
+        return { applied: false, reason: `refresh blocked: ${error?.message ?? error}; session rollback failed: ${rollbackError?.message ?? rollbackError}` };
+      }
+    }
+    return { applied: false, reason: `refresh blocked: ${error?.message ?? error}` };
+  }
+  context?.ui?.notify?.(`model-fit-refresh applied: ${artifact.runtime.selection.route}`, "info");
+  return { applied: true };
+}
