@@ -58,16 +58,20 @@ test("rejects stale, malformed and contradictory artifacts", () => {
   assert.match(validationError(notInGroup, now), /not in the selected group/);
 });
 
-test("merges reachable entries and preserves unrelated groups and fields", () => {
+test("merges routes in artifact order and preserves unrelated groups and fields", () => {
   const config = { groups: { other: { entries: [{ id: "x" }] }, main: { name: "Custom", priority: 3, entries: [{ id: "old" }] } }, something: true };
   const updated = applyMatrixToConfig(config, artifact());
-  assert.deepEqual(updated.groups.main.entries, [{ id: "cliproxyapi/a:high" }]);
+  // A route that is unreachable right now stays a failover backup.
+  assert.deepEqual(updated.groups.main.entries, [{ id: "cliproxyapi/a:high" }, { id: "cliproxyapi/b:low" }]);
   assert.equal(updated.groups.main.name, "Main");
   assert.equal(updated.groups.main.priority, 3);
   assert.equal(updated.groups.main.cooldownMs, 30000);
   assert.deepEqual(updated.groups.other, { entries: [{ id: "x" }] });
   assert.equal(updated.something, true);
   assert.deepEqual(config.groups.main.entries, [{ id: "old" }], "the input config is not mutated");
+  const messy = artifact();
+  messy.matrix.main.entries.push({ route: "cliproxyapi/c:low", state: "invalid" }, { route: "cliproxyapi/a:high", state: "reachable" }, { state: "dead" });
+  assert.deepEqual(applyMatrixToConfig(config, messy).groups.main.entries, [{ id: "cliproxyapi/a:high" }, { id: "cliproxyapi/b:low" }], "invalid routes drop and duplicates collapse");
 });
 
 test("rejects an empty matrix, a blocked group and a group without reachable routes", () => {
@@ -93,7 +97,7 @@ test("persists atomically, keeps the file mode and leaves no temporary file", as
   const before = statSync(path).mode & 0o777;
   try {
     const updated = await withFileLock(path, (current) => applyMatrixToConfig(current, artifact()));
-    assert.deepEqual(updated.groups.main.entries, [{ id: "cliproxyapi/a:high" }]);
+    assert.deepEqual(updated.groups.main.entries, [{ id: "cliproxyapi/a:high" }, { id: "cliproxyapi/b:low" }]);
     assert.equal(updated.keep, true);
     assert.equal(readHaConfig(path).groups.other.entries[0].id, "x");
     assert.equal(statSync(path).mode & 0o777, before, "the file mode is preserved");

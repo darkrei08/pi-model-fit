@@ -132,8 +132,10 @@ export function validationError(artifact, now) {
 }
 
 /**
- * Merge an artifact's reachable routes into the HA config groups, keeping every
- * unrelated group and every unrelated field of a touched group.
+ * Merge an artifact's routes into the HA config groups, keeping every unrelated
+ * group and every unrelated field of a touched group. Entries keep the artifact
+ * order, so the curated failover priority survives; a route that is only
+ * temporarily unreachable stays as a backup, and invalid or missing routes drop.
  * @param {Record<string, unknown>} config
  * @param {{ matrix?: Record<string, any> }} artifact
  */
@@ -145,10 +147,10 @@ export function applyMatrixToConfig(config, artifact) {
   const groups = { ...(config.groups ?? {}) };
   for (const [groupId, group] of Object.entries(artifact.matrix)) {
     if (!group || typeof group !== "object" || group.state !== "ready") throw new Error(`blocked failover group: ${groupId}`);
-    const entries = (Array.isArray(group.entries) ? group.entries : [])
-      .filter((entry) => entry?.state === "reachable" && typeof entry.route === "string" && entry.route.length > 0)
-      .map((entry) => ({ id: entry.route }));
-    if (entries.length === 0) throw new Error(`failover group has no reachable routes: ${groupId}`);
+    const valid = (Array.isArray(group.entries) ? group.entries : [])
+      .filter((entry) => entry?.state !== "invalid" && typeof entry?.route === "string" && entry.route.length > 0);
+    if (!valid.some((entry) => entry.state === "reachable")) throw new Error(`failover group has no reachable routes: ${groupId}`);
+    const entries = [...new Set(valid.map((entry) => entry.route))].map((id) => ({ id }));
     const existing = config.groups?.[groupId] ?? {};
     groups[groupId] = {
       ...existing,
