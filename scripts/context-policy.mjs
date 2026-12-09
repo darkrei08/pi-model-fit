@@ -20,8 +20,9 @@ export function parseCount(value) {
 
 // Every threshold is prompt-token occupancy (the input context), never total
 // context with the completion: the output side is what the reserve covers.
-// The native window is preserved; the ceiling only bounds admission and the
-// trigger, so a small model is never inflated.
+// The native window is preserved and the reserve is subtracted exactly once,
+// so prompt + reserved generation can never exceed it. The hard ceiling only
+// tightens that bound; it never widens it.
 export function deriveForModel({ native, maxOut = null, policy }) {
   if (!(native > 0)) return null;
   const reserveFloor = Math.max(maxOut ?? 0, policy.reserveFloorTokens ?? 0);
@@ -29,7 +30,7 @@ export function deriveForModel({ native, maxOut = null, policy }) {
   const trigger = native - reserve;
   return {
     native,
-    ceiling: Math.min(native, policy.hardCeilingTokens),
+    ceiling: Math.min(trigger, policy.hardCeilingTokens),
     trigger,
     reserve,
     preferred: trigger >= policy.preferredOperationalTokens,

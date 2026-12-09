@@ -42,8 +42,16 @@ evidence of better quality.
 - Single source: `references/threshold-policy.json` `localOrchestration`.
 - Every threshold measures **prompt-token occupancy**, never total context with the completion:
   the output side is what the reserve covers.
-- Admission ceiling = `min(native, 300000)`; trigger = `native - max(maxOut, 16384,
-  native - 276000)`; a smaller window is never inflated.
+- Admission ceiling = `min(native - reserve, 300000)`: the reserve is subtracted exactly once,
+  so prompt tokens plus reserved generation never exceed the native window.
+- Because the trigger is `native - reserve`, the capacity equals the trigger for every model:
+  the 300K value only binds if the trigger is ever raised above it. It is a guard, not an
+  active threshold today.
+- `maxOut` provenance: the exact gateway catalog value, the rounded inventory value as a
+  fallback, and the 16,384 floor when the value is missing or invalid.
+- Reasoning tokens: where a provider counts them inside completion tokens, the output reserve
+  covers them; the accounting is not assumed identical across providers and stays UNKNOWN
+  per provider until measured.
 - The per-model reserve is derived, not hand-maintained: `scripts/context-policy.mjs --check`
   compares the installed settings with the policy and `--apply` writes them after a backup.
 - Drift on 2026-12-09 before applying: 97 of 123 overrides differ (most models still on the
