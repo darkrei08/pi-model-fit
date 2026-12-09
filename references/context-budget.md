@@ -39,3 +39,15 @@ The effective trigger percentage $p$ varies directly with context window size wh
 Role-specific context and output values are defined in `references/threshold-policy.json` under `roles` with fallbacks under `defaults`. Read that file before evaluating a route; do not copy values into this document.
 
 The policy keeps local orchestration limits separate from model capability recommendations. Reports print below-threshold cells as `ADVISORY`, never `FAIL`, and keep entitlement, inference and quota gates separate.
+
+## Runtime model refresh (#13)
+
+`/model-fit-refresh` and the `session_start` hook apply the preflight snapshot to the active session and persist the HA failover matrix. The logic is shared with any CLI consumer in `scripts/lib/runtime-refresh.mjs`.
+
+- **Artifact contract**: the preflight snapshot at `~/.cache/pi-model-fit/preflight.json` (or `PI_MODEL_PREFLIGHT_CACHE`): `expiresAt` (ISO), `probe.status`, `matrix.<group>.{state, entries[].{route, state}, cooldownMs}`, `runtime.{defaultGroup, selection{provider, model, effort, route, state}}`.
+- **Fail-closed**: a missing or invalid expiry, a non-ok probe, a missing matrix or runtime selection, a blocked group, an unreachable or incomplete selection, or a selection outside its group is rejected before any session or file change.
+- **Apply**: the model is resolved from the live Pi registry; the effort is set only when the snapshot carries one.
+- **Persist**: `~/.pi/agent/ha.json` is read and written under an ownership-checked lock (`<path>.lock`, the pid inside), through a temporary file in the same directory with an atomic rename, preserving unrelated groups and fields and the file mode. A foreign or stale lock is never removed; a malformed config is never overwritten.
+- **Rollback**: if persistence fails after the model was applied, the session is restored to the captured model and effort. A failed rollback is reported explicitly: the filesystem and the session are not one atomic unit.
+- **Superseded**: a newer refresh aborts an older one before it applies.
+- **Startup**: the hook refreshes only when the cached snapshot is not fresh, and a failure never blocks the session.
