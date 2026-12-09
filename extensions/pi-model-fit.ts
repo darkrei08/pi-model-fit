@@ -2,10 +2,9 @@ import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "..");
@@ -250,39 +249,35 @@ export default function (pi: ExtensionAPI): void {
   const shared = () => import(pathToFileURL(join(root, "scripts", "lib", "runtime-refresh.mjs")).href);
   const preflight = () => import(pathToFileURL(join(root, "scripts", "preflight.mjs")).href);
   let single: ((fn: () => Promise<unknown>) => Promise<unknown>) | undefined;
-  const refresh = async (ctx: ExtensionCommandContext, { onlyIfStale = false } = {}): Promise<{ applied?: boolean; reason?: string } | undefined> => {
-    const { createSingleFlight, refreshRuntime, validationError } = await shared();
+  const refresh = async (ctx: ExtensionContext, { cachedOnly = false } = {}): Promise<{ applied?: boolean; reason?: string } | undefined> => {
+    const { createSingleFlight, refreshRuntime, withFileLock } = await shared();
     single ??= createSingleFlight();
     return single(async () => {
-      const { runPreflight } = await preflight();
-      if (onlyIfStale) {
-        const cached = await runPreflight({ refresh: false }).catch(() => undefined);
-        if (cached && !validationError(cached, Date.now())) return { applied: false, reason: "fresh snapshot" };
-      }
-      return refreshRuntime({
-        pi,
-        context: ctx,
-        loadArtifact: (options: { refresh: boolean }) => runPreflight(options),
-        persist: async (update: (current: Record<string, unknown>) => Record<string, unknown>) => {
-          const { withFileLock } = await shared();
-          return withFileLock(join(homedir(), ".pi", "agent", "ha.json"), update);
-        },
-      });
+      const { runPreflight, haConfigPathFrom } = await preflight();
+      const persist = (update: (current: Record<string, unknown>) => Record<string, unknown>) => withFileLock(haConfigPathFrom(), update);
+      if (!cachedOnly) return refreshRuntime({ pi, context: ctx, loadArtifact: (options: { refresh: boolean }) => runPreflight(options), persist });
+      // Startup reads the cache only: a stale snapshot is not evidence to act on,
+      // and a probe here would delay the session. The explicit command refreshes.
+      const cached = await runPreflight({ refresh: false, cacheOnly: true }).catch(() => undefined);
+      if (!cached) return { applied: false, reason: "no fresh cached snapshot" };
+      return refreshRuntime({ pi, context: ctx, loadArtifact: async () => cached, persist });
     });
   };
 
-  pi.registerCommand("model-fit-refresh", {
-    description: "Refresh the model-fit artifact and apply the canonical HA selection to the active session.",
+  // Distinct from the /model-fit-refresh prompt template, which researches and
+  // reports; an extension command silently shadows a template of the same name.
+  pi.registerCommand("model-fit-apply", {
+    description: "Apply the cached model-fit artifact to the active session and persist the HA failover matrix.",
     handler: async (_message, ctx) => {
       const result = await refresh(ctx);
-      if (!result?.applied) ctx.ui.notify(`model-fit-refresh: ${result?.reason ?? "not applied"}`, "warning");
+      if (!result?.applied) ctx.ui.notify(`model-fit-apply: ${result?.reason ?? "not applied"}`, "warning");
     },
   });
 
   pi.on("session_start", async (_event, ctx) => {
-    // Startup never blocks on a refresh: a failure is swallowed, the session continues.
+    // No probe runs here, so the hook cannot delay the session; a failure is swallowed.
     try {
-      await refresh(ctx, { onlyIfStale: true });
+      await refresh(ctx, { cachedOnly: true });
     } catch {
       // ignore
     }

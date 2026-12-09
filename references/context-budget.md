@@ -42,7 +42,7 @@ The policy keeps local orchestration limits separate from model capability recom
 
 ## Runtime model refresh (#13)
 
-`/model-fit-refresh` and the `session_start` hook apply the preflight snapshot to the active session and persist the HA failover matrix. The logic is shared with any CLI consumer in `scripts/lib/runtime-refresh.mjs`.
+`/model-fit-apply` and the `session_start` hook apply the preflight snapshot to the active session and persist the HA failover matrix. The logic is shared with any CLI consumer in `scripts/lib/runtime-refresh.mjs`. The `/model-fit-refresh` prompt template is a different thing: it researches and reports, and does not apply anything.
 
 - **Artifact contract**: the preflight snapshot at `~/.cache/pi-model-fit/preflight.json` (or `PI_MODEL_PREFLIGHT_CACHE`): `expiresAt` (ISO), `probe.status`, `matrix.<group>.{state, entries[].{route, state}, cooldownMs}`, `runtime.{defaultGroup, selection{provider, model, effort, route, state}}`.
 - **Fail-closed**: a missing or invalid expiry, a non-ok probe, a missing matrix or runtime selection, a blocked group, an unreachable or incomplete selection, or a selection outside its group is rejected before any session or file change.

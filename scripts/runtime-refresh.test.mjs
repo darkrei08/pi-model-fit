@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { applyMatrixToConfig, createSingleFlight, readHaConfig, refreshRuntime, validationError, withFileLock } from "./lib/runtime-refresh.mjs";
+import { buildSnapshot } from "./preflight.mjs";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
 const artifact = () => ({
@@ -180,12 +181,23 @@ test("single-flight joins a running refresh and runs a later one again", async (
   assert.equal(await single(async () => "again"), "again");
 });
 
-const selection = (overrides = {}) => ({
-  expiresAt: "2026-12-09T13:00:00Z",
-  probe: { status: "ok" },
-  matrix: { main: { name: "Main", state: "ready", entries: [{ route: "cliproxyapi/a:high", state: "reachable" }] } },
-  runtime: { defaultGroup: "main", selection: { provider: "cliproxyapi", model: "a", effort: "high", route: "cliproxyapi/a:high", state: "reachable", ...overrides } },
-});
+// Producer-shaped: the artifact comes from buildSnapshot, the same function the
+// extension reads at runtime, so a contract change breaks these tests too.
+const catalog = {
+  status: "ok",
+  rows: [{ provider: "cliproxyapi", model: "a", id: "cliproxyapi/a", context: "200K", maxOut: "16K", thinking: true, images: false }],
+  warnings: [],
+};
+const selection = (overrides = {}) => {
+  const snapshot = buildSnapshot({
+    catalog,
+    piDir: "/nonexistent",
+    haConfig: { defaultGroup: "main", groups: { main: { entries: [{ id: "cliproxyapi/a:high" }] } } },
+    generatedAt: "2026-12-09T12:00:00Z",
+    ttlMs: 60 * 60 * 1000,
+  });
+  return { ...snapshot, runtime: { ...snapshot.runtime, selection: { ...snapshot.runtime.selection, ...overrides } } };
+};
 const clock = () => now;
 
 test("applies a valid refresh and persists the matrix", async () => {
@@ -198,7 +210,7 @@ test("applies a valid refresh and persists the matrix", async () => {
     now: clock,
   });
   assert.deepEqual(result, { applied: true });
-  assert.deepEqual(calls, [["setModel", "a"], ["effort", "high"], ["notify", "model-fit-refresh applied: cliproxyapi/a:high", "info"]]);
+  assert.deepEqual(calls, [["setModel", "a"], ["effort", "high"], ["notify", "model-fit applied: cliproxyapi/a:high", "info"]]);
 });
 
 test("rejects a stale artifact and an unavailable model before touching the session", async () => {
@@ -237,17 +249,15 @@ test("rolls the session back when persistence fails, and reports a failed rollba
   assert.match(broken.reason, /session rollback failed: previous model was rejected/);
 });
 
-test("a superseded refresh does not apply", async () => {
-  const generation = { token: 0 };
-  let applied = 0;
+test("rejects an effort outside Pi's thinking levels", async () => {
+  let touched = 0;
   const result = await refreshRuntime({
-    pi: { setModel: async () => { applied += 1; return true; } },
+    pi: { setModel: async () => { touched += 1; return true; } },
     context: { modelRegistry: { find: () => ({ id: "a" }) } },
-    loadArtifact: async () => { generation.token += 1; return selection(); },
-    persist: async () => {},
+    loadArtifact: async () => selection({ effort: "turbo" }),
+    persist: async () => { touched += 1; },
     now: clock,
-    generation,
   });
-  assert.deepEqual(result, { applied: false, superseded: true, reason: "superseded by a newer refresh" });
-  assert.equal(applied, 0);
+  assert.deepEqual(result, { applied: false, reason: "invalid effort: turbo" });
+  assert.equal(touched, 0);
 });

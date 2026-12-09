@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
-import { open, unlink } from "node:fs/promises";
+import { open, stat, unlink } from "node:fs/promises";
 import { atomicWriteJson } from "../preflight.mjs";
 
 const LOCK_ATTEMPTS = 20;
 const LOCK_WAIT_MS = 25;
 const LOCK_STALE_MS = 10 * 60 * 1000;
+// Mirrors Pi's ThinkingLevel: a level outside it would be silently ignored or rejected.
+const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
 /**
  * Read the HA config; a missing or malformed file is an error, never an empty object.
@@ -24,21 +26,41 @@ export function readHaConfig(path) {
 }
 
 // Ownership is the pid inside the lock file: a foreign or unreadable lock is never removed.
+// shortcut: a crashed writer's lock is reported with its owner, not broken, because
+// breaking it races with another process creating a new lock; the operator removes it.
 async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
   const lockPath = `${path}.lock`;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    let handle;
     try {
-      const handle = await open(lockPath, "wx", 0o600);
-      await handle.writeFile(`${process.pid}\n`);
-      return { handle, lockPath };
+      handle = await open(lockPath, "wx", 0o600);
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
-      const stat = await open(lockPath, "r").then((h) => h.stat().finally(() => h.close())).catch(() => null);
-      if (stat && Date.now() - stat.mtimeMs > staleMs) throw new Error(`HA config lock is stale: ${lockPath}`);
+      const info = await stat(lockPath).catch(() => null);
+      if (info && Date.now() - info.mtimeMs > staleMs) throw new Error(`HA config lock is stale: ${lockPath} (owner pid ${readLockOwner(lockPath) ?? "unknown"})`);
       if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      continue;
     }
+    try {
+      await handle.writeFile(`${process.pid}\n`);
+    } catch (error) {
+      // The lock file exists but is unusable: close the handle and drop our own file.
+      await handle.close().catch(() => {});
+      await unlink(lockPath).catch(() => {});
+      throw error;
+    }
+    return { handle, lockPath };
   }
   throw new Error("HA config lock is busy");
+}
+
+function readLockOwner(lockPath) {
+  try {
+    const pid = Number.parseInt(readFileSync(lockPath, "utf8"), 10);
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -50,19 +72,28 @@ async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_
  */
 export async function withFileLock(path, update, options) {
   const { handle, lockPath } = await acquireLock(path, options);
+  let result;
+  let failure;
   try {
     const current = readHaConfig(path);
-    const updated = await update(current);
-    if (updated && typeof updated === "object") atomicWriteJson(path, updated);
-    return updated;
-  } finally {
-    await handle.close();
-    try {
-      await unlink(lockPath);
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+    result = await update(current);
+    if (result && typeof result === "object") atomicWriteJson(path, result);
+  } catch (error) {
+    failure = error;
   }
+  // Cleanup always runs and never replaces the first error with a later one.
+  try {
+    await handle.close();
+  } catch (error) {
+    failure ??= error;
+  }
+  try {
+    await unlink(lockPath);
+  } catch (error) {
+    if (error?.code !== "ENOENT") failure ??= error;
+  }
+  if (failure) throw failure;
+  return result;
 }
 
 /**
@@ -91,6 +122,7 @@ export function validationError(artifact, now) {
   if (typeof selection.provider !== "string" || selection.provider.length === 0 || typeof selection.model !== "string" || selection.model.length === 0 || typeof selection.route !== "string" || selection.route.length === 0) {
     return "malformed artifact: incomplete selection";
   }
+  if (selection.effort != null && !THINKING_LEVELS.has(selection.effort)) return `invalid effort: ${selection.effort}`;
   if (!Array.isArray(group.entries) || !group.entries.some((entry) => entry?.state === "reachable" && entry.route === selection.route)) return "malformed artifact: selection is not in the selected group";
   return null;
 }
@@ -143,18 +175,15 @@ export function createSingleFlight() {
  * Apply one validated snapshot to the session and the HA config.
  * Transaction: validate, apply model and effort, persist the matrix, and on a
  * persistence failure roll the session back to the values captured before it.
- * A newer refresh (higher generation token) aborts an older one before it applies.
  * @param {{
  *   pi: { setModel: Function, setThinkingLevel?: Function },
  *   context?: { modelRegistry?: { find?: Function }, model?: unknown, thinkingLevel?: unknown, ui?: { notify?: Function } },
  *   loadArtifact: Function,
  *   persist: (update: (current: Record<string, any>) => Record<string, any>) => Promise<unknown>,
  *   now?: () => number,
- *   generation?: { token: number },
  * }} deps
  */
-export async function refreshRuntime({ pi, context, loadArtifact, persist, now = () => Date.now(), generation = { token: 0 } }) {
-  const startedAt = ++generation.token;
+export async function refreshRuntime({ pi, context, loadArtifact, persist, now = () => Date.now() }) {
   let artifact;
   try {
     artifact = await loadArtifact({ refresh: true });
@@ -163,7 +192,6 @@ export async function refreshRuntime({ pi, context, loadArtifact, persist, now =
   }
   const error = validationError(artifact, now());
   if (error) return { applied: false, reason: error };
-  if (generation.token !== startedAt) return { applied: false, superseded: true, reason: "superseded by a newer refresh" };
 
   const { provider, model: modelId, effort } = artifact.runtime.selection;
   const model = context?.modelRegistry?.find?.(provider, modelId);
@@ -193,6 +221,6 @@ export async function refreshRuntime({ pi, context, loadArtifact, persist, now =
     }
     return { applied: false, reason: `refresh blocked: ${error?.message ?? error}` };
   }
-  context?.ui?.notify?.(`model-fit-refresh applied: ${artifact.runtime.selection.route}`, "info");
+  context?.ui?.notify?.(`model-fit applied: ${artifact.runtime.selection.route}`, "info");
   return { applied: true };
 }
