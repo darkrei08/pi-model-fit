@@ -2,7 +2,7 @@
 // Build a redacted, fail-closed model availability snapshot for Pi routing.
 // Catalog visibility is not entitlement or inference verification.
 import { execFile as execFileCallback } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -180,11 +180,22 @@ function cacheIsFresh(snapshot, now = Date.now()) {
     && Date.parse(snapshot.expiresAt) > now;
 }
 
-function atomicWriteJson(path, value) {
+export function atomicWriteJson(path, value) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 1)}\n`, { encoding: "utf8", mode: 0o600 });
-  renameSync(temp, path);
+  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
+  try {
+    writeFileSync(temp, `${JSON.stringify(value, null, 1)}\n`, { encoding: "utf8", mode: 0o600 });
+    chmodSync(temp, mode);
+    renameSync(temp, path);
+  } catch (error) {
+    try {
+      unlinkSync(temp);
+    } catch (cleanup) {
+      if (cleanup?.code !== "ENOENT") throw new Error(`${error?.message ?? "write failed"}; temporary cleanup failed`);
+    }
+    throw error;
+  }
 }
 
 export async function runPreflight({

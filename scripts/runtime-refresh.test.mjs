@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { applyMatrixToConfig, validationError } from "./lib/runtime-refresh.mjs";
+import { applyMatrixToConfig, readHaConfig, validationError, withFileLock } from "./lib/runtime-refresh.mjs";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
 const artifact = () => ({
@@ -74,4 +77,90 @@ test("rejects an empty matrix, a blocked group and a group without reachable rou
   const dead = artifact();
   dead.matrix.main.entries = [{ route: "cliproxyapi/b:low", state: "dead" }];
   assert.throws(() => applyMatrixToConfig({}, dead), /no reachable routes/);
+});
+
+function tempHa(initial) {
+  const dir = mkdtempSync(join(tmpdir(), "runtime-refresh-"));
+  const path = join(dir, "ha.json");
+  if (initial !== undefined) writeFileSync(path, initial);
+  return { dir, path };
+}
+
+test("persists atomically, keeps the file mode and leaves no temporary file", async () => {
+  const { dir, path } = tempHa(JSON.stringify({ groups: { other: { entries: [{ id: "x" }] } }, keep: true }));
+  const before = statSync(path).mode & 0o777;
+  try {
+    const updated = await withFileLock(path, (current) => applyMatrixToConfig(current, artifact()));
+    assert.deepEqual(updated.groups.main.entries, [{ id: "cliproxyapi/a:high" }]);
+    assert.equal(updated.keep, true);
+    assert.equal(readHaConfig(path).groups.other.entries[0].id, "x");
+    assert.equal(statSync(path).mode & 0o777, before, "the file mode is preserved");
+    assert.deepEqual(readdirSync(dir), ["ha.json"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("never overwrites a malformed config and releases the lock", async () => {
+  const { dir, path } = tempHa("{not json");
+  try {
+    await assert.rejects(withFileLock(path, (current) => current), /HA config is malformed/);
+    assert.equal(readFileSync(path, "utf8"), "{not json");
+    assert.equal(existsSync(`${path}.lock`), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("keeps the last known good config when the update throws", async () => {
+  const original = JSON.stringify({ groups: {}, keep: 1 });
+  const { dir, path } = tempHa(original);
+  try {
+    await assert.rejects(withFileLock(path, () => { throw new Error("persist failed"); }), /persist failed/);
+    assert.equal(readFileSync(path, "utf8"), original);
+    assert.equal(existsSync(`${path}.lock`), false);
+    assert.deepEqual(readdirSync(dir), ["ha.json"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("bounds contention and never removes a foreign lock", async () => {
+  const { dir, path } = tempHa("{}");
+  writeFileSync(`${path}.lock`, "999999\n");
+  try {
+    await assert.rejects(withFileLock(path, (current) => current, { attempts: 2, waitMs: 1 }), /lock is busy/);
+    assert.equal(readFileSync(`${path}.lock`, "utf8"), "999999\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("refuses a stale lock instead of removing it", async () => {
+  const { dir, path } = tempHa("{}");
+  writeFileSync(`${path}.lock`, "999999\n");
+  const old = new Date(Date.now() - 3600 * 1000);
+  utimesSync(`${path}.lock`, old, old);
+  try {
+    await assert.rejects(withFileLock(path, (current) => current, { attempts: 2, waitMs: 1 }), /lock is stale/);
+    assert.equal(existsSync(`${path}.lock`), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("serializes concurrent writers so no update is lost", async () => {
+  const { dir, path } = tempHa(JSON.stringify({ groups: {} }));
+  try {
+    await Promise.all([
+      withFileLock(path, (current) => ({ ...current, first: 1 })),
+      withFileLock(path, (current) => ({ ...current, second: 2 })),
+    ]);
+    const final = readHaConfig(path);
+    assert.equal(final.first, 1);
+    assert.equal(final.second, 2);
+    assert.equal(existsSync(`${path}.lock`), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

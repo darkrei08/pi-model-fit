@@ -1,7 +1,69 @@
-// Pure runtime-refresh decision logic, shared by the Pi extension and the CLI.
-// Behavior is ported from extensions/runtime-model-refresh.mjs on the
-// feat/runtime-model-refresh-extension branch; the Pi wiring stays in the
-// extension so this part is deterministic and testable without a runtime.
+import { existsSync, readFileSync } from "node:fs";
+import { open, unlink } from "node:fs/promises";
+import { atomicWriteJson } from "../preflight.mjs";
+
+const LOCK_ATTEMPTS = 20;
+const LOCK_WAIT_MS = 25;
+const LOCK_STALE_MS = 10 * 60 * 1000;
+
+/**
+ * Read the HA config; a missing or malformed file is an error, never an empty object.
+ * @param {string} path
+ */
+export function readHaConfig(path) {
+  if (!existsSync(path)) throw new Error("HA config is unavailable");
+  let value;
+  try {
+    value = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error("HA config is malformed");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("HA config is malformed");
+  if (value.groups != null && (typeof value.groups !== "object" || Array.isArray(value.groups))) throw new Error("HA groups are malformed");
+  return value;
+}
+
+// Ownership is the pid inside the lock file: a foreign or unreadable lock is never removed.
+async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+  const lockPath = `${path}.lock`;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const handle = await open(lockPath, "wx", 0o600);
+      await handle.writeFile(`${process.pid}\n`);
+      return { handle, lockPath };
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      const stat = await open(lockPath, "r").then((h) => h.stat().finally(() => h.close())).catch(() => null);
+      if (stat && Date.now() - stat.mtimeMs > staleMs) throw new Error(`HA config lock is stale: ${lockPath}`);
+      if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  throw new Error("HA config lock is busy");
+}
+
+/**
+ * Serialize a read-modify-write of the HA config across processes.
+ * @template T
+ * @param {string} path
+ * @param {(current: Record<string, any>) => T | Promise<T>} update
+ * @returns {Promise<T>}
+ */
+export async function withFileLock(path, update, options) {
+  const { handle, lockPath } = await acquireLock(path, options);
+  try {
+    const current = readHaConfig(path);
+    const updated = await update(current);
+    if (updated && typeof updated === "object") atomicWriteJson(path, updated);
+    return updated;
+  } finally {
+    await handle.close();
+    try {
+      await unlink(lockPath);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+}
 
 /**
  * Validate a preflight artifact before it may touch the session or the HA config.
