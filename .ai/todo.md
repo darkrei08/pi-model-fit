@@ -6,7 +6,9 @@
 
 - [ ] `delivery` facet: the applied effort has no carrier (#92), so the open question is a schema decision: may the ranking accept the post-clamp sent value as a weaker, labeled state? Then #93 records it with request-log correlation.
 - [ ] Universe gap is 39 after #94: 32 `opencode-go/*` (outside any CLIProxyAPI snapshot), 5 workflow aliases, 2 needing an authenticated gateway read. Decide between an OpenCode Go snapshot or declaring them unroutable.
-- [ ] Apply the verified one-hunk drift fix (`openai-codex/gpt-6.1-sol` contextWindow 272000 -> 500000 in `~/.pi/agent/models.json`); the patch is verified in the note from #95 but the runtime file needs operator approval.
+- [x] Applied the verified one-hunk drift fix on 2026-12-09: `openai-codex/gpt-6.1-sol` contextWindow 272000 -> 500000 in `~/.pi/agent/models.json` (its pricing tier boundary stays 272000). The installed `pi-model-fit` moved from 0.4.11 to 0.4.14 and the settings pin to `npm:pi-model-fit@0.4.14`.
+- [ ] #104: the labeled vendor-claim `maxOutput` in the gateway catalog is still overridden by the live runtime shape (`pi --list-models` reports Pi's 16.4K default for most gateway routes), so output floors stay blocked until the gateway publishes a limit or the provenance rule changes.
+- [ ] #103: the delivery-facet decision is pending. The upstream check found no applied-effort carrier: CLIProxyAPI records reasoning token counts, not the effort level it sent or applied.
 - [ ] Apply the three assignments the algorithm can currently justify, and the 3 catalog rows with `maxOutput: null` or no price that block capacity checks.
 
 - [x] Populate and commit `.engram/chunks/` with `aimem sync`. Delivered in `6815a5c`: `.engram/manifest.json` and two chunk files are tracked, so a fresh clone rehydrates the cache contract.
