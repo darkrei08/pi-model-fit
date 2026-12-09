@@ -1,6 +1,6 @@
 {
   "name": "pi-model-fit",
-  "version": "0.4.11",
+  "version": "0.4.12",
   "description": "Pi extension and skill for evaluating models, routes, and context budgets.",
   "type": "module",
   "license": "MIT",

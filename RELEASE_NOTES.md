@@ -1,3 +1,37 @@
+# v0.4.12
+
+Release data: 2026-12-09 (UTC). Minor release covering 176 commits since v0.4.11: the evidence pipeline and its site, the weekly refresh, the deterministic recommendation engine, and the effort-intelligence research contract.
+
+## Contents
+
+### Evidence and benchmarks
+
+- `scripts/ingest-benchmarks.mjs` ingests independent benchmark rows for the routes this gateway lists.
+- `scripts/observed-usage.mjs` records observed spend per model from the Beacon endpoint log.
+- `scripts/weekly-refresh.mjs` plus `ops/weekly-refresh.{service,timer}` run the weekly evidence refresh every Monday, documented in `docs/weekly-refresh.md`.
+- Dated gateway snapshots, community benchmark rows and the OpenCode API/price overlay (`scripts/opencode-overlay.mjs`) with a traceable Pi price overlay.
+
+### Evidence site
+
+- `.github/pages` renders the evidence as a site instead of raw markdown: route table with evidence-strength filters and per-route checkboxes, generated charts, a top-three card and a sources page.
+
+### Model-fit engine
+
+- `scripts/rank-check.mjs` and `scripts/lib/delivery.mjs`: the deterministic recommendation algorithm, with an explicit `sent` delivery state that never satisfies the reasoning floor.
+- Route-evidence gating of recommendations, threshold policy centralized in `references/threshold-policy.json`.
+- Availability preflight and failover matrix, health probe, skill parity and skill-contract checks.
+- Subscription-aware full fit, observed usage against published plan windows, and billing-plan attribution.
+
+### Research and memory
+
+- Wayfinder maps 66 and 91 produced the effort-intelligence contract under `references/research/`: comparison methodology, evidence confidence scale, task classes, token capacity, effort escalation, token estimation, role capability schema, pricing source precedence, and the recommendation algorithm.
+- Repository memory contract under `.ai/` with `aimem`, and `scripts/memory-arbitration.mjs`.
+
+## Verified
+
+- `npm test`: PASS (214 tests).
+- `npm run package:check`: PASS.
+
 # v0.4.11
 
 Release data: 2026-11-30 (UTC). Patch release making the report test hermetic so the tag workflow can verify the package on a clean checkout.
