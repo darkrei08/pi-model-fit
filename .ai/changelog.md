@@ -11,6 +11,12 @@ Why: effort was decided in one place with a hardcoded measurement date, and no n
 
 What to know next time: `node scripts/rank-check.mjs` is the truthful state of the map, and today it assigns 3 of 15 roles and returns `insufficient evidence` for 12. The binding gap is the `delivery` facet, nothing records the effort the backend actually applied. Two delegated runs produced notes that cited evidence ids which did not exist and read #83 loosely; both defects were caught only by grepping the note for its identifiers and re-reading the rule, so grep before committing a generated note.
 
+## 2026-12-09 - Sent effort deployed end to end
+
+Built and deployed `cli-proxy-api:v8.1.8-sent1` (patch on tag v8.1.8) and `cpa-usage-keeper:sent1` (migration `20261024_usage_event_reasoning_effort_sent`). Stack commit `c9d0db2`, Postgres dumped to `/tmp/keeper-backup-20261209T020719.sql` first. Both containers healthy, gateway 200 on :8317, Keeper readyz 200 on :8080. A real request now writes `reasoning_effort=high` and `reasoning_effort_sent=high` in two separate columns, and the sent column stays empty where no thinking config was applied.
+
+What to know next time: the Keeper persists only known columns, so a gateway payload field is worthless without the matching migration; and the gateway's config store is a git repo it pulls AND pushes, so a local unsynchronized commit crash-loops the container.
+
 ## 2026-12-08 - Map 91: the applied effort has no carrier
 
 Charted map #91 with four tickets and closed three in the same session.
