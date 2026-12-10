@@ -106,7 +106,7 @@ The npm package ships one canonical executable over the existing scripts (single
 | `model-fit roles list` | `inventory.mjs --table` | no |
 | `model-fit quota` | `quota.mjs` | no |
 | `model-fit usage` | `usage.mjs` | no |
-| `model-fit usage audit` | `observed-usage.mjs` aggregates, in-process | no (the script itself writes a dated JSON; the audit does not) |
+| `model-fit usage audit` | `observed-usage.mjs` aggregates, in-process; additive normalized `observations` + `telemetrySources` from existing owners (Pi JSONL, Beacon log; Keeper only behind `CPA_USAGE_KEEPER_URL`/`CPA_USAGE_KEEPER_TOKEN`) | no (the script itself writes a dated JSON; the audit does not) |
 | `model-fit context check` / `context plan` / `context explain` | `context-policy.mjs` (`--check` / default / `--json`) | no |
 | `model-fit context apply` | `context-policy.mjs` | only with `--apply` (see below) |
 | `model-fit cache status` | preflight cache file, in-process | no |

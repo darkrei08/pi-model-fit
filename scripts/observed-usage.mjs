@@ -8,6 +8,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
+import { collectSessionObservations } from "./usage.mjs";
+import { OBSERVATIONS_CAP, defaultBeaconPresent, defaultPiSessionsPresent, normalizeObservation, resolveTelemetrySources } from "./lib/telemetry-sources.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -71,16 +73,65 @@ export function aggregate(events, since) {
     .sort((a, b) => b.costUsd - a.costUsd || b.inputTokens - a.inputTokens || a.model.localeCompare(b.model));
 }
 
+// MF-12 additive: normalized observations from the existing owners only.
+// Beacon events come from readEvents() above; Pi entries come from the
+// existing usage.mjs scanner (collectSessionObservations). Keeper rows, when
+// fetched by the caller, are passed in as `keeper` normalized records.
+// Bounded at OBSERVATIONS_CAP records with an explicit truncated flag.
+export function buildObservations({ events = [], pi = null, keeper = null, since = null, limit = OBSERVATIONS_CAP } = {}) {
+  const records = [];
+  let total = 0;
+  let truncated = false;
+  const push = (observation) => {
+    total += 1;
+    if (records.length < limit) records.push(observation);
+    else truncated = true;
+  };
+  for (const event of events) {
+    const ts = Date.parse(event?.timestamp ?? "");
+    if (since !== null && (!Number.isFinite(ts) || ts < since)) continue;
+    if (!event?.model || !event?.gen_ai?.usage) continue;
+    const observation = normalizeObservation(event, { source: "agent-beacon" });
+    if (observation) push(observation);
+  }
+  const unavailableSources = [];
+  if (pi?.missing || !pi) unavailableSources.push("pi-session-jsonl");
+  else for (const entry of pi.observations ?? []) {
+    const observation = normalizeObservation(entry, { source: "pi-session-jsonl" });
+    if (observation) push(observation);
+  }
+  if (pi && !pi.missing && pi.truncated) truncated = true;
+  if (pi && !pi.missing && typeof pi.entries === "number") total += Math.max(0, pi.entries - (pi.observations ?? []).length);
+  if (keeper) for (const observation of keeper.records ?? []) push(observation);
+  if (!keeper) unavailableSources.push("cpa-usage-keeper");
+  return { records, total, count: records.length, truncated, limit, unavailableSources };
+}
+
+export function telemetrySourcesFor({ env = process.env, pi = null, keeperAvailability = null } = {}) {
+  return resolveTelemetrySources({
+    env,
+    availability: {
+      beacon: defaultBeaconPresent(LOG_PATHS) ? "present" : "absent",
+      pi: pi ? (pi.missing ? "absent" : "present") : (defaultPiSessionsPresent() ? "present" : "absent"),
+      ...(keeperAvailability ? { keeper: keeperAvailability } : {}),
+    },
+  });
+}
+
 if (isEntrypoint(import.meta.url)) {
   const days = Number(process.argv[process.argv.indexOf("--days") + 1]) || 7;
   const since = Date.now() - days * 24 * 60 * 60 * 1000;
-  const rows = aggregate(readEvents(), since);
+  const events = readEvents();
+  const rows = aggregate(events, since);
+  const pi = collectSessionObservations({ days, now: Date.now(), limit: OBSERVATIONS_CAP });
   const output = {
     generatedAt: new Date().toISOString(),
     windowDays: days,
     source: LOG_PATHS,
     note: "Observed local usage from the Beacon endpoint log. Covers this host only; a session that ran elsewhere is absent.",
     models: rows,
+    observations: buildObservations({ events, pi, since }),
+    telemetrySources: telemetrySourcesFor({ pi }),
   };
   const target = join(ROOT, "references", "observed-usage", `${new Date().toISOString().slice(0, 10)}.json`);
   mkdirSync(dirname(target), { recursive: true });
