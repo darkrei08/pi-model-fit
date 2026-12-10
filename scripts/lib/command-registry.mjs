@@ -49,7 +49,9 @@ import { execFileSync as defaultExecFileSync } from "node:child_process";
 import { getInventorySnapshot } from "./inventory-snapshot.mjs";
 import { assessFreshness } from "./cache-policy.mjs";
 import { loadCatalogs as defaultLoadCatalogs, SOURCE_URLS } from "../sources.mjs";
-import { aggregate as defaultAggregate, LOG_PATHS, readEvents as defaultReadEvents } from "../observed-usage.mjs";
+import { aggregate as defaultAggregate, LOG_PATHS, readEvents as defaultReadEvents, buildObservations as defaultBuildObservations, telemetrySourcesFor as defaultTelemetrySourcesFor } from "../observed-usage.mjs";
+import { collectSessionObservations as defaultCollectSessionObservations } from "../usage.mjs";
+import { fetchKeeperObservations as defaultFetchKeeper } from "./telemetry-sources.mjs";
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 import { explainFit, INTENTS } from "./fit-intents.mjs";
 import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
@@ -296,8 +298,24 @@ async function composeUsageAudit({ args, json, deps, writeOut }) {
   const now = deps.now ?? Date.now();
   const readEvents = deps.readEvents ?? defaultReadEvents;
   const aggregate = deps.aggregate ?? defaultAggregate;
-  const rows = aggregate(readEvents(), now - days * 24 * 60 * 60 * 1000);
-  if (json) writeOut(`${JSON.stringify({ generatedAt: new Date(now).toISOString(), windowDays: days, source: LOG_PATHS, note: "Observed local usage from the Beacon endpoint log; audit only, no file written.", models: rows }, null, 2)}\n`);
+  const events = readEvents();
+  const since = now - days * 24 * 60 * 60 * 1000;
+  const rows = aggregate(events, since);
+  // MF-12 additive telemetry: normalized observations from existing owners.
+  // Beacon rows reuse `events`; Pi rows reuse the usage.mjs scanner.
+  // NOTE: when a test injects readEvents without a Pi collector dep, the Pi
+  // scan is skipped (injected-events seam) instead of scanning the live host.
+  const buildObservations = deps.buildObservations ?? defaultBuildObservations;
+  const telemetrySourcesFor = deps.telemetrySourcesFor ?? defaultTelemetrySourcesFor;
+  const collectPi = deps.collectSessionObservations ?? (deps.readEvents ? null : defaultCollectSessionObservations);
+  let pi = null;
+  if (collectPi) { try { pi = collectPi({ days, now }); } catch { pi = null; } }
+  const fetchKeeper = deps.fetchKeeperObservations ?? defaultFetchKeeper;
+  let keeper = null;
+  try { keeper = await fetchKeeper({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }); } catch { keeper = null; }
+  const observations = buildObservations({ events, pi, keeper: keeper?.availability === "present" ? keeper : null, since });
+  const telemetrySources = telemetrySourcesFor({ env: deps.env ?? process.env, pi, keeperAvailability: keeper?.availability ?? null });
+  if (json) writeOut(`${JSON.stringify({ generatedAt: new Date(now).toISOString(), windowDays: days, source: LOG_PATHS, note: "Observed local usage from the Beacon endpoint log; audit only, no file written.", models: rows, observations, telemetrySources }, null, 2)}\n`);
   else {
     writeOut(`observed usage audit: ${rows.length} models over ${days} days (no file written)\n`);
     for (const row of rows.slice(0, 5)) writeOut(`  ${String(row.model).padEnd(28)} $${Number(row.costUsd).toFixed(4)}  ${row.sessions} sessions  ${row.inputTokens} in / ${row.outputTokens} out\n`);

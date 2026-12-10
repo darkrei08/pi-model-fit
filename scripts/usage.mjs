@@ -145,6 +145,47 @@ export function collectUsage({ sessionsDir, days = 30, now = Date.now() } = {}) 
   return { dir, days, files, entries, routes: Object.values(routes).sort((a, b) => b.tokens - a.tokens), domains, missing: false };
 }
 
+// MF-12 additive export: raw assistant entries through the SAME scanner
+// (sessionFiles/readLines) collectUsage uses, for telemetry normalization.
+// No new parser: callers normalize with lib/telemetry-sources.mjs. Bounded:
+// at most `limit` raw entries are retained, total counts every match.
+export function collectSessionObservations({ sessionsDir, days = 30, now = Date.now(), limit = 5000 } = {}) {
+  const dir = sessionsDir ?? join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"), "sessions");
+  const cutoff = now - days * 24 * HOUR;
+  try {
+    if (!statSync(dir).isDirectory()) return { dir, days, files: 0, entries: 0, observations: [], truncated: false, missing: true };
+  } catch {
+    return { dir, days, files: 0, entries: 0, observations: [], truncated: false, missing: true };
+  }
+  let files = 0;
+  let entries = 0;
+  const observations = [];
+  for (const path of sessionFiles(dir)) {
+    if (files >= MAX_FILES) break;
+    try {
+      if (statSync(path).mtimeMs < cutoff) continue;
+    } catch {
+      continue;
+    }
+    files += 1;
+    for (const line of readLines(path)) {
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const message = entry?.message;
+      if (message?.role !== "assistant" || !message.usage || !message.model) continue;
+      const timestamp = Date.parse(entry.timestamp ?? message.timestamp ?? "");
+      if (!Number.isFinite(timestamp) || timestamp < cutoff) continue;
+      entries += 1;
+      if (observations.length < limit) observations.push(entry);
+    }
+  }
+  return { dir, days, files, entries, observations, truncated: entries > observations.length, missing: false };
+}
+
 const millions = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(2)}M` : `${Math.round(tokens / 1_000)}K`);
 const dollars = (value) => `$${(value ?? 0).toFixed(2)}`;
 
