@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fitTable, terminalWidth } from "./lib/table.mjs";
+import { buildRoutingPreview, formatRoutingPreview } from "./lib/config-preview.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const EFFORT = /:(off|minimal|low|medium|high|xhigh|max)$/;
@@ -95,6 +96,23 @@ export function buildRoutingReport({ mapping = {}, roles = {}, aliases = {}, age
           : "mismatch";
     return { agent, role, projected, gentle, status };
   });
+}
+
+/**
+ * The models.json content the --apply path writes, computed without writing:
+ * every row with a projected route replaces its saved entry (see
+ * projectEntry). Shared by --apply and --preview so the preview diff is
+ * exactly the diff apply would write.
+ */
+export function computeDesiredAssignments(rows, savedFile) {
+  const next = structuredClone(savedFile ?? {});
+  let written = 0;
+  for (const row of rows) {
+    if (!row.projected) continue;
+    next[row.agent] = projectEntry(next[row.agent], row.projected);
+    written += 1;
+  }
+  return { next, written };
 }
 
 function frontmatter(text) {
@@ -233,6 +251,13 @@ export function renderTable(rows, width = terminalWidth()) {
 }
 
 function main() {
+  const argv = process.argv.slice(2);
+  // --preview never writes; --preview + --apply is a contradiction (exit 2).
+  if (argv.includes("--preview") && argv.includes("--apply")) {
+    console.error("error  --preview and --apply cannot be combined; preview writes nothing");
+    process.exitCode = 2;
+    return;
+  }
   const cwd = process.cwd();
   const dir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
   const configHome = process.env.GENTLE_PI_CONFIG_HOME ?? join(homedir(), ".pi", "gentle-ai");
@@ -258,18 +283,42 @@ function main() {
   const unmapped = [...new Set([...Object.keys(saved), ...Object.keys(config.model_profiles ?? {})])]
     .filter((name) => !Object.hasOwn(agents, name) && !Object.hasOwn(mapping, name)).sort();
 
+  if (argv.includes("--preview")) {
+    // Mirror the --apply guards: when a pin or an active profile owns routing,
+    // models.json is inert and there is no diff apply would write.
+    if (routing.winner) { console.error(`error  gentle-pi routes ${cwd} through pick ${routing.winner.source} "${routing.winner.profile}" (${routing.winner.path}); models.json is not what a launch reads here. Project that profile, or remove the pin, first.`); process.exitCode = 2; return; }
+    if (store.active) { console.error(`error  gentle-pi has the active profile "${store.active}" in ${join(configHome, "profiles.json")}; a launch reads that snapshot, not models.json. Project that profile, or clear it, first.`); process.exitCode = 2; return; }
+    if (savedFile !== null ? typeof savedFile !== "object" || Array.isArray(savedFile) : existsSync(savedPath)) { console.error(`error  ${savedPath} is not a JSON object; fix or remove it, then retry`); process.exitCode = 2; return; }
+    const { next } = computeDesiredAssignments(rows, savedFile);
+    const preview = buildRoutingPreview({ current: savedFile ?? {}, desired: rows });
+    if (argv.includes("--json")) {
+      console.log(JSON.stringify({
+        aliasesSource: join(dir, "pi-ext-roles", "settings.json"),
+        savedSource: savedPath,
+        projectSavedSource: projectSavedPath,
+        profilesSource: join(configHome, "profiles.json"),
+        gentleConfigSource: join(dir, "subagents.json"),
+        routingMode: mode,
+        profilePins: routing.stale.length > 0 ? routing.stale : pins,
+        activeProfile: store.active,
+        rows,
+        unmapped,
+        preview,
+        desired: next,
+      }, null, 1));
+    } else {
+      console.log(formatRoutingPreview(preview));
+      if (argv.includes("--table")) console.log(renderTable(rows, terminalWidth(argv)));
+    }
+    return;
+  }
+
   if (process.argv.includes("--apply")) {
     // A pin or an active profile is what a launch reads there, so models.json would be inert.
     if (routing.winner) throw new Error(`gentle-pi routes ${cwd} through pick ${routing.winner.source} "${routing.winner.profile}" (${routing.winner.path}); models.json is not what a launch reads here. Project that profile, or remove the pin, first.`);
     if (store.active) throw new Error(`gentle-pi has the active profile "${store.active}" in ${join(configHome, "profiles.json")}; a launch reads that snapshot, not models.json. Project that profile, or clear it, first.`);
     if (savedFile !== null ? typeof savedFile !== "object" || Array.isArray(savedFile) : existsSync(savedPath)) throw new Error(`${savedPath} is not a JSON object; fix or remove it, then retry`);
-    const next = structuredClone(savedFile ?? {});
-    let written = 0;
-    for (const row of rows) {
-      if (!row.projected) continue;
-      next[row.agent] = projectEntry(next[row.agent], row.projected);
-      written += 1;
-    }
+    const { next, written } = computeDesiredAssignments(rows, savedFile);
     const existed = existsSync(savedPath);
     mkdirSync(dirname(savedPath), { recursive: true });
     if (existed) writeFileSync(`${savedPath}.bak-agent-routing-${new Date().toISOString().replace(/[:.]/g, "")}`, `${JSON.stringify(savedFile, null, 2)}\n`);

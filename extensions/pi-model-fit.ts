@@ -76,6 +76,31 @@ async function runScript(script: string, args: string[], width: number): Promise
   return stdout.trimEnd();
 }
 
+// MF-09: read-only config preview. Both scripts run with --preview only, so
+// opening the preview writes nothing (no settings/models write, no backup).
+// A preview exits 1 when the checked state is invalid (context-policy --check
+// semantics), so stdout is captured even on a non-zero exit.
+export const CONFIG_PREVIEW_SCRIPTS = [
+  { script: "context-policy", args: ["--preview"] },
+  { script: "agent-routing", args: ["--preview"] },
+] as const;
+export const CONFIG_PREVIEW_NOTE = "/model-fit-apply persists ha.json at apply time; preview it via routes plan";
+
+async function runPreviewScript(script: string, args: string[]): Promise<string> {
+  try {
+    const { stdout } = await exec("node", [`scripts/${script}.mjs`, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    return stdout.trimEnd();
+  } catch (error: any) {
+    if (error?.stdout) return String(error.stdout).trimEnd();
+    throw error;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Model Fit Console dashboard (MF-08, #131)
 //
@@ -296,15 +321,15 @@ export function buildOverviewLines(cache: CacheRead, now: number): string[] {
   const sourceLine = source?.command
     ? `source: ${source.command}${source.timeoutMs ? ` (timeout ${source.timeoutMs}ms)` : ""}`
     : "source: pi --list-models";
+  if (cache.corrupt) {
+    return [`cache: ${cache.path} (corrupt/unreadable)`, "freshness: unknown (corrupt/unreadable)"];
+  }
   if (cache.missing || !cache.snapshot) {
     return [
       "no cached inventory — run Refresh",
       `cache: ${cache.path} (missing)`,
       "freshness: missing",
     ];
-  }
-  if (cache.corrupt) {
-    return [`cache: ${cache.path} (corrupt/unreadable)`, "freshness: unknown (corrupt/unreadable)"];
   }
   const freshness = assessFreshnessInline({
     generatedAt: cache.snapshot.generatedAt ?? null,
@@ -328,8 +353,8 @@ function expiresLine(freshness: { expiresAt: string | null }): string | null {
 }
 
 export function buildModelsItems(cache: CacheRead): string[] {
-  if (cache.missing || !cache.snapshot) return ["no cached inventory — run Refresh"];
   if (cache.corrupt) return ["cached inventory is corrupt/unreadable — run Refresh"];
+  if (cache.missing || !cache.snapshot) return ["no cached inventory — run Refresh"];
   const rows = Array.isArray(cache.snapshot.models) ? cache.snapshot.models : [];
   if (!rows.length) return ["no models in cached inventory — run Refresh"];
   return rows.map((row: any) =>
@@ -349,6 +374,7 @@ export function buildSettingsLines(cachePath: string): string[] {
 
 interface DashboardDeps {
   loadScriptText: (sectionId: string, width: number) => Promise<string>;
+  loadConfigPreview: (width: number) => Promise<string>;
   readCache: () => Promise<CacheRead>;
   refreshInventory: () => Promise<void>;
   readResearchIndex: () => Promise<string[]>;
@@ -364,6 +390,11 @@ const dashboardDeps: DashboardDeps = {
     const target = TEXT_SECTIONS[sectionId];
     if (!target) throw new Error(`no script mapped for section ${sectionId}`);
     return runScript(target.script, target.args, width);
+  },
+  loadConfigPreview: async () => {
+    const parts: string[] = [];
+    for (const item of CONFIG_PREVIEW_SCRIPTS) parts.push(await runPreviewScript(item.script, [...item.args]));
+    return parts.join("\n\n");
   },
   readCache: () => readCacheSnapshot(),
   refreshInventory: async () => {
@@ -471,8 +502,8 @@ export function createDashboardComponent(
     } else if (sectionId === "settings") {
       const cache = await deps.readCache();
       const lines = buildSettingsLines(cache.path).map(sanitizeText);
-      screen.items = ["Refresh inventory", ...lines];
-      screen.actions = ["refresh", ...lines.map(() => null)];
+      screen.items = ["Preview pending changes", "Refresh inventory", ...lines];
+      screen.actions = ["preview", "refresh", ...lines.map(() => null)];
     } else if (sectionId === "research") {
       const names = (await deps.readResearchIndex()).map((name) => sanitizeText(name));
       screen.items = names.length ? names : ["no research notes found"];
@@ -579,6 +610,26 @@ export function createDashboardComponent(
     }
     if (action.startsWith("section:")) {
       openSection(action.slice("section:".length) as SectionId);
+      return;
+    }
+    if (action === "preview") {
+      const detail: Screen = {
+        id: "detail",
+        title: `Model Fit Console — ${screen.items[itemIndex] ?? "Preview pending changes"}`,
+        kind: "text",
+        items: [],
+        actions: [],
+        detailTexts: {},
+        text: "",
+        loadDetail: async () => `${CONFIG_PREVIEW_NOTE}\n\n${await deps.loadConfigPreview(lastWidth)}`,
+        cursor: 0,
+        offset: 0,
+        query: "",
+        searchMode: false,
+        status: "idle",
+        error: "",
+      };
+      forward(detail);
       return;
     }
     if (action.startsWith("detail:")) {
@@ -792,6 +843,8 @@ export const __dashboardInternals = {
   preflightCachePath,
   createDashboardComponent,
   dashboardDeps,
+  CONFIG_PREVIEW_SCRIPTS,
+  CONFIG_PREVIEW_NOTE,
 };
 
 export default function (pi: ExtensionAPI): void {

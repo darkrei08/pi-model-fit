@@ -120,10 +120,11 @@ async function dashboardInternals() {
 }
 
 function stubDeps(overrides = {}) {
-  const calls = { scripts: [], cache: 0, refresh: 0 };
+  const calls = { scripts: [], cache: 0, refresh: 0, preview: 0 };
   const now = Date.now();
   const deps = {
     loadScriptText: async (sectionId) => { calls.scripts.push(sectionId); return sectionId === "health" ? "\u001b[31mdoctor: pass\u001b[0m\nfix: set FOO=bar" : `${sectionId} body`; },
+    loadConfigPreview: async () => { calls.preview += 1; return "preview: pi settings compaction (context-policy)\nx/a compaction.modelOverrides.reserveTokens: 1 -> 2 (drift)\npreview: gentle-pi models.json role assignments\na (r): p/old -> p/new (status=mismatch)"; },
     readCache: async () => {
       calls.cache += 1;
       return {
@@ -188,6 +189,11 @@ test("dashboard pure helpers: sanitize, page size, router, generation, freshness
   assert.equal(stale.reusableForRouting, false);
   assert.equal(dash.assessFreshnessInline({ missing: true, now }).state, "missing");
   assert.deepEqual(dash.filterItems(["p1/alpha", "p2/deepseek-x"], "DEEP"), ["p2/deepseek-x"]);
+  // A corrupt cache (snapshot null) is reported as corrupt, not missing.
+  const corruptCache = { path: "/tmp/preflight.json", missing: false, corrupt: true, snapshot: null };
+  assert.match(dash.buildModelsItems(corruptCache).join(" "), /corrupt\/unreadable/);
+  assert.match(dash.buildOverviewLines(corruptCache, now).join(" "), /corrupt\/unreadable/);
+  assert.match(dash.buildModelsItems({ path: "/tmp/x", missing: true, corrupt: false, snapshot: null }).join(" "), /no cached inventory/);
   assert.equal(dash.moveCursor(0, -1, 3), 0);
   assert.equal(dash.moveCursor(2, 5, 3), 2);
 });
@@ -270,6 +276,35 @@ test("dashboard narrow widths keep every line in width and the footer visible; h
   assert.match(shortLines.join("\n"), /q quit/);
 });
 
+test("dashboard Settings preview: spawns --preview scripts via fake deps, shows both diffs, backing out writes nothing", async () => {
+  const dash = await dashboardInternals();
+  assert.deepEqual(dash.CONFIG_PREVIEW_SCRIPTS.map((s) => [s.script, ...s.args]), [
+    ["context-policy", "--preview"],
+    ["agent-routing", "--preview"],
+  ]);
+  assert.equal(dash.CONFIG_PREVIEW_NOTE, "/model-fit-apply persists ha.json at apply time; preview it via routes plan");
+  const { deps, calls } = stubDeps();
+  const comp = dash.createDashboardComponent(deps, dashTui(24), dashTheme, dashKb, () => {});
+  comp.render(80);
+  for (let i = 0; i < 9; i += 1) comp.handleInput("j"); // Home -> Settings
+  comp.handleInput("\r");
+  await flushDashboard();
+  assert.match(comp.render(80).join("\n"), /Preview pending changes/);
+  assert.equal(calls.preview, 0, "preview not spawned until the item is activated");
+  comp.handleInput("\r"); // Preview pending changes (first item)
+  await flushDashboard();
+  const text = comp.render(80).join("\n");
+  assert.equal(calls.preview, 1);
+  assert.match(text, /model-fit-apply persists ha\.json at apply time; preview it via routes plan/);
+  assert.match(text, /pi settings compaction \(context-policy\)/);
+  assert.match(text, /gentle-pi models\.json role assignments/);
+  assert.equal(calls.refresh, 0);
+  comp.handleInput("\u001b"); // back out: zero writes
+  await flushDashboard();
+  assert.match(comp.render(80).join("\n"), /Preview pending changes/);
+  assert.equal(calls.refresh, 0);
+});
+
 test("register-driven dashboard: open -> Models search -> back -> Health -> quit, zero spawns until Health", async () => {
   const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -315,8 +350,14 @@ test("register-driven dashboard: open -> Models search -> back -> Health -> quit
     assert.deepEqual(scriptCalls, [], "zero script spawns on open");
     assert.equal(refreshCalls, 0);
     comp.handleInput("j"); comp.handleInput("\r"); // Models
-    await flushDashboard();
-    assert.match(comp.render(80).join("\n"), /p1\/alpha/);
+    // The cache read is real file IO; under load a fixed 40-tick flush can
+    // elapse before it completes (pre-existing flake, also on baseline).
+    let modelsText = "";
+    for (let attempt = 0; attempt < 200 && !/p1\/alpha/.test(modelsText); attempt += 1) {
+      await flushDashboard();
+      modelsText = comp.render(80).join("\n");
+    }
+    assert.match(modelsText, /p1\/alpha/);
     assert.deepEqual(scriptCalls, [], "Models served from cache file, still zero spawns");
     comp.handleInput("/");
     for (const ch of "deepseek") comp.handleInput(ch);

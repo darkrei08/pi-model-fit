@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   buildRoutingReport,
   collectAgentRoutes,
+  computeDesiredAssignments,
   effectiveGentleRoute,
   effectiveSavedRouting,
   mergeSaved,
@@ -173,6 +174,24 @@ test("collectAgentRoutes walks nested roots, honours name frontmatter and skips 
     "pkg.owned": { model: "c/d", thinking: null },
     plain: { model: "g/h:low", thinking: null },
   });
+});
+
+test("computeDesiredAssignments is the exact --apply projection and does not mutate the saved map", () => {
+  const rows = [
+    { agent: "a", projected: { model: "p/new", thinking: "high" } },
+    { agent: "b", projected: null },
+    { agent: "c", projected: { model: "p/c", thinking: null } },
+  ];
+  const saved = { a: { model: "p/old", thinking: "low", tier: "fast" }, keep: { model: "p/keep" } };
+  const { next, written } = computeDesiredAssignments(rows, saved);
+  assert.equal(written, 2);
+  assert.deepEqual(next, {
+    a: { model: "p/new", thinking: "high", tier: "fast" },
+    keep: { model: "p/keep" },
+    c: { model: "p/c" },
+  });
+  assert.deepEqual(saved, { a: { model: "p/old", thinking: "low", tier: "fast" }, keep: { model: "p/keep" } });
+  assert.deepEqual(computeDesiredAssignments(rows, null).next, { a: { model: "p/new", thinking: "high" }, c: { model: "p/c" } });
 });
 
 test("renderTable fits the requested width", () => {

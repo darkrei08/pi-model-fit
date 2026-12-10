@@ -14,6 +14,7 @@
 //   explain           deferred no standalone explain engine (use `context explain` or `fit`)
 //   routes list       delegate agent-routing.mjs (read-only gentle-pi route projection)
 //   routes check      delegate agent-routing.mjs (same read-only drift report; no --apply unless `routes apply --apply`)
+//   routes preview    delegate agent-routing.mjs --preview (MF-09 read-only diff; no models.json write, no .bak)
 //   routes plan       delegate plan.mjs (subscription plans behind the routes)
 //   routes apply      delegate agent-routing.mjs, --apply passed through only when the user passed --apply to model-fit
 //   roles list        delegate inventory.mjs --table (the deterministic role view)
@@ -23,6 +24,7 @@
 //   usage audit       compose  observed-usage.mjs readEvents()+aggregate() in-process, without its file write
 //   context check     delegate context-policy.mjs --check
 //   context plan      delegate context-policy.mjs (default derived policy)
+//   context preview   delegate context-policy.mjs --preview (MF-09 read-only diff; no settings write)
 //   context apply     delegate context-policy.mjs, --apply passed through only when the user passed --apply to model-fit; otherwise --check and no writes
 //   context explain   delegate context-policy.mjs --json (structured derived rows)
 //   cache status      compose  preflight cache file status, no refresh, no writes
@@ -67,6 +69,7 @@ export const COMMANDS = [
   { name: "explain", aliases: [], description: "Deferred: no standalone explain engine (see context explain)", readOnly: true, ...deferred("no standalone explain engine exists; use `context explain` for the derived context policy or `fit` for role fit evidence") },
   { name: "routes list", aliases: [], description: "gentle-pi route projection per agent (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
   { name: "routes check", aliases: [], description: "gentle-pi route drift report (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
+  { name: "routes preview", aliases: [], description: "Read-only diff of the route assignments --apply would write (agent-routing.mjs --preview)", readOnly: true, ...delegate("agent-routing.mjs", { inject: ["--preview"], injectUnlessPresent: ["--preview"] }) },
   { name: "routes plan", aliases: [], description: "Subscription plans behind the routes (plan.mjs)", readOnly: true, ...delegate("plan.mjs") },
   { name: "routes apply", aliases: [], description: "Project routes into gentle-pi models.json; writes only with --apply", readOnly: false, applyCapable: true, ...delegate("agent-routing.mjs") },
   { name: "roles list", aliases: [], description: "Role, route, effort, context and max-output table (inventory.mjs --table)", readOnly: true, ...delegate("inventory.mjs", { inject: ["--table"], injectUnlessPresent: ["--table", "--json"] }) },
@@ -76,6 +79,7 @@ export const COMMANDS = [
   { name: "usage audit", aliases: [], description: "Observed spend per model from the Beacon log, in-process, no file written", readOnly: true, ...compose("usageAudit") },
   { name: "context check", aliases: [], description: "Derived context policy vs settings (context-policy.mjs --check)", readOnly: true, ...delegate("context-policy.mjs", { inject: ["--check"] }) },
   { name: "context plan", aliases: [], description: "Derived context policy (context-policy.mjs default)", readOnly: true, ...delegate("context-policy.mjs") },
+  { name: "context preview", aliases: [], description: "Read-only diff of the compaction reserves --apply would write (context-policy.mjs --preview)", readOnly: true, ...delegate("context-policy.mjs", { inject: ["--preview"], injectUnlessPresent: ["--preview"] }) },
   { name: "context apply", aliases: [], description: "Apply the derived compaction policy; writes only with --apply", readOnly: false, applyCapable: true, noApplyInject: ["--check"], ...delegate("context-policy.mjs") },
   { name: "context explain", aliases: [], description: "Derived context policy as structured rows (context-policy.mjs --json)", readOnly: true, ...delegate("context-policy.mjs", { inject: ["--json"], injectUnlessPresent: ["--json"] }) },
   { name: "cache status", aliases: [], description: "Preflight cache file status; never refreshes, never writes", readOnly: true, ...compose("cacheStatus") },
