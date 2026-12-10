@@ -4,6 +4,8 @@
 
 ## Open
 
+- [x] Console map #123 complete: MF-01..MF-16 done; v0.5.0 (A+B) and v0.6.0 (C) published. Residuals: live TUI not driven (headless), quota gate unknown until a source emits remaining (Keeper wired, absent here), 59 context drifts advisory (0 invalid), MF-14 revisit trigger = production-scale usage scan.
+
 - [ ] #13: runtime refresh is ported to `scripts/lib/runtime-refresh.mjs` and wired in the extension (`a31876f`, `2611aa3`, `3ebc499`, `24ef468`); the remaining gate is one live `/model-fit-refresh` run in a restarted Pi session with the updated package.
 
 - [ ] `delivery` facet: the applied effort has no carrier (#92), so the open question is a schema decision: may the ranking accept the post-clamp sent value as a weaker, labeled state? Then #93 records it with request-log correlation.

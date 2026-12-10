@@ -16,6 +16,18 @@ Agent skill that evaluates AI models across native providers and CLIProxyAPI, an
 
 Three kinds of evidence are never merged: a **catalog** listing, a **local measurement** on this host, and an **independent benchmark** published by someone else. Each number carries the badge that says which one it is, and the site is generated from the committed files, so the page and the repository cannot disagree.
 
+## Architecture
+
+![pi-model-fit architecture diagram](docs/assets/pi-model-fit-architecture.svg)
+
+One sentence version: the Pi extension console and the `model-fit` CLI are two read-only front doors over the same evidence owners; a single-flight inventory snapshot pays the ~5 s `pi --list-models` probe once per operation, and every write sits behind an explicit `--apply` or the TUI-guarded `/model-fit-apply`. The diagram is generated with [Archify](https://github.com/tt-a1i/archify) from the committed candidate in `docs/architecture/pi-model-fit.candidate.json` (sources pinned to the revision it was drawn from); regenerate the SVG from the interactive HTML it produces, do not edit the SVG by hand.
+
+## Console releases 0.5.0-0.6.0
+
+- **0.5.0 — CLI foundation + interactive console**: one `model-fit` registry over the existing scripts, single-flight inventory snapshot, cache freshness policy, user-writable state paths, the sectioned `/pi-model-fit` dashboard, safe read-only config previews, named fit intents with explanations, and telemetry integration over the existing Pi/Beacon logs (no second collector).
+- **0.6.0 — performance + intelligence**: deterministic quota-aware `fit select` (gates before ranking; unknown evidence never passes; exhausted quota closes paid routes too), and the measured Node/Go/Rust benchmark decision: **stay on Node** — native prototypes saved only 106-143 ms against a predeclared 500 ms gate because the optimized Node path totals 165 ms and production latency is the ~5 s Pi probe. See `references/research/2026-12-10-node-go-rust-benchmark.md`.
+- **Release gates**: 403 tests including tarball smoke (packed artifact installed and executed), symlink-entrypoint, atomic-config and hermetic release-version checks; `npm run package:check` must pass before any tag.
+
 ## How it refreshes itself
 
 - **Every push that touches `reports/`, `references/` or `.github/pages/`** rebuilds the site through `.github/workflows/pages.yml`.
@@ -203,10 +215,10 @@ The npm package is the Pi package source and can appear in the gallery at [pi.de
 
 ```bash
 # Install the published package into Pi
-pi install npm:pi-model-fit@0.4.17
+pi install npm:pi-model-fit@0.6.0
 
 # Install it as an npm package
-npm install pi-model-fit@0.4.17
+npm install pi-model-fit@0.6.0
 ```
 
 ### Reusable GitHub Action
@@ -244,9 +256,9 @@ Configure the release gate once:
 4. Create and push a tag only after the checks and release are ready:
 
 ```bash
-# Example only: package.json must already contain version 0.4.17.
-git tag v0.4.17
-git push origin v0.4.17
+# Example only: package.json must already contain version 0.6.0.
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 The workflow runs `npm run package:check`, `npm test`, checks npm for the package version, runs `npm publish --access public` only when that version is not already published, and finally calls `gh release view/create` for the same tag. It omits `--provenance`; enabling it is a separate decision. Trusted Publishing still authenticates npm through GitHub Actions OIDC; GitHub Release creation uses only the built-in `GITHUB_TOKEN`. The GitHub Environment is an optional manual gate; pushing a tag alone starts the workflow.
