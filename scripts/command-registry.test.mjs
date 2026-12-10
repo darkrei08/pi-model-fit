@@ -51,7 +51,7 @@ const fakeSnapshot = async () => ({
 });
 
 test("registry covers the proposed tree with one canonical spelling each", () => {
-  const expected = ["status", "doctor", "models list", "models inspect", "models compare", "fit", "fit explain", "explain", "routes list", "routes check", "routes preview", "routes plan", "routes apply", "roles list", "roles recommend", "quota", "usage", "usage audit", "context check", "context plan", "context preview", "context apply", "context explain", "cache status", "cache audit", "research", "sources check", "bench", "report latest", "refresh", "restore", "completions"];
+  const expected = ["status", "doctor", "models list", "models inspect", "models compare", "fit", "fit explain", "fit select", "explain", "routes list", "routes check", "routes preview", "routes plan", "routes apply", "roles list", "roles recommend", "quota", "usage", "usage audit", "context check", "context plan", "context preview", "context apply", "context explain", "cache status", "cache audit", "research", "sources check", "bench", "report latest", "refresh", "restore", "completions"];
   assert.deepEqual(COMMANDS.map((c) => c.name), expected);
   assert.equal(new Set(COMMANDS.map((c) => c.name)).size, expected.length);
   for (const c of COMMANDS) assert.ok(c.description.length > 0 && Array.isArray(c.aliases), c.name);

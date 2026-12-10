@@ -12,6 +12,7 @@
 //   models compare    compose  two rows of the inventory snapshot modelsMetadata
 //   fit               delegate matrix.mjs (the only script joining role -> route -> effort -> quota/price/speed; no separate fit scorer exists)
 //   fit explain       compose  matrix.mjs --json spawned once + lib/fit-intents.mjs explainFit (MF-10 named-intent filter/explainer; pins from existing gentle-pi/pi-ext-roles authorities via agent-routing helpers, no new profile file)
+//   fit select        compose  matrix.mjs --json + quota.mjs --json, each spawned once, + lib/selector.mjs selectRoute (MF-13 eligibility gates before lexicographic ranking; quota evidence mapped only from fields quota.mjs literally emits, so live quotaEvidence is {} and its gate stays unknown; pins via the same authorities as fit explain; zero writes)
 //   explain           deferred no standalone explain engine (use `context explain` or `fit`)
 //   routes list       delegate agent-routing.mjs (read-only gentle-pi route projection)
 //   routes check      delegate agent-routing.mjs (same read-only drift report; no --apply unless `routes apply --apply`)
@@ -54,6 +55,7 @@ import { collectSessionObservations as defaultCollectSessionObservations } from 
 import { fetchKeeperObservations as defaultFetchKeeper } from "./telemetry-sources.mjs";
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 import { explainFit, INTENTS } from "./fit-intents.mjs";
+import { selectRoute, BILLING_TYPES } from "./selector.mjs";
 import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
 
@@ -73,6 +75,7 @@ export const COMMANDS = [
   { name: "models compare", aliases: [], description: "Two model rows from the inventory snapshot, side by side", readOnly: true, ...compose("modelsCompare") },
   { name: "fit", aliases: [], description: "Role/alias fit evidence: plan, quota, cost, speed (matrix.mjs)", readOnly: true, ...delegate("matrix.mjs") },
   { name: "fit explain", aliases: [], description: "Explain a matrix recommendation under a named fit intent (lib/fit-intents.mjs over matrix.mjs --json)", readOnly: true, ...compose("fitExplain") },
+  { name: "fit select", aliases: [], description: "Deterministically select a route: eligibility gates before ranking, quota-safe (lib/selector.mjs over matrix.mjs + quota.mjs)", readOnly: true, ...compose("fitSelect") },
   { name: "explain", aliases: [], description: "Deferred: no standalone explain engine (see context explain)", readOnly: true, ...deferred("no standalone explain engine exists; use `context explain` for the derived context policy or `fit` for role fit evidence") },
   { name: "routes list", aliases: [], description: "gentle-pi route projection per agent (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
   { name: "routes check", aliases: [], description: "gentle-pi route drift report (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
@@ -204,7 +207,7 @@ export function completions(shell) {
 }
 
 // Flags whose following token is a value, never a positional (for compose handlers).
-const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
+const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--billing", "--min-context", "--min-output", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
 export function positionals(args = []) {
   const out = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -548,6 +551,202 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   return 0;
 }
 
+// MF-13 quota evidence mapping: ONLY fields quota.mjs literally emits may
+// cross into quotaEvidenceByDomain. Today's quota --json schema emits, per
+// domain, {kind, plan, accounts, chokepoint, localState, billingBoundary,
+// source} and per role allowance {kind, monthlyUsd, window5hUsd, weekUsd,
+// publishedTokens, price, ...} -- no `remaining`, no `exhausted`, no
+// costEquivUsd anywhere (MF-12). So the mapped result on live data is {}
+// and the selector's quota gate stays unknown: no number is invented.
+// `remaining`/`exhausted`/`costEquivUsd` are copied only when a future
+// quota schema literally emits them; capturedAt passes through untouched
+// (the allowances file's old date stays visible, never refreshed here).
+function mapQuotaEvidence(doc, deps) {
+  if (deps.quotaEvidenceByDomain) return deps.quotaEvidenceByDomain;
+  const out = {};
+  const pick = (target, source) => {
+    if (!source || typeof source !== "object") return;
+    if (typeof source.remaining === "number" && Number.isFinite(source.remaining)) target.remaining = source.remaining;
+    if (typeof source.exhausted === "boolean") target.exhausted = source.exhausted;
+    if (source.costEquivUsd !== undefined) target.costEquivUsd = source.costEquivUsd;
+  };
+  for (const [domain, entry] of Object.entries(doc?.domains ?? {})) {
+    const mapped = { source: "quota-command-same-operation", capturedAt: entry?.capturedAt ?? doc?.capturedAt ?? null };
+    pick(mapped, entry);
+    if ("remaining" in mapped || "exhausted" in mapped) out[domain] = mapped;
+  }
+  for (const r of doc?.roles ?? []) {
+    if (!r?.domain) continue;
+    const mapped = out[r.domain] ?? { source: "quota-command-same-operation", capturedAt: doc?.capturedAt ?? null };
+    pick(mapped, r.allowance);
+    pick(mapped, r);
+    if ("remaining" in mapped || "exhausted" in mapped) out[r.domain] = mapped;
+  }
+  return out;
+}
+
+async function deriveSelectContext(deps) {
+  // Inventory-snapshot provenance (cache-policy live-availability verdict)
+  // for gate 2, plus the ctx maps the MF-10 handler derives from the same
+  // snapshot. Explicit deps seams win (tests pin provenance/contextWindows).
+  let provenance = deps.provenance ?? deps.provenanceFreshness ?? undefined;
+  let contextWindows = deps.contextWindows;
+  let capabilitiesByRoute = deps.capabilitiesByRoute;
+  if (provenance !== undefined && contextWindows !== undefined && capabilitiesByRoute !== undefined) {
+    return { provenance, contextWindows, capabilitiesByRoute };
+  }
+  try {
+    const getSnapshot = deps.getSnapshot ?? getInventorySnapshot;
+    const snap = await getSnapshot({ refresh: false });
+    provenance ??= snap?.provenance ?? null;
+    if (contextWindows === undefined) {
+      contextWindows = {};
+      for (const [route, meta] of Object.entries(snap?.inventory?.modelsMetadata ?? {})) {
+        const bounds = parseCountBounds(meta?.context);
+        if (bounds) contextWindows[route] = bounds.upper;
+      }
+    }
+    if (capabilitiesByRoute === undefined) {
+      capabilitiesByRoute = {};
+      for (const [route, meta] of Object.entries(snap?.inventory?.modelsMetadata ?? {})) {
+        if (meta?.thinking != null || meta?.images != null) capabilitiesByRoute[route] = { thinking: meta?.thinking, images: meta?.images };
+      }
+    }
+  } catch {
+    provenance ??= null;
+    contextWindows ??= {};
+    capabilitiesByRoute ??= {};
+  }
+  return { provenance: provenance ?? null, contextWindows: contextWindows ?? {}, capabilitiesByRoute: capabilitiesByRoute ?? {} };
+}
+
+function spawnDelegateJson(deps, script, args) {
+  const execImpl = deps.execImpl ?? defaultExecFileSync;
+  let stdout;
+  try {
+    const spawned = execImpl(process.execPath, [join(SCRIPTS_DIR, script), ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    stdout = typeof spawned === "string" ? spawned : spawned?.stdout ?? spawned?.output?.[1];
+  } catch (error) {
+    // A delegate that exited unsuccessfully is a failure even if it wrote
+    // partial stdout: never parse-and-succeed on a failed spawn.
+    return { code: typeof error?.status === "number" ? error.status : 1, error };
+  }
+  try { return { doc: JSON.parse(String(stdout)) }; } catch { return { code: 1, error: new Error("delegate output is not JSON") }; }
+}
+
+function formatFitSelect(result) {
+  const lines = [];
+  lines.push(`fit select: status=${result.status}${result.role ? ` role=${result.role}` : ""}${result.intent ? ` intent=${result.intent}` : ""} billing=${result.requirements?.billing ?? "any"}`);
+  lines.push("");
+  lines.push("Selected");
+  if (result.selected) {
+    lines.push(`  ${result.selected.route}  role=${result.selected.role} effort=${result.selected.effort ?? "unknown"}${result.selectedByPin ? " selected-by-pin" : ""}`);
+  } else {
+    lines.push(`  none — status=${result.status}: ${result.status === "unknown" ? "evidence is unknown on at least one gate, so nothing is auto-selected" : "every candidate fails at least one gate"}`);
+  }
+  lines.push("");
+  lines.push("Why");
+  lines.push(`  status=${result.status} priority=[${result.priority.join(", ")}]; eligible=${result.eligible.length} rejected=${result.rejected.length}`);
+  if (result.pinRejected) lines.push(`  pin rejected: ${result.pinRejected.reason}`);
+  lines.push("");
+  lines.push("Gates");
+  const shown = result.selected ? result.candidates.filter((c) => String(c.route) === String(result.selected.route)) : result.candidates;
+  if (!shown.length) lines.push("  (no matrix rows for this selection)");
+  for (const c of shown) {
+    lines.push(`  ${c.role} ${c.route}:`);
+    for (const g of c.gates) lines.push(`    ${g.gate}=${g.status} — ${g.evidence}`);
+  }
+  lines.push("");
+  lines.push("Rejected alternatives");
+  if (!result.rejected.length) lines.push("  none");
+  for (const c of result.rejected) lines.push(`  ${c.role} ${c.route} — ${c.primaryReason ?? "not selected"}`);
+  lines.push("");
+  lines.push("Fallback");
+  lines.push(`  ${typeof result.fallback === "string" ? result.fallback : `${result.fallback.route} role=${result.fallback.role} effort=${result.fallback.effort}`}`);
+  lines.push("");
+  lines.push("Pin notice");
+  lines.push(`  ${result.pinNotice ?? "none — no explicit pin applies to this selection"}`);
+  lines.push("");
+  lines.push("Explanation");
+  const e = result.explanation;
+  lines.push(`  effort=${e.effort} billingDomain=${e.billingDomain}`);
+  lines.push(`  contextEligibility: ${e.contextEligibility}`);
+  lines.push(`  outputEligibility: ${e.outputEligibility}`);
+  lines.push(`  availabilityEvidence: ${e.availabilityEvidence}`);
+  lines.push(`  quotaEvidence: ${typeof e.quotaEvidence === "string" ? e.quotaEvidence : JSON.stringify(e.quotaEvidence)}`);
+  lines.push(`  performanceEvidence: ${typeof e.performanceEvidence === "string" ? e.performanceEvidence : JSON.stringify(e.performanceEvidence)}`);
+  return `${lines.join("\n")}\n`;
+}
+
+async function composeFitSelect({ args, json, deps, writeOut, writeErr }) {
+  const intent = flagValue(args, "--intent") ?? undefined;
+  const role = flagValue(args, "--role") ?? null;
+  const billingRaw = flagValue(args, "--billing");
+  const billing = billingRaw ?? "any";
+  const minContextRaw = flagValue(args, "--min-context");
+  const minOutputRaw = flagValue(args, "--min-output");
+  const usage = (msg) => { writeErr(`model-fit fit select: ${msg}\n`); return 2; };
+  if (intent !== undefined && !INTENTS[intent]) return usage(`unknown intent: ${intent} (expected one of: ${Object.keys(INTENTS).join(", ")})`);
+  if (!BILLING_TYPES.includes(billing)) return usage(`unknown billing: ${billing} (expected one of: ${BILLING_TYPES.join(", ")})`);
+  const parseFloor = (raw, flag) => {
+    if (raw === undefined) return { value: undefined };
+    const n = Number(raw);
+    return Number.isInteger(n) && n > 0 ? { value: n } : { error: `${flag} expects a positive integer token count, got: ${raw}` };
+  };
+  const minContext = parseFloor(minContextRaw, "--min-context");
+  if (minContext.error) return usage(minContext.error);
+  const minOutput = parseFloor(minOutputRaw, "--min-output");
+  if (minOutput.error) return usage(minOutput.error);
+
+  const matrix = spawnDelegateJson(deps, "matrix.mjs", ["--json", ...(role ? ["--role", role] : [])]);
+  if (!matrix.doc) {
+    writeErr(`model-fit fit select: matrix delegate failed (${String(matrix.error?.message ?? matrix.error).split("\n", 1)[0]})\n`);
+    return typeof matrix.code === "number" ? matrix.code : 1;
+  }
+  const quota = spawnDelegateJson(deps, "quota.mjs", ["--json"]);
+  if (!quota.doc) {
+    writeErr(`model-fit fit select: quota delegate failed (${String(quota.error?.message ?? quota.error).split("\n", 1)[0]})\n`);
+    return typeof quota.code === "number" ? quota.code : 1;
+  }
+  const rows = Array.isArray(matrix.doc.rows) ? matrix.doc.rows : [];
+  const plans = { ...Object.fromEntries(rows.filter((r) => r.domain && r.plan && String(r.plan).toUpperCase() !== "UNKNOWN").map((r) => [r.domain, r.plan])), ...(deps.plans ?? {}) };
+  const { provenance, contextWindows, capabilitiesByRoute } = await deriveSelectContext(deps);
+  let result;
+  try {
+    result = selectRoute({
+      rows,
+      role,
+      intent,
+      requirements: {
+        billing,
+        ...(minContext.value !== undefined ? { minContextTokens: minContext.value } : {}),
+        ...(minOutput.value !== undefined ? { minOutputTokens: minOutput.value } : {}),
+      },
+      pins: deriveFitPins(deps),
+      plans,
+      provenance,
+      quotaEvidenceByDomain: mapQuotaEvidence(quota.doc, deps),
+      // This handler spawned quota.mjs in this same operation, so any
+      // emitted remaining field is same-operation fresh (capturedAt still
+      // passes through untouched). Live quota emits no remaining field,
+      // so the mapped evidence is {} and the gate stays unknown.
+      quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true,
+      contextWindows,
+      capabilitiesByRoute,
+      benchmarks: deps.benchmarks,
+      now: deps.now,
+    });
+  } catch (error) {
+    return usage(String(error?.message ?? error).split("\n", 1)[0]);
+  }
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null }, null, 2)}\n`);
+  else writeOut(formatFitSelect(result));
+  // Selection completed (selected, pinned, unavailable and unknown are all
+  // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,
+  // before any spawn); exit 1 is a delegate spawn/parse failure.
+  return 0;
+}
+
 async function composeCompletions({ args, writeOut, writeErr }) {
   const shell = positionals(args)[0];
   if (!SHELLS.includes(shell)) { writeErr(`model-fit completions: expected one of ${SHELLS.join(", ")}\n`); return 2; }
@@ -561,6 +760,7 @@ const COMPOSERS = {
   modelsCompare: composeModelsCompare,
   usageAudit: composeUsageAudit,
   fitExplain: composeFitExplain,
+  fitSelect: composeFitSelect,
   cacheStatus: composeCacheStatus,
   reportLatest: composeReportLatest,
   sourcesCheck: composeSourcesCheck,
