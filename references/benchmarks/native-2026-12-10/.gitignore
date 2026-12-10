@@ -1,0 +1,6 @@
+# Generated fixtures (deterministic: node generate-fixtures.mjs) and built binaries.
+fixtures/session.jsonl
+fixtures/models.txt
+fixtures/models-rows.jsonl
+go/bench-go
+rust/bench-rust
