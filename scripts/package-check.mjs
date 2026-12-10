@@ -41,6 +41,7 @@ export function validatePackage(rootDirectory = root) {
   if (pkg.private === true) errors.push("private packages cannot be published");
   if (!Array.isArray(pkg.keywords) || !pkg.keywords.includes("pi-package")) errors.push("keywords must include pi-package");
   if (Object.keys(pkg.dependencies ?? {}).length > 0) errors.push("runtime dependencies are not allowed");
+  if (pkg.bin?.["model-fit"] !== "./scripts/model-fit.mjs") errors.push("bin must declare model-fit at ./scripts/model-fit.mjs");
 
   for (const [kind, resource] of requiredResources) {
     if (!Array.isArray(pkg.pi?.[kind]) || !pkg.pi[kind].includes(resource)) {

@@ -67,6 +67,51 @@ The `/pi-model-fit` menu:
 6. **Research for a date** — asks for `YYYY-MM-DD`, then injects the refresh brief with that report date and the previous report of that date as baseline.
 7. **Latest report** — the newest dated `reports/YYYY-MM-DD.md`, shown in full and paged in the panel.
 
+## CLI: `model-fit`
+
+The npm package ships one canonical executable over the existing scripts (single registry: `scripts/lib/command-registry.mjs`; entrypoint: `scripts/model-fit.mjs`). It is backward compatible: every script below keeps its own flags, output and exit codes, and can still be run directly. There is no `mf` alias: the name is generic and conflict-prone, so `model-fit` is the only bin.
+
+| Command | Delegates to / composes | Writes? |
+|---|---|---|
+| `model-fit status` | inventory snapshot + preflight summary, in-process | no (preflight cache only, as `inventory.mjs`) |
+| `model-fit doctor` | `doctor.mjs` | no |
+| `model-fit models list` | `inventory.mjs` | no |
+| `model-fit models inspect <model>` / `models compare <a> <b>` | one/two inventory snapshot rows, in-process | no |
+| `model-fit fit` / `roles recommend` | `matrix.mjs` | no |
+| `model-fit routes list` / `routes check` | `agent-routing.mjs` (read-only projection/drift) | no |
+| `model-fit routes plan` | `plan.mjs` | no |
+| `model-fit routes apply` | `agent-routing.mjs` | only with `--apply` (see below) |
+| `model-fit roles list` | `inventory.mjs --table` | no |
+| `model-fit quota` | `quota.mjs` | no |
+| `model-fit usage` | `usage.mjs` | no |
+| `model-fit usage audit` | `observed-usage.mjs` aggregates, in-process | no (the script itself writes a dated JSON; the audit does not) |
+| `model-fit context check` / `context plan` / `context explain` | `context-policy.mjs` (`--check` / default / `--json`) | no |
+| `model-fit context apply` | `context-policy.mjs` | only with `--apply` (see below) |
+| `model-fit cache status` | preflight cache file, in-process | no |
+| `model-fit cache audit` | `cache-audit.mjs` | no |
+| `model-fit sources check` | `sources.mjs` `loadCatalogs()`, in-process | no |
+| `model-fit bench` | `bench-baseline.mjs` | cases may write temp outputs |
+| `model-fit report latest` | newest `reports/YYYY-MM-DD.md`, read-only | no |
+| `model-fit refresh` | `preflight.mjs --refresh` | preflight cache file only |
+| `model-fit completions bash\|zsh\|fish\|powershell` | generated from the registry | no |
+
+Deferred (registered, never faked, exit 2 with a `not yet implemented` message): `explain` (no standalone engine; use `context explain` or `fit`), `research` (agent-driven via `/model-fit-refresh`; `doctor` states readiness), `restore` (no in-repo restore engine; backups are host-level).
+
+Exit codes: `0` success; `1` delegate/not-found failure (delegate codes pass through unchanged, e.g. `doctor` blocked, `context-policy` drift); `2` usage error, unknown command, `--apply` on a non-apply command, or a deferred command. `--json` keeps stdout machine-readable: registry notes go to stderr and delegate stdout is untouched. `--help` and `--version` are registry-level; `model-fit <command> --help` never runs the delegate.
+
+**No writes by default.** `routes apply` and `context apply` only pass their underlying `--apply` flag when you pass `--apply` to `model-fit`; without it they print the read-only report/check and state that no writes were made. `restore` performs no writes ever: it is deferred.
+
+```bash
+model-fit --help
+model-fit doctor --no-network --json
+model-fit models list --table
+model-fit quota --json
+model-fit context check
+model-fit routes apply            # read-only report, no writes
+model-fit routes apply --apply    # the only form that writes
+model-fit completions zsh > "${fpath[1]}/_model-fit"
+```
+
 ## Install
 
 Install with the Vercel Skills CLI (Node 22+; the GitHub Actions release workflow uses Node.js 24):

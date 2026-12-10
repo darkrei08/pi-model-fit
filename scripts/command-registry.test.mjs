@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  COMMANDS,
+  SHELLS,
+  completions,
+  formatHelp,
+  groupHint,
+  positionals,
+  resolveCommand,
+  runCommand,
+} from "./lib/command-registry.mjs";
+
+const byName = (name) => COMMANDS.find((c) => c.name === name);
+const collector = () => {
+  const out = [];
+  const err = [];
+  return { out, err, deps: { writeOut: (t) => out.push(t), writeErr: (t) => err.push(t) } };
+};
+function fakeExec(status = 0) {
+  const calls = [];
+  const execImpl = (file, args) => {
+    calls.push({ file, args });
+    if (status !== 0) { const e = new Error("exit"); e.status = status; throw e; }
+    return { status: 0 };
+  };
+  return { calls, execImpl };
+}
+const fakeSnapshot = async () => ({
+  inventory: {
+    loggedInProviders: ["openai-codex"],
+    harnesses: { pi: true },
+    roles: [{ role: "developer" }],
+    aliases: { dev: {} },
+    modelsMetadata: {
+      "openai-codex/gpt-x": { provider: "openai-codex", model: "gpt-x", context: "1M", maxOut: "128K", thinking: true, images: true },
+      "anthropic/gpt-x": { provider: "anthropic", model: "gpt-x", context: "200K", maxOut: "64K", thinking: true, images: true },
+      "google/gemini-y": { provider: "google", model: "gemini-y", context: "2M", maxOut: "64K", thinking: false, images: false },
+    },
+  },
+  preflight: {
+    probe: { status: "ok", modelCount: 128 },
+    generatedAt: "2026-12-10T00:00:00.000Z",
+    matrix: { a: { state: "ready" }, b: { state: "unavailable" } },
+    cache: { path: "/tmp/preflight.json", hit: true },
+  },
+});
+
+test("registry covers the proposed tree with one canonical spelling each", () => {
+  const expected = ["status", "doctor", "models list", "models inspect", "models compare", "fit", "explain", "routes list", "routes check", "routes plan", "routes apply", "roles list", "roles recommend", "quota", "usage", "usage audit", "context check", "context plan", "context apply", "context explain", "cache status", "cache audit", "research", "sources check", "bench", "report latest", "refresh", "restore", "completions"];
+  assert.deepEqual(COMMANDS.map((c) => c.name), expected);
+  assert.equal(new Set(COMMANDS.map((c) => c.name)).size, expected.length);
+  for (const c of COMMANDS) assert.ok(c.description.length > 0 && Array.isArray(c.aliases), c.name);
+  assert.deepEqual(COMMANDS.filter((c) => c.applyCapable).map((c) => c.name), ["routes apply", "context apply"]);
+});
+
+test("resolveCommand prefers the longest (two-word) match", () => {
+  assert.equal(resolveCommand(["models", "list", "--json"]).command.name, "models list");
+  assert.equal(resolveCommand(["models", "list"]).consumed, 2);
+  assert.equal(resolveCommand(["usage"]).command.name, "usage");
+  assert.equal(resolveCommand(["usage", "audit"]).command.name, "usage audit");
+  assert.equal(resolveCommand(["models"]), null);
+  assert.equal(resolveCommand(["nope"]), null);
+  assert.match(groupHint(["models"]), /models list/);
+});
+
+test("help lists every command and marks deferred ones", () => {
+  const help = formatHelp();
+  for (const c of COMMANDS) assert.ok(help.includes(c.name), c.name);
+  assert.match(help, /restore.*\(deferred\)/);
+  assert.match(help, /routes apply.*writes only with --apply/);
+});
+
+test("completions for every shell are generated from the registry", () => {
+  for (const shell of SHELLS) {
+    const text = completions(shell);
+    for (const c of COMMANDS) assert.ok(text.includes(c.name), `${shell} missing ${c.name}`);
+  }
+  assert.throws(() => completions("tcsh"), /unknown shell/);
+  // Shape guards the name-presence checks above cannot see (GGA round 1).
+  assert.ok(completions("bash").includes("COMPREPLY=("));
+  assert.ok(!completions("bash").includes("COMPREply=("));
+  assert.ok(!completions("zsh").includes(":(("));
+});
+
+test("positionals skip flags and their values", () => {
+  assert.deepEqual(positionals(["--width", "80", "abc", "--days", "7", "gpt-x", "--json", "--session=/tmp/s.jsonl"]), ["abc", "gpt-x"]);
+});
+
+test("doctor delegation passes flags through untouched and preserves exit codes", async () => {
+  const { calls, execImpl } = fakeExec(0);
+  const c = collector();
+  const code = await runCommand({ command: byName("doctor"), args: ["--no-network", "--json"], deps: { ...c.deps, execImpl } });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].args[0].endsWith("doctor.mjs"));
+  assert.deepEqual(calls[0].args.slice(1), ["--no-network", "--json"]);
+
+  const failing = fakeExec(1);
+  const code1 = await runCommand({ command: byName("doctor"), args: [], deps: { ...collector().deps, execImpl: failing.execImpl } });
+  assert.equal(code1, 1);
+});
+
+test("routes apply writes nothing without --apply and passes it through with it", async () => {
+  const noApply = fakeExec(0);
+  const c1 = collector();
+  assert.equal(await runCommand({ command: byName("routes apply"), args: ["--table"], apply: false, deps: { ...c1.deps, execImpl: noApply.execImpl } }), 0);
+  assert.deepEqual(noApply.calls[0].args.slice(1), ["--table"]);
+  assert.match(c1.err.join(""), /no writes were made/);
+
+  const withApply = fakeExec(0);
+  const c2 = collector();
+  assert.equal(await runCommand({ command: byName("routes apply"), args: [], apply: true, deps: { ...c2.deps, execImpl: withApply.execImpl } }), 0);
+  assert.deepEqual(withApply.calls[0].args.slice(1), ["--apply"]);
+  assert.equal(c2.err.join(""), "");
+});
+
+test("context apply without --apply delegates --check and never --apply", async () => {
+  const { calls, execImpl } = fakeExec(0);
+  const c = collector();
+  assert.equal(await runCommand({ command: byName("context apply"), args: [], apply: false, deps: { ...c.deps, execImpl } }), 0);
+  assert.deepEqual(calls[0].args.slice(1), ["--check"]);
+  assert.match(c.err.join(""), /no writes were made/);
+});
+
+test("--apply on a non-apply command fails with 2 and never delegates", async () => {
+  const { calls, execImpl } = fakeExec(0);
+  const c = collector();
+  assert.equal(await runCommand({ command: byName("doctor"), args: [], apply: true, deps: { ...c.deps, execImpl } }), 2);
+  assert.equal(calls.length, 0);
+});
+
+test("injected delegate flags apply only when the user did not choose a format", async () => {
+  const a = fakeExec(0);
+  await runCommand({ command: byName("roles list"), args: [], deps: { ...collector().deps, execImpl: a.execImpl } });
+  assert.deepEqual(a.calls[0].args.slice(1), ["--table"]);
+
+  const b = fakeExec(0);
+  await runCommand({ command: byName("roles list"), args: ["--json"], deps: { ...collector().deps, execImpl: b.execImpl } });
+  assert.deepEqual(b.calls[0].args.slice(1), ["--json"]);
+
+  const d = fakeExec(0);
+  await runCommand({ command: byName("refresh"), args: ["--json"], deps: { ...collector().deps, execImpl: d.execImpl } });
+  assert.deepEqual(d.calls[0].args.slice(1), ["--json", "--refresh"]);
+});
+
+test("deferred commands never delegate, exit 2, and stay machine-readable with --json", async () => {
+  const { calls, execImpl } = fakeExec(0);
+  const c1 = collector();
+  assert.equal(await runCommand({ command: byName("restore"), args: [], deps: { ...c1.deps, execImpl } }), 2);
+  assert.match(c1.err.join(""), /not yet implemented/);
+  assert.equal(c1.out.join(""), "");
+
+  const c2 = collector();
+  assert.equal(await runCommand({ command: byName("restore"), args: [], json: true, deps: { ...c2.deps, execImpl } }), 2);
+  const parsed = JSON.parse(c2.out.join(""));
+  assert.equal(parsed.error, "not-implemented");
+  assert.equal(parsed.command, "restore");
+  assert.equal(calls.length, 0);
+});
+
+test("models inspect resolves a unique suffix and refuses ambiguity", async () => {
+  const c1 = collector();
+  assert.equal(await runCommand({ command: byName("models inspect"), args: ["gemini-y"], json: true, deps: { ...c1.deps, getSnapshot: fakeSnapshot } }), 0);
+  assert.equal(JSON.parse(c1.out.join("")).id, "google/gemini-y");
+
+  const c2 = collector();
+  assert.equal(await runCommand({ command: byName("models inspect"), args: ["gpt-x"], deps: { ...c2.deps, getSnapshot: fakeSnapshot } }), 1);
+  assert.match(c2.err.join(""), /ambiguous/);
+
+  const c3 = collector();
+  assert.equal(await runCommand({ command: byName("models inspect"), args: [], deps: { ...c3.deps, getSnapshot: fakeSnapshot } }), 2);
+});
+
+test("models compare returns both rows as one JSON document", async () => {
+  const c = collector();
+  assert.equal(await runCommand({ command: byName("models compare"), args: ["openai-codex/gpt-x", "google/gemini-y"], json: true, deps: { ...c.deps, getSnapshot: fakeSnapshot } }), 0);
+  const parsed = JSON.parse(c.out.join(""));
+  assert.equal(parsed.a.context, "1M");
+  assert.equal(parsed.b.context, "2M");
+});
+
+test("status composes inventory counts and the preflight summary", async () => {
+  const c = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...c.deps, getSnapshot: fakeSnapshot } }), 0);
+  const s = JSON.parse(c.out.join(""));
+  assert.equal(s.probe, "ok");
+  assert.equal(s.readyGroups, 1);
+  assert.equal(s.roles, 1);
+});
+
+test("cache status reads the cache file without refreshing it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-cache-"));
+  try {
+    const path = join(dir, "preflight.json");
+    const now = Date.parse("2026-12-10T00:05:00.000Z");
+    writeFileSync(path, JSON.stringify({ generatedAt: "2026-12-10T00:00:00.000Z", probe: { status: "ok", modelCount: 3 } }));
+    const c1 = collector();
+    assert.equal(await runCommand({ command: byName("cache status"), args: [], json: true, deps: { ...c1.deps, cachePath: path, now } }), 0);
+    assert.equal(JSON.parse(c1.out.join("")).modelCount, 3);
+
+    const c2 = collector();
+    assert.equal(await runCommand({ command: byName("cache status"), args: [], deps: { ...c2.deps, cachePath: join(dir, "missing.json") } }), 1);
+    assert.match(c2.out.join(""), /missing/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("report latest reads the newest dated report and ignores other files", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-reports-"));
+  try {
+    writeFileSync(join(dir, "2026-01-01.md"), "old\n");
+    writeFileSync(join(dir, "2026-02-02.md"), "newest\n");
+    writeFileSync(join(dir, "README.md"), "ignore me\n");
+    const c = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...c.deps, reportsDir: dir } }), 0);
+    assert.equal(c.out.join(""), "newest\n");
+
+    const empty = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...empty.deps, reportsDir: join(dir, "none") } }), 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("usage audit aggregates Beacon events in-process without writing", async () => {
+  const now = Date.parse("2026-12-10T00:00:00.000Z");
+  const events = [{
+    timestamp: "2026-12-09T00:00:00.000Z", model: "gpt-x",
+    harness: { name: "pi" }, session: { id: "s1" },
+    gen_ai: { usage: { input_tokens: 100, output_tokens: 10, cache_read: { input_tokens: 5 }, cache_write: { input_tokens: 0 }, cost_usd: 0.25 } },
+  }];
+  const c = collector();
+  assert.equal(await runCommand({ command: byName("usage audit"), args: ["--days", "7"], json: true, deps: { ...c.deps, readEvents: () => events, now } }), 0);
+  const parsed = JSON.parse(c.out.join(""));
+  assert.equal(parsed.models.length, 1);
+  assert.equal(parsed.models[0].model, "gpt-x");
+  assert.equal(parsed.models[0].costUsd, 0.25);
+});
+
+test("sources check reports catalog statuses and fails when none is ok", async () => {
+  const ok = async () => ({
+    modelsDev: { name: "models.dev", status: "ok", records: 3 },
+    litellm: { name: "LiteLLM", status: "unavailable", records: 0, error: "boom" },
+    piDev: { name: "Pi.dev", status: "ok", records: 2 },
+  });
+  const c1 = collector();
+  assert.equal(await runCommand({ command: byName("sources check"), args: [], json: true, deps: { ...c1.deps, loadCatalogs: ok } }), 0);
+  assert.equal(JSON.parse(c1.out.join("")).length, 3);
+
+  const down = async () => ({
+    modelsDev: { status: "unavailable", records: 0 }, litellm: { status: "unavailable", records: 0 }, piDev: { status: "unavailable", records: 0 },
+  });
+  const c2 = collector();
+  assert.equal(await runCommand({ command: byName("sources check"), args: [], deps: { ...c2.deps, loadCatalogs: down } }), 1);
+});
