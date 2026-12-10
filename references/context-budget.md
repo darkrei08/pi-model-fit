@@ -43,7 +43,7 @@ The effective trigger percentage $p$ varies directly with context window size wh
    | effective prompt trigger | `contextWindow - reserveTokens` | Pi core |
    | operational context ceiling | `references/threshold-policy.json` | this policy's declaration |
 
-   The local cap is arithmetic, not a request-generation limit: the request path uses the model's registered `maxTokens`, which the CLIProxyAPI provider publishes (16384 for the go routes in the 2026-12-10 cache). No vendor `maxTokens` is ever labelled verified.
+   The local cap is arithmetic, not a request-generation limit: it only bounds the reserve. The request path uses the model's registered `maxTokens` (`buildBaseOptions` in pi-ai, clamped to the remaining context room), and no vendor `maxTokens` is ever labelled verified. For the `cliproxyapi/*` routes the provider publishes 16384; for the direct `opencode-go/*` routes the registered `maxTokens` equals the whole window (500000, 1048576, 4194304 on the four routes of #111-#114, from the bundled pi-ai catalog and the pi.dev overlay in `models-store.json`), so the wire value is the window itself, clamped only by the context room. No request-time override exists in `settings.json` for them.
 
    Finally, the trigger is a compaction threshold, not an absolute prompt guarantee: a large tool result can push the prompt past the threshold before the next compaction opportunity, and the reserve only bounds prompt plus generation at the moment compaction fires.
 3. **Gateway Authority**:
