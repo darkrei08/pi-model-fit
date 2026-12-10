@@ -81,6 +81,20 @@ optimum: 774000 instead of 772576 for a 1048576 window. That over-reserves, so c
 happen slightly earlier than the exact value would allow, never later than the target. The
 reported failure (reserve 724000, trigger 324576) is gone.
 
+### Efficiency cost of conservative rounding
+
+SubQ, the widest interval in the fleet: true window 4194304, display `4.2M`, upper bound
+4250000, reserve 3974000, effective trigger 220304 against a desired 276000. The 55696 lost
+tokens are a 20.18% reduction of the operational context available before compaction.
+
+That is a real cost, not a rounding detail: for a fixed workload the session compacts roughly
+every 220K prompt tokens instead of every 276K, so a long-running workload pays about 20% more
+compaction cycles on this route. It is accepted because the alternative is a trigger that can
+exceed the window the route actually has, and the exact value (4194304 - 276000 = 3918304) is
+only reachable from exact runtime metadata. Where a reliable exact source exists, prefer it;
+the bounds stay the safe fallback. On the common `1.0M` display the loss is smaller: reserve
+774000 against the exact 772576, a 1424-token over-reserve.
+
 Residual: the reserve is a compaction threshold, not an absolute prompt guarantee. A single
 large tool result can push the prompt past the threshold before the next compaction opportunity;
 that is Pi core's behaviour and is documented in `references/context-budget.md`.

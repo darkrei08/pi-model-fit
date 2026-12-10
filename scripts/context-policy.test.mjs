@@ -99,6 +99,70 @@ test("judges an installed reserve against the lower bound of a rounded window", 
   assert.equal(checked.state, "invalid");
 });
 
+// The verified formatter from pi-coding-agent dist/cli/list-models.js, copied
+// here so the interval contract is checked against the real rounding rule.
+const formatTokenCount = (count) => {
+  if (count >= 1_000_000) { const m = count / 1e6; return m % 1 === 0 ? `${m}M` : `${m.toFixed(1)}M`; }
+  if (count >= 1_000) { const t = count / 1e3; return t % 1 === 0 ? `${t}K` : `${t.toFixed(1)}K`; }
+  return count.toString();
+};
+
+test("every displayed value is an interval that contains the true count", () => {
+  const samples = [1, 999, 1000, 1001, 1024, 8192, 16384, 16400, 131072, 262144, 272000, 500000, 950000, 999999, 1000000, 1048576, 1050000, 2000000, 4194304, 4200000, 4250000];
+  for (const count of samples) {
+    const shown = formatTokenCount(count);
+    const bounds = parseCountBounds(shown);
+    assert.ok(bounds, `parses ${shown}`);
+    assert.ok(bounds.lower <= count && count <= bounds.upper, `${shown} contains ${count}: ${JSON.stringify(bounds)}`);
+    if (!bounds.rounded) assert.equal(bounds.exact, count, `${shown} is exact`);
+  }
+  // A whole multiple of the unit is printed exactly; a remainder keeps one decimal.
+  assert.equal(formatTokenCount(1000000), "1M");
+  assert.equal(formatTokenCount(1048576), "1.0M");
+  assert.equal(formatTokenCount(4194304), "4.2M");
+  assert.equal(parseCountBounds("1M").rounded, false);
+  assert.equal(parseCountBounds("1.0M").rounded, true);
+});
+
+test("malformed values are rejected instead of becoming zero", () => {
+  for (const value of ["", "M", "1.2.3M", "-1M", "1e6", Number.NaN, null, undefined]) assert.equal(parseCountBounds(value), null, String(value));
+});
+
+test("every accepted interval derives a positive trigger inside the target and keeps headroom", () => {
+  const windows = [32000, 64000, 128000, 131072, 262144, 272000, 500000, 950000, 1000000, 1048576, 1050000, 2000000, 4194304, 4200000];
+  for (const trueWindow of windows) {
+    const shown = formatTokenCount(trueWindow);
+    const bounds = parseCountBounds(shown);
+    const models = modelsFromInventory({ modelsMetadata: { "x/route": { context: shown, maxOut: "16.4K" } } });
+    const [row] = deriveContextPolicy({ policy, models });
+    assert.equal(row.valid, true, shown);
+    // The reserve is below every window the display could mean.
+    assert.ok(row.reserve < bounds.lower, `reserve ${row.reserve} below ${bounds.lower} for ${shown}`);
+    // The trigger for the true window is positive and inside the target.
+    const trueTrigger = trueWindow - row.reserve;
+    assert.ok(trueTrigger > 0, `positive trigger for ${shown}`);
+    assert.ok(trueTrigger <= policy.targetTriggerTokens, `trigger ${trueTrigger} <= target for ${shown}`);
+    // Known generation headroom is preserved.
+    assert.ok(row.reserve >= 16450, `headroom for ${shown}`);
+  }
+});
+
+test("a window too small for the reserve is rejected, never given a zero trigger", () => {
+  for (const shown of ["8.2K", "1K"]) {
+    const [row] = deriveContextPolicy({ policy, models: modelsFromInventory({ modelsMetadata: { "x/tiny": { context: shown, maxOut: "1K" } } }) });
+    assert.equal(row.valid, false, shown);
+    assert.equal(row.issues[0].code, "trigger-not-positive");
+    assert.equal(row.trigger, undefined);
+  }
+  // A 16.4K window is feasible but unusable: a 66-token trigger is positive, so
+  // it is accepted and honestly reported as neither preferred nor delegable.
+  const [tiny] = deriveContextPolicy({ policy, models: modelsFromInventory({ modelsMetadata: { "x/tiny": { context: "16.4K", maxOut: "1K" } } }) });
+  assert.equal(tiny.valid, true);
+  assert.equal(tiny.trigger, 66);
+  assert.equal(tiny.preferred, false);
+  assert.equal(tiny.delegable, false);
+});
+
 test("keeps a fixed 276K trigger by growing the reserve with the native window", () => {
   assert.deepEqual(deriveForModel({ native: 1000000, maxOut: 128000, policy }), {
     native: 1000000, maxOut: 128000, maxOutSource: null, ceiling: 276000, trigger: 276000, reserve: 724000, preferred: true, delegable: true, valid: true,
