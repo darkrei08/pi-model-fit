@@ -2,7 +2,7 @@
 // Derive the context-budget policy once and check every runtime copy against it.
 // The policy lives in references/threshold-policy.json; this script never compacts.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,41 +189,25 @@ export function readPolicy(root = ROOT) {
   return { ...orchestration, hardCeilingTokens: orchestration.maxContextTokens, reserveFloorTokens: policy.defaults?.reserveFloor ?? 0 };
 }
 
-// The inventory prints rounded suffixes ("1M" for 1048576); the dated gateway
-// catalog carries the exact values, so it wins where it has the route.
-export function newestCatalog(root = ROOT) {
-  const dir = join(root, "references", "gateway-sync");
-  // The npm package excludes the dated gateway sync; the inventory alone is enough there.
-  if (!existsSync(dir)) return [];
-  const dates = readdirSync(dir).filter((date) => existsSync(join(dir, date, "catalog.json"))).sort();
-  const latest = dates[dates.length - 1];
-  return latest ? JSON.parse(readFileSync(join(dir, latest, "catalog.json"), "utf8")) : [];
+// One metadata source for the policy: the runtime inventory. The dated gateway
+// catalog holds exact windows, but the npm package excludes it, so preferring it
+// made the same machine derive different reserves from a source checkout and from
+// an installed package. The inventory is the runtime's own view and exists in
+// both, so it is the only evidence the policy is allowed to read. Its display
+// values are rounded ("1M" for 1048576); that loss is recorded, not corrected by
+// a second source, and a normalized exact artifact needs the #62 decision first.
+export function modelsFromInventory(inventory) {
+  const models = Object.entries(inventory?.modelsMetadata ?? {}).map(([route, meta]) => {
+    const maxOut = parseCount(meta.maxOut);
+    return { route, context: parseCount(meta.context), maxOut, maxOutSource: maxOut == null ? null : "pi --list-models" };
+  }).filter((model) => model.context);
+  for (const model of models) model.nonGenerative = /(^|[-_/])embedding([-_/]|$)/i.test(model.route);
+  return models;
 }
 
 function liveModels() {
   const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
-  const exact = new Map(newestCatalog().map((row) => [row.route, row]));
-  const models = Object.entries(inventory.modelsMetadata ?? {}).map(([route, meta]) => {
-    const catalog = exact.get(route);
-    // The inventory is the runtime's view (rounded suffixes) and a second
-    // metadata source for the generation budget when the catalog's vendor
-    // claim is not below the window. It is not vendor-independent: the runtime
-    // registry and the catalog can both derive from the same upstream.
-    const runtimeMaxOut = parseCount(meta.maxOut);
-    const runtimeSource = runtimeMaxOut == null ? null : "pi --list-models";
-    if (!catalog) return { route, context: parseCount(meta.context), maxOut: runtimeMaxOut, maxOutSource: runtimeSource };
-    if (catalog.maxOutput == null) return { route, context: catalog.context, maxOut: runtimeMaxOut, maxOutSource: runtimeSource };
-    return {
-      route,
-      context: catalog.context,
-      maxOut: catalog.maxOutput,
-      maxOutSource: "gateway-catalog",
-      fallbackMaxOut: runtimeMaxOut,
-      fallbackMaxOutSource: runtimeSource,
-    };
-  }).filter((model) => model.context);
-  for (const model of models) model.nonGenerative = /(^|[-_/])embedding([-_/]|$)/i.test(model.route);
-  return models;
+  return modelsFromInventory(inventory);
 }
 
 function remediation(route) {

@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, newestCatalog, parseCount, renderCompaction } from "./context-policy.mjs";
+import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, modelsFromInventory, parseCount, renderCompaction } from "./context-policy.mjs";
 
 const policy = {
   hardCeilingTokens: 300000,
@@ -14,8 +14,21 @@ const policy = {
   reserveFloorTokens: 16384,
 };
 
-test("tolerates a root without the gateway catalog", () => {
-  assert.deepEqual(newestCatalog("missing-gateway-root"), []);
+test("derives models from the runtime inventory alone, whatever catalogs exist on disk", () => {
+  const inventory = {
+    modelsMetadata: {
+      "cliproxyapi/kimi-k3": { context: "1M", maxOut: "16.4K" },
+      "cliproxyapi/gemini-embedding-2": { context: "8.2K", maxOut: "16.4K" },
+      "cliproxyapi/no-window": { context: "", maxOut: "16.4K" },
+    },
+  };
+  const models = modelsFromInventory(inventory);
+  assert.deepEqual(models.map((model) => [model.route, model.context, model.maxOut, model.maxOutSource]), [
+    ["cliproxyapi/kimi-k3", 1000000, 16400, "pi --list-models"],
+    ["cliproxyapi/gemini-embedding-2", 8200, 16400, "pi --list-models"],
+  ]);
+  assert.equal(models[1].nonGenerative, true);
+  assert.equal(models[0].nonGenerative, false);
 });
 
 test("parses the inventory's decimal suffixes", () => {
