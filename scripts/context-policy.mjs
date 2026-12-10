@@ -12,12 +12,20 @@ import { atomicWriteJson } from "./preflight.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SETTINGS = join(homedir(), ".pi", "agent", "settings.json");
 
-// pi --list-models prints decimal suffixes; the policy works in exact tokens.
-export function parseCount(value) {
-  const match = /^([0-9]+(?:\.[0-9]+)?)([KM])?$/.exec(String(value ?? "").trim());
+// Pi prints a window as an exact integer when it is a whole multiple of the
+// unit and with one decimal otherwise (pi-coding-agent dist/cli/list-models.js
+// formatTokenCount). The display is therefore an interval, never a point: "1M"
+// is exactly 1000000, "1.0M" is anything in [950000, 1050000). The policy uses
+// the upper bound for the reserve, so the derived trigger is a guarantee for
+// every window the display could mean, and the lower bound to judge a reserve.
+export function parseCountBounds(value) {
+  const match = /^([0-9]+)(?:\.([0-9]+))?([KM])?$/.exec(String(value ?? "").trim());
   if (!match) return null;
-  const n = Number(match[1]);
-  return Math.round(match[2] === "M" ? n * 1e6 : match[2] === "K" ? n * 1e3 : n);
+  const [, whole, fraction = "", unit] = match;
+  const scale = unit === "M" ? 1e6 : unit === "K" ? 1e3 : 1;
+  const exact = Math.round(Number(`${whole}.${fraction || "0"}`) * scale);
+  const half = fraction ? scale / (2 * 10 ** fraction.length) : 0;
+  return { lower: exact - half, exact, upper: exact + half, rounded: half > 0 };
 }
 
 // Every threshold is prompt-token occupancy (the input context), never total
@@ -90,7 +98,7 @@ export function deriveContextPolicy({ policy, models }) {
       maxOutSource: model.maxOutSource,
       policy,
     });
-    if (derived) rows.push({ route: model.route, ...derived });
+    if (derived) rows.push({ route: model.route, ...derived, ...(model.contextLower != null && model.contextLower < model.context ? { nativeLower: model.contextLower, nativeDisplay: model.contextDisplay } : {}) });
   }
   return rows;
 }
@@ -101,10 +109,13 @@ export function deriveContextPolicy({ policy, models }) {
 // Only a known native window can judge a reserve; anything else stays unjudged.
 export function invalidActiveReason(row, reserve) {
   if (row.applicable === false || reserve == null) return null;
-  if (!Number.isFinite(row.native) || row.native <= 0) return null;
+  // The displayed window is an interval: judge against its lower bound, so a
+  // reserve that could equal any possible window is never reported as safe.
+  const native = Number.isFinite(row.nativeLower) && row.nativeLower > 0 ? row.nativeLower : row.native;
+  if (!Number.isFinite(native) || native <= 0) return null;
   if (typeof reserve !== "number" || !Number.isFinite(reserve)) return "reserve-not-finite";
   if (reserve <= 0) return "reserve-not-positive";
-  if (reserve >= row.native) return "reserve-not-below-native";
+  if (reserve >= native) return "reserve-not-below-native";
   return null;
 }
 
@@ -215,8 +226,17 @@ export function readPolicy(root = ROOT) {
 // a second source, and a normalized exact artifact needs the #62 decision first.
 export function modelsFromInventory(inventory) {
   const models = Object.entries(inventory?.modelsMetadata ?? {}).map(([route, meta]) => {
-    const maxOut = parseCount(meta.maxOut);
-    return { route, context: parseCount(meta.context), maxOut, maxOutSource: maxOut == null ? null : "pi --list-models" };
+    const context = parseCountBounds(meta.context);
+    const maxOut = parseCountBounds(meta.maxOut);
+    return {
+      route,
+      // The upper bound is the window the policy protects; the lower bound only judges a reserve.
+      context: context?.upper ?? null,
+      contextLower: context?.lower ?? null,
+      contextDisplay: meta.context ?? null,
+      maxOut: maxOut?.upper ?? null,
+      maxOutSource: maxOut == null ? null : "pi --list-models",
+    };
   });
   for (const model of models) model.nonGenerative = /(^|[-_/])embedding([-_/]|$)/i.test(model.route);
   return models;

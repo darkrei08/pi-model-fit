@@ -44,10 +44,25 @@ provider response versus the registered model), not an arithmetic error.
 
 ## Decision
 
-The policy reads the inventory alone. Exact values are only available where the catalog ships,
-so preferring them made the policy depend on how the skill was installed. The runtime display is
-the one evidence present in both environments, it is what Pi core registered, and using it makes
-the two environments produce the same policy from the same machine.
+The policy reads the inventory alone, and reads its display as an interval instead of a point.
+Exact values are only available where the catalog ships, so preferring them made the policy
+depend on how the skill was installed. The runtime display is the one evidence present in both
+environments, and `formatTokenCount` in `pi-coding-agent/dist/cli/list-models.js` is verified:
+
+```js
+if (count >= 1_000_000) { const m = count / 1e6; return m % 1 === 0 ? `${m}M` : `${m.toFixed(1)}M`; }
+```
+
+A whole multiple of the unit is printed exactly (`1M` is 1000000); anything else keeps one
+decimal (`1.0M` is `[950000, 1050000)`). The policy therefore takes the upper bound for the
+window and the reserve, which guarantees `trueWindow - reserve <= 276000` for every window the
+display could mean, and the lower bound when judging whether an installed reserve is unsafe.
+
+Worked example, the reported failure: `1.0M` means at most 1050000, so reserve is
+`1050000 - 276000 = 774000`; for the real 1048576 window the runtime trigger is `274576`,
+below both the 276000 target and the 300000 ceiling. `4.2M` means at most 4250000, reserve
+`3974000`, trigger `220304` for the real 4194304 window. The required reserve to stay under the
+ceiling was 748576, and 774000 is above it.
 
 Rejected alternatives:
 
@@ -61,11 +76,14 @@ Rejected alternatives:
 
 ## Consequence and residual risk
 
-For a `1.0M` route the installed reserve is 724000 instead of 772576, so the Pi-core trigger is
-324576 rather than 276000. The window is still never exceeded (reserve covers generation), but
-the local operational ceiling of 300000 prompt tokens is no longer implied by the reserve. That
-ceiling is the separate concern of CP-04: it must be enforced by an absolute prompt-token cap,
-not by a window-derived reserve.
+The reserve is at most one display half-step (50000 for `M`, 50 for `K`) larger than the exact
+optimum: 774000 instead of 772576 for a 1048576 window. That over-reserves, so compaction can
+happen slightly earlier than the exact value would allow, never later than the target. The
+reported failure (reserve 724000, trigger 324576) is gone.
+
+Residual: the reserve is a compaction threshold, not an absolute prompt guarantee. A single
+large tool result can push the prompt past the threshold before the next compaction opportunity;
+that is Pi core's behaviour and is documented in `references/context-budget.md`.
 
 ## Not verified
 

@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, modelsFromInventory, parseCount, readPolicy, renderCompaction, summarize } from "./context-policy.mjs";
+import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, modelsFromInventory, parseCountBounds, readPolicy, renderCompaction, summarize } from "./context-policy.mjs";
 
 const policy = {
   hardCeilingTokens: 300000,
@@ -24,9 +24,9 @@ test("derives models from the runtime inventory alone, whatever catalogs exist o
   };
   const models = modelsFromInventory(inventory);
   assert.deepEqual(models.map((model) => [model.route, model.context, model.maxOut, model.maxOutSource]), [
-    ["cliproxyapi/kimi-k3", 1000000, 16400, "pi --list-models"],
-    ["cliproxyapi/gemini-embedding-2", 8200, 16400, "pi --list-models"],
-    ["cliproxyapi/no-window", null, 16400, "pi --list-models"],
+    ["cliproxyapi/kimi-k3", 1000000, 16450, "pi --list-models"],
+    ["cliproxyapi/gemini-embedding-2", 8250, 16450, "pi --list-models"],
+    ["cliproxyapi/no-window", null, 16450, "pi --list-models"],
   ]);
   assert.equal(models[1].nonGenerative, true);
   assert.equal(models[0].nonGenerative, false);
@@ -61,13 +61,42 @@ test("counts every state once, so text and JSON cannot disagree", () => {
   assert.deepEqual(summarize(checked), { match: 2, drift: 1, invalid: 1, unresolved: 1, unknown: 1, notApplicable: 1 });
 });
 
-test("parses the inventory's decimal suffixes", () => {
-  assert.equal(parseCount("1M"), 1000000);
-  assert.equal(parseCount("1.0M"), 1000000);
-  assert.equal(parseCount("262.1K"), 262100);
-  assert.equal(parseCount("16.4K"), 16400);
-  assert.equal(parseCount("8192"), 8192);
-  assert.equal(parseCount(""), null);
+test("reads the inventory display as an interval, not a point", () => {
+  assert.deepEqual(parseCountBounds("1M"), { lower: 1000000, exact: 1000000, upper: 1000000, rounded: false });
+  assert.deepEqual(parseCountBounds("1.0M"), { lower: 950000, exact: 1000000, upper: 1050000, rounded: true });
+  assert.deepEqual(parseCountBounds("4.2M"), { lower: 4150000, exact: 4200000, upper: 4250000, rounded: true });
+  assert.deepEqual(parseCountBounds("262.1K"), { lower: 262050, exact: 262100, upper: 262150, rounded: true });
+  assert.deepEqual(parseCountBounds("16.4K"), { lower: 16350, exact: 16400, upper: 16450, rounded: true });
+  assert.deepEqual(parseCountBounds("8192"), { lower: 8192, exact: 8192, upper: 8192, rounded: false });
+  assert.equal(parseCountBounds(""), null);
+});
+
+test("regression: the 1048576 window displayed as 1.0M keeps the runtime trigger under the ceiling", () => {
+  const models = modelsFromInventory({ modelsMetadata: { "cliproxyapi/kimi-k3": { context: "1.0M", maxOut: "16.4K" } } });
+  const [row] = deriveContextPolicy({ policy, models });
+  assert.equal(row.native, 1050000);
+  assert.equal(row.nativeLower, 950000);
+  assert.equal(row.reserve, 774000);
+  const trueWindow = 1048576;
+  assert.equal(trueWindow - row.reserve, 274576);
+  assert.ok(trueWindow - row.reserve <= policy.targetTriggerTokens);
+  assert.ok(trueWindow - row.reserve <= 300000);
+  assert.ok(row.reserve >= trueWindow - 300000, "at least 748576 keeps the trigger under the ceiling");
+});
+
+test("regression: the 4194304 window displayed as 4.2M stays under the ceiling", () => {
+  const models = modelsFromInventory({ modelsMetadata: { "cliproxyapi/subq-savant-1.4-free": { context: "4.2M", maxOut: "4.2M" } } });
+  const [row] = deriveContextPolicy({ policy, models });
+  assert.equal(row.trigger, policy.targetTriggerTokens);
+  assert.equal(4194304 - row.reserve, 220304);
+  assert.ok(4194304 - row.reserve <= policy.targetTriggerTokens);
+});
+
+test("judges an installed reserve against the lower bound of a rounded window", () => {
+  const models = modelsFromInventory({ modelsMetadata: { "cliproxyapi/kimi-k3": { context: "1.0M", maxOut: "16.4K" } } });
+  const rows = deriveContextPolicy({ policy, models });
+  const [checked] = compareWithSettings(rows, { compaction: { modelOverrides: { "cliproxyapi/kimi-k3": { reserveTokens: 960000 } } } });
+  assert.equal(checked.state, "invalid");
 });
 
 test("keeps a fixed 276K trigger by growing the reserve with the native window", () => {
