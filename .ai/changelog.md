@@ -3,6 +3,11 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - v0.5.0 (Milestones A+B of the Model Fit Console map #123)
+
+CLI foundation + interactive console over the unchanged v0.4.17 decision engine: one inventory snapshot per operation (MF-03, scripts/lib/inventory-snapshot.mjs), unified `model-fit` bin + shared command registry with shell completions (MF-04), cache freshness policy with provenance/age/invalidation (MF-05), user-w writable report state (MF-06), sectioned Pi-native dashboard opening read-only on cached evidence (MF-08), read-only config preview/diff for context settings and agent routing (MF-09), named fit intents with explainable gate verdicts and pin precedence (MF-10), non-interactive guards — dashboard notify-fallback and /model-fit-apply refused outside TUI (MF-11, found a real silent-mutation path). Measured baseline in references/research/2026-12-10-performance-baseline.md (probe ~5-6s floor). Suite: 368 tests.
+
+
 ## 2026-12-10 - Console goal Phase 0: release parity verified, 59 drifts classified, GGA failover confirmed
 
 Baseline re-verified before the Model Fit Console goal: repo/package/installed/npm all `0.4.17`, tag `v0.4.17` on `origin`, `origin/main=a59e0b0`, `origin/dev=e962ded` (pre-record). The staged v0.4.17 changelog entry committed as `f0e392b` on `docs/v0417-release-record` after GGA passed: primary `cliproxyapi/gemini-4-hydrogen-xhigh` reported the ChatGPT usage limit and the gga-pi wrapper failed over to `cliproxyapi/gpt-6-sol` (STATUS: PASSED). No `--no-verify` was used.
