@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
@@ -10,6 +10,13 @@ const requiredResources = [
   ["skills", "./SKILL.md"],
 ];
 const requiredFiles = ["./scripts", "./references", "./prompts", "./directives"];
+// MF-30..32 introduce the Console entry at ui/extension.js. That file is not
+// on the dev tip this check was added against (43d6ea7, PR #143), where
+// extensions/pi-model-fit.ts above is still the packed Pi entry, so the Pi
+// declaration is only enforced once ui/extension.js exists. The files[]
+// coverage below is enforced unconditionally: package.json lists "ui", so
+// the packed tarball carries ui/extension.js as soon as it lands.
+const consoleExtension = "./ui/extension.js";
 const requiredExclusions = ["!references/benchmarks/**", "!references/gateway-sync/**", "!reports/**"];
 const forbiddenInclusions = [
   "references/benchmarks/2026-11-21/mapping.json",
@@ -63,6 +70,11 @@ export function validatePackage(rootDirectory = root) {
       errors.push(`missing runtime directory ${resource}`);
     }
     if (!isListed(resource, files)) errors.push(`${resource} must be included by files`);
+  }
+
+  if (!isListed(consoleExtension, files)) errors.push(`${consoleExtension} must be included by files`);
+  if (existsSync(resolve(rootDirectory, consoleExtension)) && !pkg.pi?.extensions?.includes(consoleExtension)) {
+    errors.push(`pi.extensions must include ${consoleExtension}`);
   }
 
   for (const exclusion of requiredExclusions) {
