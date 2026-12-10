@@ -3,6 +3,13 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - v0.4.17 released: context-policy hardening
+
+PR #119 (18 commits) merged to `dev`, bump PR #120, promotion PR #121 to `main` (`a59e0b0`), annotated tag `v0.4.17` published by the tag workflow (trusted publishing, run 48580193670). Independent review found no code regressions; its one blocker (stale PR body from a shared /tmp file) was fixed before merge.
+
+What to know next time: `gh pr edit` failed on the Projects-classic GraphQL deprecation, and the body rewrite went through `gh api -X PATCH` instead. npm registry visibility lagged the successful publish by minutes (provenance processing); the workflow log line `+ pi-model-fit@0.4.17` is the publish proof, `npm view` catches up later. Host settings were backed up before the global update (`settings.json.bak-pre-v0.4.17-*`); the validated policy was not force-applied because no active reserve is invalid.
+
+
 ## 2026-12-10 - Context-policy hardening: installed reserve, atomic apply, one metadata source, local cap
 
 Five reviewed work units on `dev` (`d22806e`, `7fd7271`, `9b91b7f`, `27e77c8`, `3717890`) plus ADR `0006`:
