@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy } from "./threshold-policy.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const thresholdPolicy = loadThresholdPolicy();
@@ -352,4 +353,4 @@ function main() {
   console.log(`recommendation written to ${opts.outDir}; canonical files unchanged`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isEntrypoint(import.meta.url)) main();

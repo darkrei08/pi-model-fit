@@ -27,6 +27,25 @@ The effective trigger percentage $p$ varies directly with context window size wh
    $$\text{reserveTokens} = C - \lfloor p \times C \rfloor$$
 2. **Floor Constraint**:
    Always keep $\text{reserveTokens} \ge \max(\text{maxTokens}, \text{defaults.reserveFloor})$. The value is defined in `references/threshold-policy.json`. A reserve smaller than `maxTokens` risks context overflow during large generations.
+   One exception: when a route claims a `maxTokens` at or above its own context window, that claim is unusable and cannot be protected. The effective budget is then capped at $C - \text{targetTriggerTokens}$, the row records `maxOut-capped` with `provenance: local-operational-cap`, and the provider claim is kept in the issue, never reported as a limit we believe. The prompt ceiling is enforced; generation beyond the remaining room is refused loudly by the provider, and Pi retries are off in this installation, so a refusal cannot become a retry storm.
+
+   Two concepts stay separate. *Metadata confidence* is what the provider says about its generation limit (`maxOut`, `maxOut-capped`, `maxOut-invalid`). *Local enforcement* is what this policy can guarantee without it: a positive trigger from the registered window, a prompt ceiling of `targetTriggerTokens`, and the `maxContextTokens` operational cap. An unresolved claim never removes a route from an HA group, never invents a vendor limit, and never silently widens the prompt budget.
+
+   The seven numbers are not interchangeable:
+
+   | Term | Where it comes from | Enforced by |
+   | --- | --- | --- |
+   | native context window | Pi model registry (`ctx.model.contextWindow`), displayed rounded | Pi core |
+   | advertised maximum generation | vendor or gateway claim (`maxTokens`) | nobody: a claim |
+   | verified generation budget | a probe or request log | nobody until measured |
+   | local generation cap | this policy's arithmetic when the claim is unusable | the reserve only |
+   | compaction reserve | `settings.compaction`, per model or global | Pi core `shouldCompact` |
+   | effective prompt trigger | `contextWindow - reserveTokens` | Pi core |
+   | operational context ceiling | `references/threshold-policy.json` | this policy's declaration |
+
+   The local cap is arithmetic, not a request-generation limit: it only bounds the reserve. The request path uses the model's registered `maxTokens` (`buildBaseOptions` in pi-ai, clamped to the remaining context room), and no vendor `maxTokens` is ever labelled verified. For the `cliproxyapi/*` routes the provider publishes 16384; for the direct `opencode-go/*` routes the registered `maxTokens` equals the whole window (500000, 1048576, 4194304 on the four routes of #111-#114, from the bundled pi-ai catalog and the pi.dev overlay in `models-store.json`), so the wire value is the window itself, clamped only by the context room. No request-time override exists in `settings.json` for them.
+
+   Finally, the trigger is a compaction threshold, not an absolute prompt guarantee: a large tool result can push the prompt past the threshold before the next compaction opportunity, and the reserve only bounds prompt plus generation at the moment compaction fires.
 3. **Gateway Authority**:
    For gateways such as CLIProxyAPI (`cliproxyapi/*`), the gateway's model catalog and configured limits are authoritative. Upstream models may claim 2M tokens, but if the gateway or provider extension registers 272K or 1M, 272K or 1M is the hard runtime limit.
 4. **Output Budget Matching**:

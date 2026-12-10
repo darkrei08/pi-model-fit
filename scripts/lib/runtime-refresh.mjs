@@ -9,20 +9,38 @@ const LOCK_STALE_MS = 10 * 60 * 1000;
 const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
 /**
- * Read the HA config; a missing or malformed file is an error, never an empty object.
+ * Read a JSON object config; a missing or malformed file is an error, never an empty object.
  * @param {string} path
+ * @param {string} label
  */
-export function readHaConfig(path) {
-  if (!existsSync(path)) throw new Error("HA config is unavailable");
+function readJsonObject(path, label) {
+  if (!existsSync(path)) throw new Error(`${label} is unavailable`);
   let value;
   try {
     value = JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    throw new Error("HA config is malformed");
+    throw new Error(`${label} is malformed`);
   }
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("HA config is malformed");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} is malformed`);
+  return value;
+}
+
+/**
+ * Read the HA config; a missing or malformed file is an error, never an empty object.
+ * @param {string} path
+ */
+export function readHaConfig(path) {
+  const value = readJsonObject(path, "HA config");
   if (value.groups != null && (typeof value.groups !== "object" || Array.isArray(value.groups))) throw new Error("HA groups are malformed");
   return value;
+}
+
+/**
+ * Read the Pi settings; a missing or malformed file is an error, never an empty object.
+ * @param {string} path
+ */
+export function readSettingsConfig(path) {
+  return readJsonObject(path, "Pi settings");
 }
 
 // Ownership is the pid inside the lock file: a foreign or unreadable lock is never removed.
@@ -64,18 +82,21 @@ function readLockOwner(lockPath) {
 }
 
 /**
- * Serialize a read-modify-write of the HA config across processes.
+ * Serialize a read-modify-write of a JSON config across processes.
+ * `read` validates the current file under the lock; a malformed file is never replaced.
  * @template T
  * @param {string} path
  * @param {(current: Record<string, any>) => T | Promise<T>} update
+ * @param {{ read?: (path: string) => Record<string, any> }} [options]
  * @returns {Promise<T>}
  */
 export async function withFileLock(path, update, options) {
-  const { handle, lockPath } = await acquireLock(path, options);
+  const { read = readHaConfig, ...lockOptions } = options ?? {};
+  const { handle, lockPath } = await acquireLock(path, lockOptions);
   let result;
   let failure;
   try {
-    const current = readHaConfig(path);
+    const current = read(path);
     result = await update(current);
     if (result && typeof result === "object") atomicWriteJson(path, result);
   } catch (error) {

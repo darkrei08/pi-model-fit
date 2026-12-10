@@ -2,6 +2,7 @@
 // Live CLIProxyAPI detection plus model-list and price sync. Never logs credentials.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 export const DEFAULT_CONFIG = "/root/.pi/agent/cliproxyapi.json";
 export const DEFAULT_PRICES_URL = "https://models.dev/api.json";
@@ -142,7 +143,7 @@ function parseArgs(args) {
   return { configPath: value("--config"), outDir: value("--out-dir"), pricesUrl: value("--prices-url") };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const options = parseArgs(process.argv.slice(2));
     const result = await sync(options);

@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const exec = promisify(execFile);
 
@@ -99,7 +100,7 @@ export function buildMemoryDirective({ route, gates = [], dimensions = ["correct
   return `# Model-fit evidence directive\n\n- Route: \`${safeRoute}\`\n- Evidence gates: ${gates.join(", ") || "UNKNOWN"}\n- Benchmark dimensions: ${dimensions.join(", ")}\n- Rule: never infer entitlement, inference success, quota, or cost boundary from catalog visibility.\n- Rule: SkillOpt proposals remain staged until explicitly adopted; do not mutate live skills, credentials, aliases, or provider configuration.\n`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   const result = await runSkillOptDryRun();
   process.stdout.write(`${JSON.stringify(result, null, 1)}\n`);
 }

@@ -153,6 +153,7 @@ export function buildQuotaSnapshot({ allowances, plan = {}, ha = {}, inventory =
 }
 
 import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const cell = (v) => String(v ?? "—").replace(/\|/g, "/");
 
@@ -219,7 +220,7 @@ function readJson(path) {
   }
 }
 
-if (import.meta.main ?? process.argv[1]?.endsWith("quota.mjs")) {
+if (isEntrypoint(import.meta.url)) {
   const allowances = readJson(join(here, "..", "references", "plan-allowances.json"));
   if (!allowances) {
     console.error("quota: references/plan-allowances.json is missing");

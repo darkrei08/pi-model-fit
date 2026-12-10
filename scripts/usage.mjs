@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { attributeDomain } from "./quota.mjs";
 import { detectOpenAIPlan } from "./plan-status.mjs";
 import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const HOUR = 3_600_000;
 const windows = [["5h", 5 * HOUR], ["day", 24 * HOUR], ["week", 7 * 24 * HOUR], ["month", 30 * 24 * HOUR]];
@@ -240,7 +241,7 @@ function parseArgs(argv) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   const options = parseArgs(process.argv.slice(2));
   const usage = collectUsage({ days: options.days });
   const allowances = JSON.parse(readFileSync(new URL("../references/plan-allowances.json", import.meta.url), "utf8"));

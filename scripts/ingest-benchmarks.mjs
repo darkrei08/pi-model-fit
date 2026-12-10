@@ -7,6 +7,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DATASET_URL = "https://llmbenchmark.ai/data/dataset.json";
@@ -97,7 +98,7 @@ async function fetchDataset() {
   throw lastError;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (isEntrypoint(import.meta.url)) {
   const catalogDate = process.argv.includes("--catalog")
     ? process.argv[process.argv.indexOf("--catalog") + 1]
     : null;

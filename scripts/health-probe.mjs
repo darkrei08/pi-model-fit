@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { attributeDomain } from "./quota.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const EFFORT = /^(.*?)(?::(off|minimal|low|medium|high|xhigh|max))?$/;
 const DEFAULT_PI_DIR = () => join(homedir(), ".pi", "agent");
@@ -265,7 +266,7 @@ function help() {
   ].join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(help());

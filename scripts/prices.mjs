@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { allowanceFor, attributeDomain } from "./quota.mjs";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const allowanceData = JSON.parse(readFileSync(join(root, "../references/plan-allowances.json"), "utf8"));
@@ -94,7 +95,7 @@ export function renderPrices(rows, width = terminalWidth()) {
   return lines.join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const safePiDir = mkdtempSync(join(tmpdir(), "pi-model-fit-inventory-"));
     let inventory;
