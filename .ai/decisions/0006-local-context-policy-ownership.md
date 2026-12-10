@@ -61,3 +61,21 @@ writes another domain's configuration without a recorded authorization.
   different scope. The precedence entry is documentation, not an available control, until that
   is corrected or the capability ships upstream. Requesting the cap belongs to the pi-vcc
   repository, not to a local workaround.
+
+## Runtime acceptance (2026-12-10)
+
+Verified against the installed versions (Pi `1.8.0`, `@sting8k/pi-vcc` `0.13.1`):
+
+- Three writers, three distinct files, no overlap: `scripts/context-policy.mjs` writes
+  `settings.compaction.modelOverrides` (locked, atomic); `scripts/lib/runtime-refresh.mjs` and the
+  extension write `ha.json` (locked, atomic); `scripts/preflight.mjs` writes only its cache (atomic).
+- No project-level `settings.json` exists in this repository, so a root and a child session resolve
+  the same global compaction block, and role files carry no threshold.
+- The refresh path never writes `compaction`, so a repeated refresh cannot restore an obsolete
+  reserve; `--apply` is idempotent and preserves unrelated fields (regression tests in
+  `scripts/context-policy.test.mjs`).
+- pi-vcc handles `session_before_compact` (how the history is rewritten), not the trigger (when).
+
+NOT RUN: a live refresh in a restarted Pi session (the gate tracked in #13) and an observed child
+session startup. The operational target stays a compaction trigger: no absolute prompt cap is
+available in the installed pi-vcc, so no absolute prompt guarantee is claimed.
