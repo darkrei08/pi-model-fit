@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, modelsFromInventory, parseCount, renderCompaction } from "./context-policy.mjs";
+import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, modelsFromInventory, parseCount, readPolicy, renderCompaction, summarize } from "./context-policy.mjs";
 
 const policy = {
   hardCeilingTokens: 300000,
@@ -26,9 +26,39 @@ test("derives models from the runtime inventory alone, whatever catalogs exist o
   assert.deepEqual(models.map((model) => [model.route, model.context, model.maxOut, model.maxOutSource]), [
     ["cliproxyapi/kimi-k3", 1000000, 16400, "pi --list-models"],
     ["cliproxyapi/gemini-embedding-2", 8200, 16400, "pi --list-models"],
+    ["cliproxyapi/no-window", null, 16400, "pi --list-models"],
   ]);
   assert.equal(models[1].nonGenerative, true);
   assert.equal(models[0].nonGenerative, false);
+});
+
+test("reports a route with an unusable native window instead of dropping it", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/nowindow", context: null }, { route: "x/fraction", context: 1.5 }] });
+  assert.deepEqual(rows.map((row) => row.issues[0].code), ["native-invalid", "native-invalid"]);
+  assert.deepEqual(rows.map((row) => row.applicable), [true, true]);
+});
+
+test("policy validation rejects a malformed threshold policy", () => {
+  const dir = mkdtempSync(join(tmpdir(), "context-policy-"));
+  mkdirSync(join(dir, "references"), { recursive: true });
+  const file = join(dir, "references", "threshold-policy.json");
+  const write = (value) => writeFileSync(file, JSON.stringify(value));
+  const base = { maxContextTokens: 300000, targetTriggerTokens: 276000, preferredOperationalTokens: 256000, delegationThresholdTokens: 150000 };
+  write({ localOrchestration: base, defaults: { reserveFloor: 16384 } });
+  assert.equal(readPolicy(dir).hardCeilingTokens, 300000);
+  write({ localOrchestration: { ...base, targetTriggerTokens: "276000" }, defaults: { reserveFloor: 16384 } });
+  assert.throws(() => readPolicy(dir), /targetTriggerTokens must be a non-negative integer/);
+  write({ localOrchestration: { ...base, targetTriggerTokens: 300000 }, defaults: { reserveFloor: 16384 } });
+  assert.throws(() => readPolicy(dir), /must be below maxContextTokens/);
+  write({ localOrchestration: { ...base, minimumTriggerTokens: 280000 }, defaults: { reserveFloor: 16384 } });
+  assert.throws(() => readPolicy(dir), /minimumTriggerTokens/);
+  writeFileSync(file, "{ not json");
+  assert.throws(() => readPolicy(dir), /unreadable or not JSON/);
+});
+
+test("counts every state once, so text and JSON cannot disagree", () => {
+  const checked = ["match", "drift", "invalid", "unresolved", "unknown", "not-applicable", "match"].map((state) => ({ state }));
+  assert.deepEqual(summarize(checked), { match: 2, drift: 1, invalid: 1, unresolved: 1, unknown: 1, notApplicable: 1 });
 });
 
 test("parses the inventory's decimal suffixes", () => {

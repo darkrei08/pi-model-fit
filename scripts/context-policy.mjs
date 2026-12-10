@@ -80,6 +80,11 @@ export function deriveContextPolicy({ policy, models }) {
       rows.push({ route: model.route, native: model.context ?? null, applicable: false, valid: false, issues: [{ code: "non-generative" }] });
       continue;
     }
+    // A route whose window cannot be read is reported, never silently dropped.
+    if (!Number.isInteger(model.context) || model.context <= 0) {
+      rows.push({ route: model.route, native: model.context ?? null, applicable: true, valid: false, issues: [{ code: "native-invalid", native: model.context ?? null }] });
+      continue;
+    }
     const derived = deriveForModel({
       native: model.context,
       maxOut: model.maxOut,
@@ -184,9 +189,24 @@ export async function applyCompaction(settingsPath, rows, { now = new Date(), lo
 }
 
 export function readPolicy(root = ROOT) {
-  const policy = JSON.parse(readFileSync(join(root, "references", "threshold-policy.json"), "utf8"));
-  const orchestration = policy.localOrchestration ?? {};
-  return { ...orchestration, hardCeilingTokens: orchestration.maxContextTokens, reserveFloorTokens: policy.defaults?.reserveFloor ?? 0 };
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(join(root, "references", "threshold-policy.json"), "utf8"));
+  } catch (error) {
+    throw new Error(`threshold-policy is unreadable or not JSON: ${error.message}`);
+  }
+  const orchestration = raw.localOrchestration ?? {};
+  const policy = { ...orchestration, hardCeilingTokens: orchestration.maxContextTokens, reserveFloorTokens: raw.defaults?.reserveFloor ?? 0 };
+  // A malformed policy must never silently derive a trigger from undefined bounds.
+  for (const key of ["hardCeilingTokens", "targetTriggerTokens", "preferredOperationalTokens", "delegationThresholdTokens", "reserveFloorTokens"]) {
+    const value = policy[key];
+    if (!Number.isInteger(value) || value < 0) throw new Error(`threshold-policy ${key} must be a non-negative integer, got ${JSON.stringify(value)}`);
+  }
+  if (policy.targetTriggerTokens >= policy.hardCeilingTokens) throw new Error(`threshold-policy targetTriggerTokens ${policy.targetTriggerTokens} must be below maxContextTokens ${policy.hardCeilingTokens}`);
+  if (policy.minimumTriggerTokens != null && (!Number.isInteger(policy.minimumTriggerTokens) || policy.minimumTriggerTokens > policy.targetTriggerTokens)) {
+    throw new Error(`threshold-policy minimumTriggerTokens ${policy.minimumTriggerTokens} must be an integer at or below targetTriggerTokens ${policy.targetTriggerTokens}`);
+  }
+  return policy;
 }
 
 // One metadata source for the policy: the runtime inventory. The dated gateway
@@ -200,14 +220,19 @@ export function modelsFromInventory(inventory) {
   const models = Object.entries(inventory?.modelsMetadata ?? {}).map(([route, meta]) => {
     const maxOut = parseCount(meta.maxOut);
     return { route, context: parseCount(meta.context), maxOut, maxOutSource: maxOut == null ? null : "pi --list-models" };
-  }).filter((model) => model.context);
+  });
   for (const model of models) model.nonGenerative = /(^|[-_/])embedding([-_/]|$)/i.test(model.route);
   return models;
 }
 
 function liveModels() {
-  const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
-  return modelsFromInventory(inventory);
+  try {
+    const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
+    return { status: "ok", models: modelsFromInventory(inventory) };
+  } catch (error) {
+    const detail = String(error?.stderr || error?.message || error).trim().split(/\r?\n/).at(-1);
+    return { status: "unknown", models: [], reason: `the runtime inventory could not be read: ${detail}` };
+  }
 }
 
 function remediation(route) {
@@ -222,48 +247,111 @@ function parseArgs(args) {
   return { json: args.includes("--json"), check: args.includes("--check"), apply: args.includes("--apply"), settings: value("--settings") ?? SETTINGS };
 }
 
+// One verdict per state, so text and JSON can never disagree about the exit code.
+export function summarize(checked) {
+  const count = (state) => checked.filter((item) => item.state === state).length;
+  return {
+    match: count("match"),
+    drift: count("drift"),
+    invalid: count("invalid"),
+    unresolved: count("unresolved"),
+    unknown: count("unknown"),
+    notApplicable: count("not-applicable"),
+  };
+}
+
+const summaryLine = (label, summary) => `${label}  match=${summary.match} drift=${summary.drift} invalid=${summary.invalid} unresolved=${summary.unresolved} unknown=${summary.unknown} not-applicable=${summary.notApplicable}`;
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const policy = readPolicy();
-  const rows = deriveContextPolicy({ policy, models: liveModels() });
-  const checked = options.check || options.apply
-    ? compareWithSettings(rows, readSettingsConfig(options.settings))
-    : [];
-  let applied;
-  if (options.apply) {
-    applied = await applyCompaction(options.settings, rows);
-    console.log(`applied  ${rows.filter((row) => row.valid !== false).length} model overrides; ${applied.repaired.length} unsafe overrides replaced; ${applied.removed.length} invalid overrides removed; ${applied.unresolved.length} unresolved left untouched; backup ${applied.backup}`);
-    for (const route of applied.repaired) console.log(`repaired  ${route}  installed reserve left no generation headroom; set to the derived reserve`);
-    for (const route of applied.removed) console.log(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
-    for (const route of applied.stillUnsafe) console.log(`unsafe  ${route}  the global reserve ${applied.globalReserve} leaves no generation headroom; fix settings.compaction.reserveTokens by hand`);
-    for (const row of applied.unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
+  // In JSON mode every human line goes to stderr, so stdout stays one parseable document.
+  const out = options.json ? console.error : console.log;
+  const fail = (code, message) => {
+    if (options.json) console.log(JSON.stringify({ ok: false, exitCode: 2, error: code, message }, null, 2));
+    else console.error(`error  ${message}`);
+    process.exitCode = 2;
+  };
+
+  let policy;
+  try {
+    policy = readPolicy();
+  } catch (error) {
+    return fail("policy-invalid", error.message);
   }
+  const inventory = liveModels();
+  if (inventory.status !== "ok") return fail("inventory-failed", inventory.reason);
+  const rows = deriveContextPolicy({ policy, models: inventory.models });
+  // An empty or unusable inventory is not a pass: nothing was verified.
+  if (!rows.some((row) => row.applicable !== false && Number.isFinite(row.native) && row.native > 0)) {
+    return fail("no-models", "no model with a usable context window was discovered; a green check would be a false negative");
+  }
+
+  let checked = [];
+  if (options.check || options.apply) {
+    try {
+      checked = compareWithSettings(rows, readSettingsConfig(options.settings));
+    } catch (error) {
+      return fail("settings-unreadable", `${error.message}: ${options.settings}`);
+    }
+  }
+
+  let applied;
+  let postApply;
+  if (options.apply) {
+    try {
+      applied = await applyCompaction(options.settings, rows);
+      postApply = compareWithSettings(rows, readSettingsConfig(options.settings));
+    } catch (error) {
+      return fail("apply-failed", `${error.message}: ${options.settings}`);
+    }
+    out(`applied  ${rows.filter((row) => row.valid !== false).length} model overrides; ${applied.repaired.length} unsafe overrides replaced; ${applied.removed.length} invalid overrides removed; ${applied.unresolved.length} unresolved left untouched; backup ${applied.backup}`);
+    for (const route of applied.repaired) out(`repaired  ${route}  installed reserve left no generation headroom; set to the derived reserve`);
+    for (const route of applied.removed) out(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
+    for (const route of applied.stillUnsafe) out(`unsafe  ${route}  the global reserve ${applied.globalReserve} leaves no generation headroom; fix settings.compaction.reserveTokens by hand`);
+    for (const row of applied.unresolved) out(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
+  }
+
+  const summary = summarize(checked);
+  const postSummary = postApply ? summarize(postApply) : null;
+  // The verdict is the state after --apply, the current state otherwise.
+  const verdict = postSummary ?? summary;
+  let exitCode;
+  if (options.check || options.apply) {
+    exitCode = verdict.invalid > 0 ? 1 : 0;
+    process.exitCode = exitCode;
+  }
+
   if (options.json) {
-    console.log(JSON.stringify({ policy, rows, checked, ...(applied ? { applied } : {}) }, null, 2));
+    console.log(JSON.stringify({
+      ok: exitCode === undefined || exitCode === 0,
+      ...(exitCode === undefined ? {} : { exitCode }),
+      policy,
+      summary,
+      rows,
+      checked,
+      ...(applied ? { applied, postApply, postSummary } : {}),
+    }, null, 2));
     return;
   }
-  console.log(`policy  ceiling=${policy.hardCeilingTokens} trigger=${policy.targetTriggerTokens} preferred=${policy.preferredOperationalTokens} delegation=${policy.delegationThresholdTokens} measure=${policy.measure ?? "promptTokens"}`);
+
+  out(`policy  ceiling=${policy.hardCeilingTokens} trigger=${policy.targetTriggerTokens} preferred=${policy.preferredOperationalTokens} delegation=${policy.delegationThresholdTokens} measure=${policy.measure ?? "promptTokens"}`);
   for (const row of rows) {
     const check = checked.find((item) => item.route === row.route);
     const suffix = check ? `  settings=${check.current ?? "null"} ${check.state}` : "";
     const provenance = `out=${row.maxOut ?? "unknown"}@${row.maxOutSource ?? "unknown"}`;
     if (row.applicable === false) {
-      console.log(`${row.route}  native=${row.native}  N/A non-generative${suffix}`);
+      out(`${row.route}  native=${row.native}  N/A non-generative${suffix}`);
       continue;
     }
     if (row.valid === false) {
-      console.log(`${row.route}  native=${row.native} ${provenance}  UNRESOLVED ${row.issues?.[0]?.code ?? "invalid-metadata"}${suffix}`);
+      out(`${row.route}  native=${row.native} ${provenance}  UNRESOLVED ${row.issues?.[0]?.code ?? "invalid-metadata"}${suffix}`);
       continue;
     }
-    console.log(`${row.route}  native=${row.native} ${provenance} ceiling=${row.ceiling} trigger=${row.trigger} reserve=${row.reserve}${suffix}`);
+    out(`${row.route}  native=${row.native} ${provenance} ceiling=${row.ceiling} trigger=${row.trigger} reserve=${row.reserve}${suffix}`);
   }
-  const drift = checked.filter((item) => item.state !== "match" && item.state !== "not-applicable");
-  const unresolved = checked.filter((item) => item.state === "unresolved");
-  const invalid = checked.filter((item) => item.state === "invalid");
-  if (options.check) {
-    console.log(`check   ${drift.length} model overrides differ from the policy (advisory), ${unresolved.length} unresolved, ${invalid.length} invalid active`);
-    if (invalid.length) process.exitCode = 1;
-  }
+  out(summaryLine("summary", summary));
+  if (postSummary) out(summaryLine("after", postSummary));
+  if (options.check || options.apply) out(`check   ${exitCode === 0 ? "PASS" : "FAIL"} exit=${exitCode}${exitCode === 1 ? " (an active reserve leaves no generation headroom)" : ""}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();
