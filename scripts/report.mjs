@@ -19,6 +19,7 @@ import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
 import { loadThresholdPolicy, thresholdAdvisories, thresholdPolicyPath } from "./threshold-policy.mjs";
 import { loadHistory } from "./history.mjs";
 import { legacyReportsDir, reportsDir as resolveReportsDir } from "./lib/state-paths.mjs";
+import { formatOutcomeSection, parseOutcomeEnv } from "./lib/weekly-refresh-outcome.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -476,6 +477,8 @@ const openItems = [
 ];
 
 // Build Markdown Report
+// weekly-refresh.mjs passes its outcome here so a failed/partial run is visible in the dated report.
+const weeklyRefreshOutcome = parseOutcomeEnv(process.env.WEEKLY_REFRESH_OUTCOME);
 const md = `# Model Evaluation & Role Fit Report (${dateStr})
 
 Generated on: \`${timestamp}\`
@@ -485,7 +488,7 @@ Configuration Sources:
 - Settings: \`${inventory.sources.settings ?? "none"}\`
 - Registries: \`source-index.json\` (${sourceIndex.sources.length} sources), \`parameter-index.json\` (${parameterIndex.parameters.length} parameters), \`provider-index.json\` (${providerIndex.providers.length} providers)
 
-## 0. Source status and provider availability
+${weeklyRefreshOutcome ? formatOutcomeSection(weeklyRefreshOutcome) + "\n\n" : ""}## 0. Source status and provider availability
 
 Catalogs are cross-checks, not proof of account access or gateway registration. Pi inventory and CLIProxyAPI registration remain authoritative for local availability. Runtime catalog access date: \`${catalogs.accessedAt}\`. The source registry below is authoritative for source status.
 
@@ -659,6 +662,7 @@ if (isJson) {
     roleRecommendations,
     ggaReviewer,
     thresholdPolicy,
+    ...(weeklyRefreshOutcome ? { weeklyRefreshOutcome } : {}),
     thresholdAdvisories: thresholdAdvisoryLines,
     benchmark,
     sources: normalizedSources,

@@ -11,12 +11,31 @@ here, weekly, and pushes the result.
 1. `cliproxyapi-sync` reads the live gateway model list and the public models.dev prices.
 2. `opencode-overlay --check` verifies the committed overlay still traces to the newest
    `references/opencode-api/<date>-catalog.json`.
-3. `report.mjs` writes `reports/<date>.md`.
-4. The Pages build runs into a scratch directory, so a broken page never reaches the commit.
-5. If anything changed, it commits and pushes. The Pages workflow then republishes the site.
+3. `observed-usage` and `ingest-benchmarks` refresh spend and independent benchmark rows.
+4. `report.mjs` writes `reports/<date>.md`.
+5. The Pages build runs into a scratch directory, so a broken page never reaches the commit.
+6. If anything changed, it commits and pushes. The Pages workflow then republishes the site.
 
 It refuses to run on a dirty worktree, because the evidence commit would otherwise sweep
 unrelated edits in. `--dry-run` stops before the commit, `--no-push` stops before the push.
+
+## When a step fails
+
+The first failing step stops the evidence steps and records an outcome:
+`failed` when no step completed, `partial` when some did, plus the failed step and the
+first line of its error. The dated report gains a `Weekly refresh outcome` section
+(`weekly-refresh.mjs` passes the outcome to `report.mjs` via `WEEKLY_REFRESH_OUTCOME`;
+when the report step itself fails, the section is appended to the dated report instead).
+One stable GitHub issue, `Weekly refresh failed`, is opened or updated — searched by
+exact title, labelled `weekly-refresh-failed` plus the canonical `needs-triage`
+(both ensured with `gh label create --force`, idempotent; if either cannot be ensured
+surfacing degrades to a log line instead of filing outside triage; every `gh` call passes
+`--repo darkrei08/pi-model-fit`, overridable via `GH_REPO`) —
+and the next green run closes it. All `gh` calls go through `scripts/lib/weekly-refresh-outcome.mjs`
+with the binary from `GH_BIN` (default `gh`), so tests inject a fake runner and never
+touch the network; a missing `gh` only logs a degradation line and never masks the
+original failure. On any non-green outcome the site build and the commit/push are skipped,
+so the last good build stays live, and the process exits non-zero.
 
 ## Install the timer
 
