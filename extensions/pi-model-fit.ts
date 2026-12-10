@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -123,22 +124,36 @@ async function requestReportDate(ctx: ExtensionCommandContext): Promise<string |
   }
 }
 
+// MF-06: generated reports are user state, not package state. Mirror
+// scripts/lib/state-paths.mjs here (the extension cannot import from scripts/,
+// see the note above): PI_MODEL_FIT_REPORTS_DIR wins, else the reports dir
+// under the preflight cache base ($XDG_CACHE_HOME/pi-model-fit, else
+// ~/.cache/pi-model-fit). The legacy package reports/ stays as a read-only
+// fallback; the extension never writes to either location.
+function userReportsDir(): string {
+  const override = process.env.PI_MODEL_FIT_REPORTS_DIR;
+  if (override) return isAbsolute(override) ? override : resolve(override);
+  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "pi-model-fit", "reports");
+}
+
 async function latestReport(): Promise<{ path: string; excerpt: string } | undefined> {
-  let reports: string[];
-  try {
-    reports = await readdir(join(root, "reports"));
-  } catch (error: unknown) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
-    throw error;
+  for (const dir of [userReportsDir(), join(root, "reports")]) {
+    let reports: string[];
+    try {
+      reports = await readdir(dir);
+    } catch {
+      continue;
+    }
+    // Prefer the dated update report; a suffixed comparison or snapshot is a fallback only.
+    const dated = reports.filter((name) => /^\d{4}-\d{2}-\d{2}\.md$/.test(name)).sort();
+    const any = reports.filter((name) => /^\d{4}-\d{2}-\d{2}.*\.md$/.test(name)).sort();
+    const latest = dated.at(-1) ?? any.at(-1);
+    if (!latest) continue;
+    const path = join(dir, latest);
+    const content = await readFile(path, "utf8");
+    return { path, excerpt: content.trimEnd() };
   }
-  // Prefer the dated update report; a suffixed comparison or snapshot is a fallback only.
-  const dated = reports.filter((name) => /^\d{4}-\d{2}-\d{2}\.md$/.test(name)).sort();
-  const any = reports.filter((name) => /^\d{4}-\d{2}-\d{2}.*\.md$/.test(name)).sort();
-  const latest = dated.at(-1) ?? any.at(-1);
-  if (!latest) return undefined;
-  const path = join("reports", latest);
-  const content = await readFile(join(root, path), "utf8");
-  return { path, excerpt: content.trimEnd() };
+  return undefined;
 }
 
 export default function (pi: ExtensionAPI): void {

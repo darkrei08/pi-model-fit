@@ -6,8 +6,8 @@
 // Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json]
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { parseModelList } from "./preflight.mjs";
 import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
@@ -17,6 +17,8 @@ import { loadRoleGroupMap, normalizeRoleRoute, normalizeRoleRoutes } from "./rol
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
 import { chooseAvailable, formatRoute } from "./report-helpers.mjs";
 import { loadThresholdPolicy, thresholdAdvisories, thresholdPolicyPath } from "./threshold-policy.mjs";
+import { loadHistory } from "./history.mjs";
+import { legacyReportsDir, reportsDir as resolveReportsDir } from "./lib/state-paths.mjs";
 
 function parseTokenString(str) {
   if (!str || str === "unknown") return null;
@@ -50,6 +52,65 @@ function classifySpeedTier(modelId) {
 }
 
 const skillRootForPolicy = join(import.meta.dirname, "..");
+// Generated reports are user state: they live in the reports dir under the
+// preflight cache base (or PI_MODEL_FIT_REPORTS_DIR), never in the package
+// dir, so an installed package works without a Git checkout. The package
+// reports/ dir is read only as a legacy history fallback.
+const userReportsDir = resolveReportsDir({ env: process.env, packageRoot: skillRootForPolicy });
+const legacyReports = legacyReportsDir({ packageRoot: skillRootForPolicy });
+// Validate the output target BEFORE any inventory/cache writes, resolving
+// symlinks: a refused --out must leave nothing written, and a symlink inside
+// an allowed root must not redirect the write outside it. Allowed roots: the
+// user reports dir (the default target), the git worktree of a local checkout,
+// or an installed skill directory.
+const targetDateStr = new Date().toISOString().slice(0, 10);
+const earlyOutIndex = process.argv.indexOf("--out");
+const targetPath = earlyOutIndex !== -1 && process.argv[earlyOutIndex + 1]
+  ? resolve(process.argv[earlyOutIndex + 1])
+  : join(userReportsDir, `${targetDateStr}.md`);
+// Resolve symlinks component by component, including dangling symlinks
+// (existsSync/realpathSync miss those: a dangling link must still be followed
+// to its target so the containment check sees where the write would land).
+const canonicalPath = (path) => {
+  const rootPart = parse(resolve(path)).root;
+  let queue = resolve(path).split(sep).filter(Boolean);
+  let current = rootPart;
+  for (let guard = 0; queue.length; ) {
+    const candidate = join(current, queue.shift());
+    let stat;
+    try { stat = lstatSync(candidate); } catch { current = candidate; continue; }
+    if (!stat.isSymbolicLink()) { current = candidate; continue; }
+    if (++guard > 40) return candidate;
+    const linkTarget = readlinkSync(candidate);
+    const targetAbs = isAbsolute(linkTarget) ? linkTarget : join(dirname(candidate), linkTarget);
+    queue = [...resolve(targetAbs).split(sep).filter(Boolean), ...queue];
+    current = rootPart;
+  }
+  return current;
+};
+const isInside = (root, target) => {
+  const rel = relative(root, target);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+const earlyGitRoot = (() => {
+  try {
+    return execFileSync("git", ["-C", skillRootForPolicy, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+})();
+const earlyInstalledRoot = existsSync(join(skillRootForPolicy, "SKILL.md")) ? skillRootForPolicy : null;
+const allowedRoots = [userReportsDir, earlyGitRoot, earlyInstalledRoot].filter(Boolean).map(canonicalPath);
+// --json also writes the `.json` sibling of the `.md` target: validate that path too.
+const jsonTargetPath = targetPath.replace(/\.md$/, ".json");
+const insideAllowed = (path) => allowedRoots.some((root) => isInside(root, canonicalPath(path)));
+if (!insideAllowed(targetPath) || (jsonTargetPath !== targetPath && !insideAllowed(jsonTargetPath))) {
+  console.error(`report: refusing to write ${targetPath}: outside the user reports dir, a git worktree, or the installed skill directory. Pass --out with a path inside one of those.`);
+  process.exit(1);
+}
 const thresholdPolicy = loadThresholdPolicy(thresholdPolicyPath(process.argv.slice(2), process.env, skillRootForPolicy));
 const referencesRoot = join(skillRootForPolicy, "references");
 const readRegistry = (name) => JSON.parse(readFileSync(join(referencesRoot, name), "utf8"));
@@ -115,13 +176,22 @@ const routeEvidence = (model) => availableModels.has(model) ? "Pi-listed; entitl
 // 2. Fetch the bounded public catalogs used for cross-checking.
 const catalogs = await loadCatalogs();
 
-const dateStr = new Date().toISOString().slice(0, 10);
+const dateStr = targetDateStr;
 const timestamp = new Date().toISOString();
+const historyFrom = (dir) => loadHistory({ reportsDir: dir, currentDate: dateStr });
+const mergedHistory = (() => {
+  const byDate = new Map();
+  for (const file of [...historyFrom(userReportsDir).files, ...historyFrom(legacyReports).files]) {
+    if (!byDate.has(file.date)) byDate.set(file.date, file);
+  }
+  const files = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
+  return { files, missingVersions: Math.max(0, 2 - files.length) };
+})();
 const benchmark = buildBenchmarkSnapshot({
   inventory,
   preflight,
   now: timestamp,
-  reportsDir: join(import.meta.dirname, "..", "reports"),
+  history: mergedHistory,
 });
 
 // Group models
@@ -577,35 +647,6 @@ ${renderBenchmarkMarkdown(benchmark)}
 
 const isJson = process.argv.includes("--json");
 const isStdout = process.argv.includes("--stdout");
-const outArgIndex = process.argv.indexOf("--out");
-const skillRoot = join(import.meta.dirname, "..");
-const targetPath = outArgIndex !== -1 && process.argv[outArgIndex + 1]
-  ? resolve(process.argv[outArgIndex + 1])
-  : join(skillRoot, "reports", `${dateStr}.md`);
-
-// Reports belong to a controlled root: the git worktree of a local checkout, or an installed
-// skill directory. Any other --out path is refused instead of scattering local-only state.
-const isInside = (root, target) => {
-  const rel = relative(root, target);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-};
-const gitRoot = (() => {
-  try {
-    return execFileSync("git", ["-C", skillRoot, "rev-parse", "--show-toplevel"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return null;
-  }
-})();
-const installedSkillRoot = existsSync(join(skillRoot, "SKILL.md")) ? skillRoot : null;
-const allowedRoots = [gitRoot, installedSkillRoot].filter(Boolean);
-if (!allowedRoots.some((root) => isInside(root, targetPath))) {
-  console.error(`report: refusing to write ${targetPath}: outside a git worktree or installed skill directory. Pass --out with a path inside the repository.`);
-  process.exit(1);
-}
-
 mkdirSync(dirname(targetPath), { recursive: true });
 
 if (isJson) {
@@ -633,8 +674,8 @@ if (isJson) {
     })),
   };
   if (isStdout) console.log(JSON.stringify(jsonOutput, null, 2));
-  writeFileSync(targetPath.replace(/\.md$/, ".json"), JSON.stringify(jsonOutput, null, 2));
-  console.log(`JSON report saved to ${targetPath.replace(/\.md$/, ".json")}`);
+  writeFileSync(jsonTargetPath, JSON.stringify(jsonOutput, null, 2));
+  console.log(`JSON report saved to ${jsonTargetPath}`);
 } else {
   writeFileSync(targetPath, md);
   console.log(`Report written to ${targetPath}`);

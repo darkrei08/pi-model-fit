@@ -51,7 +51,7 @@ export function parseTimeOutput(stderr) {
 }
 
 // Case table. `kind` says what cold/warm mean for the case; see file header.
-export function buildCases({ root, cacheDir, includeReport = true, includeDoctorNetwork = true }) {
+export function buildCases({ root, cacheDir, includeReport = true, includeDoctorNetwork = true, reportTmpDir }) {
   const node = process.execPath;
   const script = (name) => [node, join(root, "scripts", `${name}.mjs`)];
   const cases = [
@@ -68,13 +68,16 @@ export function buildCases({ root, cacheDir, includeReport = true, includeDoctor
   ];
   if (includeDoctorNetwork) cases.push({ id: "doctor-default", kind: "process-network", argv: [...script("doctor"), "--json"] });
   if (includeReport) {
-    // report.mjs refuses --out outside the worktree and writes the file, so the
-    // bench writes to a bench-owned tmp name inside reports/ and deletes it.
+    // The bench writes its report to a bench-owned tmp file and deletes it. The
+    // tmp dir is a fresh mkdtemp work dir (never a fixed reports/ name), so a
+    // run can neither overwrite an existing report nor delete one on cleanup;
+    // main() points PI_MODEL_FIT_REPORTS_DIR there, which is an allowed root.
+    const reportTmp = join(reportTmpDir ?? join(cacheDir, "report-tmp"), "mf02-bench-tmp.md");
     cases.push({
       id: "report",
       kind: "process-write-tmp",
-      argv: [...script("report"), "--out", join(root, "reports", "mf02-bench-tmp.md")],
-      cleanupPaths: [join(root, "reports", "mf02-bench-tmp.md"), join(root, "reports", "mf02-bench-tmp.json")],
+      argv: [...script("report"), "--out", reportTmp],
+      cleanupPaths: [reportTmp, reportTmp.replace(/\.md$/, ".json")],
     });
   }
   return cases;
@@ -83,7 +86,8 @@ export function buildCases({ root, cacheDir, includeReport = true, includeDoctor
 function realBinaries(env) {
   const find = (name, fallback) => {
     // Resolve with the caller's PATH before any shim directory is prepended.
-    const hit = spawnSync("sh", ["-c", `command -v -- "$1"`, "bench", name], { encoding: "utf8", env });
+    // Bounded (doctor.mjs command-lookup pattern, 2_000 ms): a hung `sh` must not stall the bench.
+    const hit = spawnSync("sh", ["-c", `command -v -- "$1"`, "bench", name], { encoding: "utf8", env, timeout: 2_000 });
     const path = hit.stdout?.trim();
     return path || fallback;
   };
@@ -180,12 +184,16 @@ function main() {
     env = { ...process.env, PATH: `${work}:${process.env.PATH ?? ""}` };
   }
 
+  const reportTmpDir = join(work, "reports");
   const cases = buildCases({
     root,
     cacheDir,
     includeReport: !options.skipReport,
     includeDoctorNetwork: !options.skipDoctorNetwork,
+    reportTmpDir,
   }).filter((testCase) => !options.only || testCase.id === options.only);
+  // report.mjs accepts --out inside the user reports dir; point it at the bench tmp dir.
+  env = { ...env, PI_MODEL_FIT_REPORTS_DIR: reportTmpDir };
 
   const results = [];
   try {
