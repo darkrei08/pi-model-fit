@@ -174,6 +174,32 @@ The npm package ships one canonical executable over the existing scripts (single
 | `model-fit context check` / `context plan` / `context explain` | `context-policy.mjs` (`--check` / default / `--json`) | no |
 | `model-fit context apply` | `context-policy.mjs` | only with `--apply` (see below) |
 
+### Token parameterization (pi-vcc)
+
+Ownership split first: **this repo only computes the numbers**. Pi core (`shouldCompact`) and the pi-vcc package own the trigger, the message-history rewrite and the session reset; nothing here compacts or schedules a session (see [references/context-budget.md](references/context-budget.md), "Compaction Ownership").
+
+Compaction fires when prompt occupancy passes the trigger:
+
+```text
+promptTokens > contextWindow - reserveTokens
+```
+
+When several compaction settings are present, pi-vcc precedence is `reserveTokens` > `compactPercent` > `compactAtTokens` (recorded in `localOrchestration.precedence` in [references/threshold-policy.json](references/threshold-policy.json)); this repo writes only `reserveTokens`, so its value always wins.
+
+The policy numbers (all prompt-token occupancy, never prompt + completion):
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `maxContextTokens` | 300000 | hard operational ceiling: no route's prompt ceiling exceeds this |
+| `targetTriggerTokens` | 276000 | prompt ceiling target every derivation aims at |
+| `preferredOperationalTokens` / `minimumTriggerTokens` | 256000 | trigger at/above this = preferred for long sessions |
+| `delegationThresholdTokens` | 150000 | trigger at/above this = delegable to a subagent |
+| `defaults.reserveFloor` | 16384 | minimum reserve regardless of vendor claims |
+
+Derivation per route (`scripts/context-policy.mjs`, `deriveForModel`): let `protectable = nativeWindow - 276000`. A vendor `maxTokens` at/above the native window is unusable (it would collapse the trigger to zero), so it is capped at `protectable` and recorded as `local-operational-cap` — the claim is kept in the issue, never believed. Then `reserve = max(usableMaxOut, 16384, protectable)`, `trigger = nativeWindow - reserve`, `ceiling = min(trigger, 300000)`. Worked examples from a real host: a 1,000,000-token window derives reserve 724000 / trigger 276000; `opencode-go/grok-4.7` (500,000 window, vendor claims output = window, #111) derives cap/reserve 224000. The exception path matters: the local cap bounds the **reserve only** — at request time Pi sends the model's registered `maxTokens` clamped to the remaining room (`buildBaseOptions` in pi-ai), and no settings override exists for the direct `opencode-go/*` routes. The trigger is a threshold, not a guarantee: one large tool result can jump past it before compaction gets a chance to run.
+
+Writes: `model-fit context preview` shows the exact diff; `model-fit context apply --apply` writes `settings.compaction.reserveTokens` plus per-model `compaction.modelOverrides[<route>].reserveTokens` in the Pi agent `settings.json`, after a timestamped backup (`settings.json.bak-context-policy-<timestamp>`). `model-fit context check` reports `match`/`drift`/`invalid` per route against those settings (advisory drift never blocks; an invalid active reserve is refused and removed).
+
 ### Reports, refresh & misc
 
 | Command | Delegates to / composes | Writes? |
