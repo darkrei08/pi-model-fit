@@ -17,7 +17,6 @@
     "README.md",
     "LICENSE",
     "extensions",
-    "ui",
     "references",
     "!references/benchmarks/**",
     "!references/gateway-sync/**",
