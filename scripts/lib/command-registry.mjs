@@ -11,6 +11,7 @@
 //   models inspect    compose  one row of the inventory snapshot modelsMetadata
 //   models compare    compose  two rows of the inventory snapshot modelsMetadata
 //   fit               delegate matrix.mjs (the only script joining role -> route -> effort -> quota/price/speed; no separate fit scorer exists)
+//   fit explain       compose  matrix.mjs --json spawned once + lib/fit-intents.mjs explainFit (MF-10 named-intent filter/explainer; pins from existing gentle-pi/pi-ext-roles authorities via agent-routing helpers, no new profile file)
 //   explain           deferred no standalone explain engine (use `context explain` or `fit`)
 //   routes list       delegate agent-routing.mjs (read-only gentle-pi route projection)
 //   routes check      delegate agent-routing.mjs (same read-only drift report; no --apply unless `routes apply --apply`)
@@ -50,6 +51,9 @@ import { assessFreshness } from "./cache-policy.mjs";
 import { loadCatalogs as defaultLoadCatalogs, SOURCE_URLS } from "../sources.mjs";
 import { aggregate as defaultAggregate, LOG_PATHS, readEvents as defaultReadEvents } from "../observed-usage.mjs";
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
+import { explainFit, INTENTS } from "./fit-intents.mjs";
+import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
+import { parseCountBounds } from "../context-policy.mjs";
 
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = join(LIB_DIR, "..");
@@ -66,6 +70,7 @@ export const COMMANDS = [
   { name: "models inspect", aliases: [], description: "One model row from the inventory snapshot", readOnly: true, ...compose("modelsInspect") },
   { name: "models compare", aliases: [], description: "Two model rows from the inventory snapshot, side by side", readOnly: true, ...compose("modelsCompare") },
   { name: "fit", aliases: [], description: "Role/alias fit evidence: plan, quota, cost, speed (matrix.mjs)", readOnly: true, ...delegate("matrix.mjs") },
+  { name: "fit explain", aliases: [], description: "Explain a matrix recommendation under a named fit intent (lib/fit-intents.mjs over matrix.mjs --json)", readOnly: true, ...compose("fitExplain") },
   { name: "explain", aliases: [], description: "Deferred: no standalone explain engine (see context explain)", readOnly: true, ...deferred("no standalone explain engine exists; use `context explain` for the derived context policy or `fit` for role fit evidence") },
   { name: "routes list", aliases: [], description: "gentle-pi route projection per agent (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
   { name: "routes check", aliases: [], description: "gentle-pi route drift report (agent-routing.mjs, read-only)", readOnly: true, ...delegate("agent-routing.mjs") },
@@ -197,7 +202,7 @@ export function completions(shell) {
 }
 
 // Flags whose following token is a value, never a positional (for compose handlers).
-const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
+const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
 export function positionals(args = []) {
   const out = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -392,6 +397,139 @@ async function composeSourcesCheck({ json, deps, writeOut }) {
   return rows.some((r) => r.status === "ok") ? 0 : 1;
 }
 
+function readJsonFile(path) {
+  try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
+}
+
+// Pins for fit-intents: role -> route built from the SAME authorities
+// agent-routing.mjs reads (its exported helpers): gentle-pi profile pins /
+// active profile / saved models.json via effectiveSavedRouting, inverted
+// through references/agent-routing.json (agent -> role). No new file or
+// settings key is introduced; deps.pins is the test seam for the same map.
+function deriveFitPins(deps) {
+  if (deps.pins) return deps.pins;
+  try {
+    const cwd = deps.cwd ?? process.cwd();
+    const configHome = deps.configHome ?? process.env.GENTLE_PI_CONFIG_HOME ?? join(homedir(), ".pi", "gentle-ai");
+    const store = readProfilesStore(configHome);
+    const routing = resolveProfileRouting(readProfilePins(cwd), store);
+    const savedPath = join(configHome, "models.json");
+    const { saved } = effectiveSavedRouting({
+      winner: routing.winner,
+      store,
+      modelsExists: existsSync(savedPath),
+      project: readJsonFile(join(cwd, ".pi", "gentle-ai", "models.json")),
+      global: readJsonFile(savedPath) ?? {},
+    });
+    const mapping = readJsonFile(join(ROOT, "references", "agent-routing.json"))?.agents ?? {};
+    const pins = {};
+    for (const [agent, role] of Object.entries(mapping)) {
+      const entry = saved?.[agent];
+      const model = typeof entry === "string" ? entry : entry?.model;
+      if (model) pins[role] = model;
+    }
+    return pins;
+  } catch { return {}; }
+}
+
+async function deriveContextWindows(deps) {
+  if (deps.contextWindows) return deps.contextWindows;
+  const getSnapshot = deps.getSnapshot ?? getInventorySnapshot;
+  try {
+    const { inventory } = await getSnapshot({ refresh: false });
+    const out = {};
+    for (const [route, meta] of Object.entries(inventory?.modelsMetadata ?? {})) {
+      const bounds = parseCountBounds(meta?.context);
+      if (bounds) out[route] = bounds.upper;
+    }
+    return out;
+  } catch { return {}; }
+}
+
+function formatFitExplain(result) {
+  const lines = [];
+  lines.push(`fit explain: intent=${result.intent}${result.role ? ` role=${result.role}` : ""}`);
+  lines.push("");
+  lines.push("Selected");
+  if (result.selected) {
+    const s = result.selected;
+    lines.push(`  ${s.route}  role=${s.role} effort=${s.effort}${s.pinned ? " pinned=true" : ""}${result.selectedByPin ? " selected-by-pin" : ""}`);
+    lines.push(`  billingDomain=${s.billingDomain} plan=${s.plan} price=${s.price}`);
+    lines.push(`  eligibility: effort=${s.eligibility.effort} context=${s.eligibility.context} output=${s.eligibility.output} (floor=${s.eligibility.floor})`);
+  } else {
+    lines.push(`  none — unavailable: no eligible row for intent ${result.intent} (no safe candidate; every candidate fails or has unknown evidence on at least one gate)`);
+  }
+  lines.push("");
+  lines.push("Why");
+  lines.push(`  ${result.selected ? result.selected.explanation : `no row passes every gate of intent ${result.intent} in matrix order; see Gates and Rejected alternatives`}`);
+  if (result.selected) lines.push(`  intent: ${result.description}`);
+  lines.push("");
+  lines.push("Gates");
+  const shown = result.selected ? [result.selected] : result.candidates;
+  if (!shown.length) lines.push("  (no matrix rows for this selection)");
+  for (const c of shown) {
+    lines.push(`  ${c.role} ${c.route}:`);
+    for (const g of c.gates) lines.push(`    ${g.gate}=${g.status} — ${g.evidence}`);
+  }
+  lines.push("");
+  lines.push("Rejected alternatives");
+  if (!result.rejected.length) lines.push("  none");
+  for (const c of result.rejected) lines.push(`  ${c.role} ${c.route} — ${c.primaryReason ?? "not selected"}`);
+  lines.push("");
+  lines.push("Fallback");
+  lines.push(`  ${typeof result.fallback === "string" ? result.fallback : `${result.fallback.route} role=${result.fallback.role} effort=${result.fallback.effort}`}`);
+  lines.push("");
+  lines.push("Pin notice");
+  lines.push(`  ${result.pinNotice ?? "none — no explicit pin applies to this selection"}`);
+  return `${lines.join("\n")}\n`;
+}
+
+async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
+  const intent = flagValue(args, "--intent");
+  const role = flagValue(args, "--role") ?? null;
+  if (!intent || !INTENTS[intent]) {
+    writeErr(`model-fit fit explain: unknown intent${intent ? `: ${intent}` : ""} (expected one of: ${Object.keys(INTENTS).join(", ")})\n`);
+    return 2;
+  }
+  const execImpl = deps.execImpl ?? defaultExecFileSync;
+  let stdout;
+  try {
+    const spawned = execImpl(process.execPath, [join(SCRIPTS_DIR, "matrix.mjs"), "--json", ...(role ? ["--role", role] : [])], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    stdout = typeof spawned === "string" ? spawned : spawned?.stdout ?? spawned?.output?.[1];
+  } catch (error) {
+    stdout = error?.stdout?.toString?.() ?? error?.stdout;
+    if (!stdout) {
+      writeErr(`model-fit fit explain: matrix delegate failed (${String(error?.message ?? error).split("\n", 1)[0]})\n`);
+      return typeof error?.status === "number" ? error.status : 1;
+    }
+  }
+  let doc;
+  try { doc = JSON.parse(String(stdout)); } catch {
+    writeErr("model-fit fit explain: matrix delegate output is not JSON\n");
+    return 1;
+  }
+  const rows = Array.isArray(doc.rows) ? doc.rows : [];
+  const plans = { ...Object.fromEntries(rows.filter((r) => r.domain && r.plan && String(r.plan).toUpperCase() !== "UNKNOWN").map((r) => [r.domain, r.plan])), ...(deps.plans ?? {}) };
+  const now = deps.now ?? Date.now();
+  const provenanceFreshness = deps.provenanceFreshness ?? assessFreshness({ class: "quota", generatedAt: doc.capturedAt ?? null, now });
+  const contextWindows = await deriveContextWindows(deps);
+  const result = explainFit({
+    rows,
+    role,
+    intent,
+    pins: deriveFitPins(deps),
+    provenance: provenanceFreshness,
+    plans,
+    benchmarks: deps.benchmarks,
+    contextWindows,
+    now,
+  });
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);
+  else writeOut(formatFitExplain(result));
+  // The explain succeeded even when no row is eligible: exit 0, text says unavailable.
+  return 0;
+}
+
 async function composeCompletions({ args, writeOut, writeErr }) {
   const shell = positionals(args)[0];
   if (!SHELLS.includes(shell)) { writeErr(`model-fit completions: expected one of ${SHELLS.join(", ")}\n`); return 2; }
@@ -404,6 +542,7 @@ const COMPOSERS = {
   modelsInspect: composeModelsInspect,
   modelsCompare: composeModelsCompare,
   usageAudit: composeUsageAudit,
+  fitExplain: composeFitExplain,
   cacheStatus: composeCacheStatus,
   reportLatest: composeReportLatest,
   sourcesCheck: composeSourcesCheck,
