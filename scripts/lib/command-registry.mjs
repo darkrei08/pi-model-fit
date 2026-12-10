@@ -44,7 +44,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync as defaultExecFileSync } from "node:child_process";
 import { getInventorySnapshot } from "./inventory-snapshot.mjs";
-import { DEFAULT_TTL_MS } from "../preflight.mjs";
+import { assessFreshness } from "./cache-policy.mjs";
 import { loadCatalogs as defaultLoadCatalogs, SOURCE_URLS } from "../sources.mjs";
 import { aggregate as defaultAggregate, LOG_PATHS, readEvents as defaultReadEvents } from "../observed-usage.mjs";
 
@@ -299,27 +299,38 @@ async function composeCacheStatus({ json, deps, writeOut }) {
   const path = deps.cachePath ?? defaultCachePath();
   const now = deps.now ?? Date.now();
   if (!existsSync(path)) {
-    if (json) writeOut(`${JSON.stringify({ path, exists: false, fresh: false }, null, 2)}\n`);
+    if (json) writeOut(`${JSON.stringify({ path, exists: false, fresh: false, class: "live-availability", state: "missing", ageMs: null, expiresAt: null, reusableForRouting: false, invalidationReason: "missing" }, null, 2)}\n`);
     else writeOut(`cache status: missing (${path})\n`);
     return 1;
   }
   let snapshot = null;
   try { snapshot = JSON.parse(readFileSync(path, "utf8")); } catch { snapshot = null; }
   if (!snapshot || typeof snapshot !== "object") {
-    if (json) writeOut(`${JSON.stringify({ path, exists: true, fresh: false, error: "unreadable cache" }, null, 2)}\n`);
+    if (json) writeOut(`${JSON.stringify({ path, exists: true, fresh: false, error: "unreadable cache", class: "live-availability", state: "unknown", ageMs: null, expiresAt: null, reusableForRouting: false, invalidationReason: "corrupt/unreadable" }, null, 2)}\n`);
     else writeOut(`cache status: unreadable (${path})\n`);
     return 1;
   }
-  const generatedMs = Date.parse(snapshot.generatedAt ?? "");
-  const fresh = Number.isFinite(generatedMs) && now - generatedMs <= DEFAULT_TTL_MS;
+  const freshness = assessFreshness({
+    generatedAt: snapshot.generatedAt ?? null,
+    expiresAt: snapshot.expiresAt ?? null,
+    now,
+    class: "live-availability",
+  });
+  const fresh = freshness.state === "fresh";
   const status = {
     path, exists: true, fresh,
     generatedAt: snapshot.generatedAt ?? null,
     probe: snapshot.probe?.status ?? "unknown",
     modelCount: snapshot.probe?.modelCount ?? null,
+    class: freshness.class,
+    state: freshness.state,
+    ageMs: freshness.ageMs,
+    expiresAt: freshness.expiresAt,
+    reusableForRouting: freshness.reusableForRouting,
+    invalidationReason: freshness.invalidationReason,
   };
   if (json) writeOut(`${JSON.stringify(status, null, 2)}\n`);
-  else writeOut(`cache status: ${fresh ? "fresh" : "stale"} probe=${status.probe} models=${status.modelCount ?? "unknown"} generatedAt=${status.generatedAt ?? "unknown"} path=${path}\n`);
+  else writeOut(`cache status: ${freshness.state} probe=${status.probe} models=${status.modelCount ?? "unknown"} generatedAt=${status.generatedAt ?? "unknown"} path=${path}\n`);
   return fresh ? 0 : 1;
 }
 

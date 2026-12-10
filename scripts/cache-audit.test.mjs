@@ -40,6 +40,34 @@ test("system prompt and tool changes remain distinct invalidation reasons", () =
   assert.deepEqual(result.invalidations.map((entry) => entry.reason), ["tools_changed", "system_prompt_changed"]);
 });
 
+test("requests gain per-entry cache class, age, state and invalidation reason", () => {
+  const entries = [
+    header,
+    assistant("a1", { input: 100, output: 10, cacheRead: 0, cacheWrite: 100, totalTokens: 210, cost: { total: 1 } }),
+    { type: "model_change", id: "m1", provider: "anthropic", modelId: "model-b" },
+    assistant("a2", { input: 100, output: 10, cacheRead: 80, cacheWrite: 0, totalTokens: 180, cost: { total: 0.2 } }),
+  ];
+  const now = Date.parse("2026-10-27T01:00:00.000Z");
+  const result = analyzeSessionEntries(entries, { now });
+  assert.equal(result.requests[0].class, "research-metadata");
+  assert.equal(result.requests[0].ageMs, 3_600_000);
+  assert.equal(result.requests[0].state, "fresh");
+  assert.equal(result.requests[0].reusableForRouting, false);
+  assert.equal(result.requests[0].invalidationReason, null);
+  // The request after the model change had its prefix invalidated.
+  assert.equal(result.requests[1].state, "stale");
+  assert.equal(result.requests[1].invalidationReason, "invalidated-by-refresh");
+  assert.equal(result.requests[1].reusableForRouting, false);
+});
+
+test("requests without timestamps report unknown age and are never reusable", () => {
+  const bare = { type: "message", id: "a1", message: { role: "assistant", provider: "openai", model: "model-a", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { total: 0 } } } };
+  const result = analyzeSessionEntries([header, bare]);
+  assert.equal(result.requests[0].ageMs, null);
+  assert.equal(result.requests[0].state, "unknown");
+  assert.equal(result.requests[0].reusableForRouting, false);
+});
+
 test("model, compaction, and context edits are explicit invalidation boundaries", () => {
   const result = analyzeSessionEntries([
     header,

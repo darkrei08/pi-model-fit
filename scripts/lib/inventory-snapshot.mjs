@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { runPreflight } from "../preflight.mjs";
+import { assessFreshness } from "./cache-policy.mjs";
 
 const readJson = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
 const defaultHasCommand = (cmd) => { try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" }); return true; } catch { return false; } };
@@ -167,6 +168,15 @@ export function getInventorySnapshot({
       });
       if (preflight == null) throw new Error("preflight cache miss (cacheOnly): no fresh cached catalog available");
       const inventory = buildInventory({ piDir, models: preflight.models ?? [], ...(hasCommand ? { hasCommand } : {}) });
+      // Provenance wrapper only: the inventory/preflight payloads above stay
+      // byte-identical to MF-03. Age/freshness come from cache-policy against
+      // the snapshot's own expiresAt (live-availability class).
+      const freshness = assessFreshness({
+        generatedAt: preflight.generatedAt,
+        expiresAt: preflight.expiresAt ?? null,
+        now: now ?? Date.now(),
+        class: "live-availability",
+      });
       return {
         inventory,
         preflight,
@@ -175,6 +185,10 @@ export function getInventorySnapshot({
           acquiredAt: preflight.generatedAt,
           cacheHit: preflight.cache.hit,
           cachePath: preflight.cache.path,
+          cacheAgeMs: freshness.ageMs,
+          freshnessState: freshness.state,
+          reusableForRouting: freshness.reusableForRouting,
+          invalidationReason: freshness.invalidationReason,
         },
       };
     })();
