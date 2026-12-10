@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The newest official snapshot is the input, so a weekly refresh only has to drop a new
@@ -110,8 +111,7 @@ export function checkOverlay(overlay, snapshot) {
   return problems;
 }
 
-const invokedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (invokedDirectly) {
+if (isEntrypoint(import.meta.url)) {
   const snapshot = read(SNAPSHOT);
   if (process.argv.includes("--check")) {
     const overlay = read(OVERLAY);

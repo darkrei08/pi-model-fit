@@ -8,6 +8,7 @@ import { compareHistory, loadHistory } from "./history.mjs";
 import { normalizeRoleRoutes } from "./role-routes.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 export function parseTokenCount(value) {
   const match = String(value ?? "").trim().match(/^(\d+(?:\.\d+)?)\s*([KkMm])?$/);
@@ -126,4 +127,4 @@ function cli() {
   else process.stdout.write(`${result}\n`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) cli();
+if (isEntrypoint(import.meta.url)) cli();

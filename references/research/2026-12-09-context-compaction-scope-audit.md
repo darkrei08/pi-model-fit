@@ -70,7 +70,7 @@ Effective trigger with the current overrides:
 
 | Override | Window | Reserve | Trigger (`window - reserve`) |
 | --- | --- | --- | --- |
-| `opencode-go/subq-savant-1.4-free` | 4194304 | 4200000 | **-5664** |
+| `opencode-go/subq-savant-1.4-free` | 4194304 | 4200000 | **-5696** |
 | `cliproxyapi/subq-savant-1.4-free` | 4194304 | 4194304 | **0** |
 | `cliproxyapi/go/subq-savant-1.4-free` | 4194304 | 4194304 | **0** |
 
@@ -201,3 +201,19 @@ routes are reported N/A and keep their installed overrides. Tests: 15/15 in
   formula (the formula is exact and the trigger is negative/zero).
 - The real output limit of the four `opencode-go` routes. Removing their overrides avoids the
   compaction storm but does not prove the global reserve is enough for their output.
+
+## E7. Installed-package crash: excluded gateway-sync (2026-12-10, branch `fix/installed-cli-missing-gateway-sync`)
+
+The npm package's `files` field excludes `references/gateway-sync/**`, but
+`newestCatalog()` called `readdirSync` on it unconditionally, so the installed CLI
+(pi-model-fit@0.4.15 from the registry) crashed on every `--check` / `--models` run
+with ENOENT. Fix: return an empty catalog when the directory is absent; the
+inventory values are then used alone, which is the same layout the package check
+already validates. Regression test: `newestCatalog("missing-gateway-root")` returns
+`[]`. Verified in a simulated install (scripts + references, gateway-sync removed):
+`--check` exits 0 and prints the full table.
+
+Lesson: a code path that reads a directory must treat "excluded from the package"
+as a supported layout, not as corruption. `npm run package:check` proves the
+metadata but never executes the installed entrypoint, so the crash only appeared
+after `pi install`.

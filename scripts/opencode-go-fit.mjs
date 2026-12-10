@@ -4,6 +4,7 @@
 
 import { readFile } from "node:fs/promises";
 import { loadThresholdPolicy } from "./threshold-policy.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const DEFAULT_URL = process.env.CLIPROXYAPI_MODELS_URL ?? "";
 const DEFAULT_TOKEN_ENV = process.env.CLIPROXYAPI_TOKEN_ENV ?? "CLIPROXYAPI_TOKEN";
@@ -216,4 +217,4 @@ export async function run(args = process.argv.slice(2), env = process.env) {
   return output;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await run();
+if (isEntrypoint(import.meta.url)) await run();

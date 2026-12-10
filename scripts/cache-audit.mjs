@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const SCHEMA_VERSION = 1;
 
@@ -151,6 +152,6 @@ function main() {
   else process.stdout.write(`cache audit: requests=${result.requests.length}; telemetry=${result.cache.telemetry}; cacheRead=${result.cache.cacheReadTokens}; cacheWrite=${result.cache.cacheWriteTokens}; invalidations=${result.invalidations.length}\n`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try { main(); } catch (error) { process.stderr.write(`cache audit failed: ${error instanceof Error ? error.message : "unknown error"}\n`); process.exitCode = 1; }
 }

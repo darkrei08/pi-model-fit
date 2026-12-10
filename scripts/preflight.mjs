@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, u
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const execFile = promisify(execFileCallback);
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -257,7 +258,7 @@ function summary(snapshot) {
   return `model preflight: ${snapshot.probe.status}; models=${snapshot.probe.modelCount}; ready-groups=${ready}; cache=${snapshot.cache.hit ? "hit" : "refreshed"}`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const options = parseArgs(process.argv.slice(2));
     const snapshot = await runPreflight(options);
