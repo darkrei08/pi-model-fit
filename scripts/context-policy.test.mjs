@@ -22,7 +22,7 @@ test("parses the inventory's decimal suffixes", () => {
 
 test("keeps a fixed 276K trigger by growing the reserve with the native window", () => {
   assert.deepEqual(deriveForModel({ native: 1000000, maxOut: 128000, policy }), {
-    native: 1000000, ceiling: 276000, trigger: 276000, reserve: 724000, preferred: true, delegable: true,
+    native: 1000000, maxOut: 128000, maxOutSource: null, ceiling: 276000, trigger: 276000, reserve: 724000, preferred: true, delegable: true, valid: true,
   });
   assert.equal(deriveForModel({ native: 1048576, maxOut: 128000, policy }).reserve, 772576);
   assert.equal(deriveForModel({ native: 500000, maxOut: 128000, policy }).reserve, 224000);
@@ -61,6 +61,64 @@ test("prompt plus reserved generation never exceeds the native window", () => {
   }
   assert.equal(deriveForModel({ native: 300000, maxOut: 128000, policy }).trigger, 172000);
   assert.equal(deriveForModel({ native: 128000, maxOut: 32000, policy }).trigger, 96000);
+});
+
+test("rejects a generation budget that is not below the native window", () => {
+  for (const maxOut of [4194304, 4200000]) {
+    const row = deriveForModel({ native: 4194304, maxOut, policy });
+    assert.equal(row.valid, false);
+    assert.equal(row.issues[0].code, "maxOut-not-below-native");
+    assert.equal(row.issues[0].resolution, "unresolved");
+    assert.equal(row.reserve, undefined);
+    assert.equal(row.trigger, undefined);
+  }
+});
+
+test("uses an independent runtime budget when the catalog claim is the whole window", () => {
+  const row = deriveForModel({
+    native: 4194304, maxOut: 4194304, maxOutSource: "gateway-catalog",
+    fallbackMaxOut: 16400, fallbackMaxOutSource: "pi --list-models", policy,
+  });
+  assert.equal(row.valid, true);
+  assert.equal(row.maxOut, 16400);
+  assert.equal(row.maxOutSource, "pi --list-models");
+  assert.equal(row.reserve, 3918304);
+  assert.equal(row.trigger, 276000);
+  assert.equal(row.issues[0].resolution, "fallback");
+});
+
+test("rejects a fallback that is also not below the native window", () => {
+  const row = deriveForModel({ native: 4194304, maxOut: 4194304, fallbackMaxOut: 4194304, policy });
+  assert.equal(row.valid, false);
+  assert.equal(row.issues[0].resolution, "unresolved");
+});
+
+test("treats a missing, negative or non-numeric maxOut as unknown instead of zero or NaN", () => {
+  const missing = deriveForModel({ native: 1000000, policy });
+  assert.equal(missing.valid, true);
+  assert.equal(missing.reserve, 724000);
+  const negative = deriveForModel({ native: 1000000, maxOut: -1, policy });
+  assert.equal(negative.valid, true);
+  assert.equal(negative.maxOut, null);
+  assert.equal(negative.issues[0].code, "maxOut-invalid");
+  const nan = deriveForModel({ native: 1000000, maxOut: Number.NaN, policy });
+  assert.equal(Number.isNaN(nan.reserve), false);
+  assert.equal(nan.reserve, 724000);
+});
+
+test("never returns a zero or negative trigger", () => {
+  const row = deriveForModel({ native: 1000, maxOut: 100, policy });
+  assert.equal(row.valid, false);
+  assert.equal(row.issues[0].code, "trigger-not-positive");
+});
+
+test("unresolved rows never match the settings and are never written", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
+  const settings = { compaction: { modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } };
+  const checked = compareWithSettings(rows, settings);
+  assert.equal(checked[0].state, "unresolved");
+  assert.equal(checked[0].expected, null);
+  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["x/bad"], { reserveTokens: 4194304 });
 });
 
 test("compares the derived reserve with the installed settings without writing", () => {

@@ -23,25 +23,63 @@ export function parseCount(value) {
 // The native window is preserved and the reserve is subtracted exactly once,
 // so prompt + reserved generation can never exceed it. The hard ceiling only
 // tightens that bound; it never widens it.
-export function deriveForModel({ native, maxOut = null, policy }) {
+// A generation budget is only usable when it is a real number strictly below
+// the native window: at or above it, the reserve swallows the whole window and
+// the trigger collapses to zero (compaction on every turn).
+export function deriveForModel({ native, maxOut = null, maxOutSource = null, fallbackMaxOut = null, fallbackMaxOutSource = null, policy }) {
   if (!(native > 0)) return null;
-  const reserveFloor = Math.max(maxOut ?? 0, policy.reserveFloorTokens ?? 0);
+  const usable = (value) => Number.isFinite(value) && value > 0 && value < native;
+  const issues = [];
+  let generation = maxOut;
+  let generationSource = maxOutSource;
+  if (generation != null && !(Number.isFinite(generation) && generation > 0)) {
+    issues.push({ code: "maxOut-invalid", maxOut: generation, source: generationSource });
+    generation = null;
+    generationSource = null;
+  }
+  if (generation != null && generation >= native) {
+    if (usable(fallbackMaxOut)) {
+      issues.push({ code: "maxOut-not-below-native", maxOut: generation, source: generationSource, resolution: "fallback", fallbackMaxOut, fallbackMaxOutSource });
+      generation = fallbackMaxOut;
+      generationSource = fallbackMaxOutSource;
+    } else {
+      issues.push({ code: "maxOut-not-below-native", maxOut: generation, source: generationSource, resolution: "unresolved" });
+      return { native, maxOut: generation, maxOutSource: generationSource, valid: false, issues };
+    }
+  }
+  const reserveFloor = Math.max(generation ?? 0, policy.reserveFloorTokens ?? 0);
   const reserve = Math.max(reserveFloor, native - policy.targetTriggerTokens);
   const trigger = native - reserve;
-  return {
+  if (!(trigger > 0) || reserve >= native) {
+    issues.push({ code: "trigger-not-positive", native, reserve, trigger });
+    return { native, maxOut: generation, maxOutSource: generationSource, valid: false, issues };
+  }
+  const derived = {
     native,
+    maxOut: generation,
+    maxOutSource: generationSource,
     ceiling: Math.min(trigger, policy.hardCeilingTokens),
     trigger,
     reserve,
     preferred: trigger >= policy.preferredOperationalTokens,
     delegable: trigger >= policy.delegationThresholdTokens,
+    valid: true,
   };
+  if (issues.length) derived.issues = issues;
+  return derived;
 }
 
 export function deriveContextPolicy({ policy, models }) {
   const rows = [];
   for (const model of models) {
-    const derived = deriveForModel({ native: model.context, maxOut: model.maxOut, policy });
+    const derived = deriveForModel({
+      native: model.context,
+      maxOut: model.maxOut,
+      maxOutSource: model.maxOutSource,
+      fallbackMaxOut: model.fallbackMaxOut,
+      fallbackMaxOutSource: model.fallbackMaxOutSource,
+      policy,
+    });
     if (derived) rows.push({ route: model.route, ...derived });
   }
   return rows;
@@ -55,6 +93,11 @@ export function compareWithSettings(rows, settings) {
   const overrides = compaction.modelOverrides ?? {};
   return rows.map((row) => {
     const current = overrides[row.route]?.reserveTokens ?? globalReserve;
+    // An invalid row has no expected reserve: never report it as matching,
+    // even when the installed override happens to equal the native window.
+    if (row.valid === false) {
+      return { route: row.route, expected: null, current, state: "unresolved", reason: row.issues?.[0]?.code ?? "invalid-metadata" };
+    }
     const state = current == null ? "unknown" : current === row.reserve ? "match" : "drift";
     return { route: row.route, expected: row.reserve, current, state };
   });
@@ -65,7 +108,10 @@ export function compareWithSettings(rows, settings) {
 export function renderCompaction(rows, current) {
   const compaction = { ...(current?.compaction ?? {}) };
   const overrides = { ...(compaction.modelOverrides ?? {}) };
-  for (const row of rows) overrides[row.route] = { ...(overrides[row.route] ?? {}), reserveTokens: row.reserve };
+  for (const row of rows) {
+    if (row.valid === false) continue;
+    overrides[row.route] = { ...(overrides[row.route] ?? {}), reserveTokens: row.reserve };
+  }
   return { ...compaction, modelOverrides: overrides };
 }
 
@@ -87,11 +133,28 @@ function newestCatalog(root = ROOT) {
 function liveModels() {
   const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
   const exact = new Map(newestCatalog().map((row) => [row.route, row]));
-  return Object.entries(inventory.modelsMetadata ?? {}).map(([route, meta]) => ({
-    route,
-    context: exact.get(route)?.context ?? parseCount(meta.context),
-    maxOut: exact.get(route)?.maxOutput ?? parseCount(meta.maxOut),
-  })).filter((model) => model.context);
+  return Object.entries(inventory.modelsMetadata ?? {}).map(([route, meta]) => {
+    const catalog = exact.get(route);
+    // The inventory is the runtime's view (rounded suffixes) and a second,
+    // independent source for the generation budget when the catalog's vendor
+    // claim is not below the window.
+    const runtimeMaxOut = parseCount(meta.maxOut);
+    const runtimeSource = runtimeMaxOut == null ? null : "pi --list-models";
+    if (!catalog) return { route, context: parseCount(meta.context), maxOut: runtimeMaxOut, maxOutSource: runtimeSource };
+    if (catalog.maxOutput == null) return { route, context: catalog.context, maxOut: runtimeMaxOut, maxOutSource: runtimeSource };
+    return {
+      route,
+      context: catalog.context,
+      maxOut: catalog.maxOutput,
+      maxOutSource: "gateway-catalog",
+      fallbackMaxOut: runtimeMaxOut,
+      fallbackMaxOutSource: runtimeSource,
+    };
+  }).filter((model) => model.context);
+}
+
+function remediation(route) {
+  return `set a real output limit below the context window for ${route} in the runtime model registry or the gateway catalog, then re-run --apply`;
 }
 
 function parseArgs(args) {
@@ -114,7 +177,9 @@ function main() {
     const backup = `${options.settings}.bak-context-policy-${new Date().toISOString().replace(/[:.]/g, "")}`;
     writeFileSync(backup, JSON.stringify(current, null, 2) + "\n");
     writeFileSync(options.settings, JSON.stringify({ ...current, compaction: renderCompaction(rows, current) }, null, 2) + "\n");
-    console.log(`applied  ${rows.length} model overrides; backup ${backup}`);
+    const unresolved = rows.filter((row) => row.valid === false);
+    console.log(`applied  ${rows.length - unresolved.length} model overrides; ${unresolved.length} unresolved left untouched; backup ${backup}`);
+    for (const row of unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
   }
   if (options.json) {
     console.log(JSON.stringify({ policy, rows, checked }, null, 2));
@@ -124,10 +189,16 @@ function main() {
   for (const row of rows) {
     const check = checked.find((item) => item.route === row.route);
     const suffix = check ? `  settings=${check.current ?? "null"} ${check.state}` : "";
-    console.log(`${row.route}  native=${row.native} ceiling=${row.ceiling} trigger=${row.trigger} reserve=${row.reserve}${suffix}`);
+    const provenance = `out=${row.maxOut ?? "unknown"}@${row.maxOutSource ?? "unknown"}`;
+    if (row.valid === false) {
+      console.log(`${row.route}  native=${row.native} ${provenance}  UNRESOLVED ${row.issues?.[0]?.code ?? "invalid-metadata"}${suffix}`);
+      continue;
+    }
+    console.log(`${row.route}  native=${row.native} ${provenance} ceiling=${row.ceiling} trigger=${row.trigger} reserve=${row.reserve}${suffix}`);
   }
   const drift = checked.filter((item) => item.state !== "match");
-  if (options.check) console.log(`check   ${drift.length} model overrides differ from the policy (advisory)`);
+  const unresolved = checked.filter((item) => item.state === "unresolved");
+  if (options.check) console.log(`check   ${drift.length} model overrides differ from the policy (advisory), ${unresolved.length} unresolved`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
