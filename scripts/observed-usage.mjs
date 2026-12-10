@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -70,7 +71,7 @@ export function aggregate(events, since) {
     .sort((a, b) => b.costUsd - a.costUsd || b.inputTokens - a.inputTokens || a.model.localeCompare(b.model));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (isEntrypoint(import.meta.url)) {
   const days = Number(process.argv[process.argv.indexOf("--days") + 1]) || 7;
   const since = Date.now() - days * 24 * 60 * 60 * 1000;
   const rows = aggregate(readEvents(), since);

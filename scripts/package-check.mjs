@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
@@ -70,6 +70,14 @@ export function validatePackage(rootDirectory = root) {
   }
   for (const resource of forbiddenInclusions) {
     if (files.includes(resource)) errors.push(`files must not explicitly include ${resource}`);
+  }
+
+  // A direct argv[1] comparison silently exits 0 through a symlinked install.
+  const scripts = resolve(rootDirectory, "scripts");
+  // The checker itself names the pattern it forbids, so it is not scanned.
+  for (const entry of readdirSync(scripts).filter((name) => name.endsWith(".mjs") && name !== "package-check.mjs")) {
+    const source = readFileSync(resolve(scripts, entry), "utf8");
+    if (source.includes("process.argv[1]")) errors.push(`scripts/${entry} must guard with isEntrypoint from scripts/lib/entrypoint.mjs`);
   }
 
   return errors;
