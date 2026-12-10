@@ -848,27 +848,53 @@ export const __dashboardInternals = {
 };
 
 export default function (pi: ExtensionAPI): void {
-  pi.registerCommand("pi-model-fit", {
-    description: "Open pi-model-fit tools",
-    handler: async (_args: string, ctx: ExtensionCommandContext) => {
-      if (ctx.mode !== "tui") {
-        ctx.ui.notify("/pi-model-fit requires interactive mode", "error");
-        return;
-      }
+  // MF-11 compat: custom() needs a TUI, and hasUI may be absent on legacy
+  // fakes/contexts. Interactive means exactly mode "tui" without an explicit
+  // hasUI=false; every other context (rpc/print/json/undefined) degrades.
+  const isInteractive = (ctx: ExtensionCommandContext): boolean =>
+    ctx?.mode === "tui" && ctx?.hasUI !== false;
+
+  const openDashboard = async (_args: string, ctx: ExtensionCommandContext) => {
+    if (!isInteractive(ctx)) {
       try {
-        await ctx.ui.custom<void>((tui, theme, keybindings, done) =>
-          createDashboardComponent(dashboardDeps, tui, theme, keybindings, () => done(undefined)));
-      } catch (error) {
-        const message = error instanceof Error ? error.message.split("\n", 1)[0] : String(error);
-        // A reload replaces the command ctx: the dashboard must end instead of touching it.
-        if (/stale after session replacement or reload/i.test(message)) return;
+        const cache = await dashboardDeps.readCache();
+        const lines = buildOverviewLines(cache, dashboardDeps.now());
+        ctx.ui.notify(["Model Fit Console (non-interactive summary)", ...lines].join("\n"), "info");
+      } catch {
         try {
-          ctx.ui.notify(`/pi-model-fit failed: ${message}`, "error");
+          ctx.ui.notify("/pi-model-fit failed: non-interactive summary unavailable", "error");
         } catch {
           return;
         }
       }
-    },
+      return;
+    }
+    try {
+      await ctx.ui.custom<void>((tui, theme, keybindings, done) =>
+        createDashboardComponent(dashboardDeps, tui, theme, keybindings, () => done(undefined)));
+    } catch (error) {
+      const message = error instanceof Error ? error.message.split("\n", 1)[0] : String(error);
+      // A reload replaces the command ctx: the dashboard must end instead of touching it.
+      if (/stale after session replacement or reload/i.test(message)) return;
+      try {
+        ctx.ui.notify(`/pi-model-fit failed: ${message}`, "error");
+      } catch {
+        return;
+      }
+    }
+  };
+
+  pi.registerCommand("pi-model-fit", {
+    description: "Open pi-model-fit tools",
+    handler: openDashboard,
+  });
+
+  // MF-11: no prompt template or other registration is named "model-fit"
+  // (prompts are model-fit-plan/-refresh/-roles), so the alias cannot shadow
+  // or be shadowed. It dispatches to the same dashboard handler.
+  pi.registerCommand("model-fit", {
+    description: "Open pi-model-fit tools (alias of /pi-model-fit)",
+    handler: openDashboard,
   });
 
   // Runtime model refresh (#13): the decision logic is shared with the CLI in
@@ -897,6 +923,16 @@ export default function (pi: ExtensionAPI): void {
   pi.registerCommand("model-fit-apply", {
     description: "Apply the cached model-fit artifact to the active session and persist the HA failover matrix.",
     handler: async (_message, ctx) => {
+      // MF-11 compat guard: outside interactive TUI this command would probe,
+      // mutate the session selection and ha.json with no user present to see
+      // or confirm it. Refuse and point at the explicit CLI path instead.
+      if (!isInteractive(ctx)) {
+        ctx.ui.notify(
+          "model-fit-apply: refused in non-interactive mode; no model selection or ha.json change was made. Run `model-fit routes apply --apply` from the CLI for an explicit apply.",
+          "warning",
+        );
+        return;
+      }
       const result = await refresh(ctx);
       if (!result?.applied) ctx.ui.notify(`model-fit-apply: ${result?.reason ?? "not applied"}`, "warning");
     },
