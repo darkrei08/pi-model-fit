@@ -137,6 +137,50 @@ test("flags an active override at or above the native window as invalid and remo
   assert.deepEqual(rendered.modelOverrides["x/keep"], { reserveTokens: 1 });
 });
 
+test("flags an installed reserve at or above the native window even when the derived policy is valid", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/big", context: 4194304, maxOut: 16400 }] });
+  assert.equal(rows[0].valid, true);
+  for (const reserve of [4194304, 5000000]) {
+    const [checked] = compareWithSettings(rows, { compaction: { modelOverrides: { "x/big": { reserveTokens: reserve } } } });
+    assert.equal(checked.state, "invalid", `reserve ${reserve}`);
+    assert.equal(checked.reason, "reserve-not-below-native");
+  }
+});
+
+test("flags an unsafe global fallback reserve for a route without an override", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/small", context: 272000, maxOut: 16384 }] });
+  const [checked] = compareWithSettings(rows, { compaction: { reserveTokens: 272000 } });
+  assert.equal(checked.current, 272000);
+  assert.equal(checked.state, "invalid");
+});
+
+test("flags negative, zero, non-finite and non-numeric installed reserves", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/ok", context: 1000000, maxOut: 128000 }] });
+  const cases = [[-1, "reserve-not-positive"], [0, "reserve-not-positive"], [Number.NaN, "reserve-not-finite"], [Infinity, "reserve-not-finite"], ["1000", "reserve-not-finite"]];
+  for (const [reserve, reason] of cases) {
+    const [checked] = compareWithSettings(rows, { compaction: { modelOverrides: { "x/ok": { reserveTokens: reserve } } } });
+    assert.equal(checked.state, "invalid", `reserve ${String(reserve)}`);
+    assert.equal(checked.reason, reason);
+  }
+});
+
+test("an unsafe reserve on an unresolved route is invalid, not merely unresolved", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
+  const [checked] = compareWithSettings(rows, { compaction: { reserveTokens: 16384, modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } });
+  assert.equal(checked.state, "invalid");
+  const [safe] = compareWithSettings(rows, { compaction: { reserveTokens: 16384 } });
+  assert.equal(safe.state, "unresolved");
+});
+
+test("does not judge a reserve when the native window is missing or invalid", () => {
+  const rows = [
+    { route: "x/missing", native: null, applicable: true, valid: false, issues: [{ code: "invalid-metadata" }] },
+    { route: "x/nan", native: Number.NaN, applicable: true, valid: false, issues: [{ code: "invalid-metadata" }] },
+  ];
+  const checked = compareWithSettings(rows, { compaction: { reserveTokens: 16384 } });
+  assert.deepEqual(checked.map((row) => row.state), ["unresolved", "unresolved"]);
+});
+
 test("gives a non-generative route no compaction policy", () => {
   const rows = deriveContextPolicy({ policy, models: [{ route: "cliproxyapi/gemini-embedding-2", context: 8192, nonGenerative: true }] });
   assert.equal(rows[0].applicable, false);

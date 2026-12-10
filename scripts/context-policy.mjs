@@ -91,10 +91,21 @@ export function deriveContextPolicy({ policy, models }) {
   return rows;
 }
 
-// An override at or above the native window leaves a zero trigger: the runtime
-// compacts on every turn. Such a policy is invalid, not merely unresolved.
+// An active reserve that leaves no room for generation is invalid, independently
+// of whether the derived policy itself could be resolved: a reserve at or above
+// the native window collapses the trigger to zero and compacts on every turn.
+// Only a known native window can judge a reserve; anything else stays unjudged.
+export function invalidActiveReason(row, reserve) {
+  if (row.applicable === false || reserve == null) return null;
+  if (!Number.isFinite(row.native) || row.native <= 0) return null;
+  if (typeof reserve !== "number" || !Number.isFinite(reserve)) return "reserve-not-finite";
+  if (reserve <= 0) return "reserve-not-positive";
+  if (reserve >= row.native) return "reserve-not-below-native";
+  return null;
+}
+
 export function isInvalidActive(row, reserve) {
-  return row.valid === false && row.applicable !== false && reserve != null && row.native > 0 && reserve >= row.native;
+  return invalidActiveReason(row, reserve) != null;
 }
 
 // The installed settings carry one reserve per model; a missing override uses
@@ -104,14 +115,21 @@ export function compareWithSettings(rows, settings) {
   const globalReserve = compaction.reserveTokens ?? null;
   const overrides = compaction.modelOverrides ?? {};
   return rows.map((row) => {
-    const current = overrides[row.route]?.reserveTokens ?? globalReserve;
+    const override = overrides[row.route];
+    const current = override?.reserveTokens ?? globalReserve;
     if (row.applicable === false) {
       return { route: row.route, expected: null, current, state: "not-applicable", reason: "non-generative" };
+    }
+    // Unsafe installed settings outrank policy ambiguity: they are a real
+    // runtime failure even when the provider metadata does not resolve.
+    const unsafe = invalidActiveReason(row, current);
+    if (unsafe) {
+      return { route: row.route, expected: row.valid === false ? null : row.reserve, current, state: "invalid", reason: unsafe };
     }
     // An invalid row has no expected reserve: never report it as matching,
     // even when the installed override happens to equal the native window.
     if (row.valid === false) {
-      return { route: row.route, expected: null, current, state: isInvalidActive(row, current) ? "invalid" : "unresolved", reason: row.issues?.[0]?.code ?? "invalid-metadata" };
+      return { route: row.route, expected: null, current, state: "unresolved", reason: row.issues?.[0]?.code ?? "invalid-metadata" };
     }
     const state = current == null ? "unknown" : current === row.reserve ? "match" : "drift";
     return { route: row.route, expected: row.reserve, current, state };
@@ -202,10 +220,13 @@ function main() {
     const backup = `${options.settings}.bak-context-policy-${new Date().toISOString().replace(/[:.]/g, "")}`;
     writeFileSync(backup, JSON.stringify(current, null, 2) + "\n");
     const before = current.compaction?.modelOverrides ?? {};
-    const removed = rows.filter((row) => isInvalidActive(row, before[row.route]?.reserveTokens)).map((row) => row.route);
+    const unsafe = rows.filter((row) => isInvalidActive(row, before[row.route]?.reserveTokens));
+    const repaired = unsafe.filter((row) => row.valid !== false).map((row) => row.route);
+    const removed = unsafe.filter((row) => row.valid === false).map((row) => row.route);
     writeFileSync(options.settings, JSON.stringify({ ...current, compaction: renderCompaction(rows, current) }, null, 2) + "\n");
     const unresolved = rows.filter((row) => row.valid === false && row.applicable !== false);
-    console.log(`applied  ${rows.length - rows.filter((row) => row.valid === false).length} model overrides; ${removed.length} invalid overrides removed; ${unresolved.length} unresolved left untouched; backup ${backup}`);
+    console.log(`applied  ${rows.length - rows.filter((row) => row.valid === false).length} model overrides; ${repaired.length} unsafe overrides replaced; ${removed.length} invalid overrides removed; ${unresolved.length} unresolved left untouched; backup ${backup}`);
+    for (const route of repaired) console.log(`repaired  ${route}  installed reserve left no generation headroom; set to the derived reserve`);
     for (const route of removed) console.log(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
     for (const row of unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
   }
