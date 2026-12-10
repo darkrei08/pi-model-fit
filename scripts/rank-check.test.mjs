@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { countSentRows, deliverySatisfied, deliveryWhy, sentRowsFor } from "./lib/delivery.mjs";
+import { CONFIDENCE, countSentRows, deliveryConfidence, deliveryWhy, sentRowsFor } from "./lib/delivery.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const observations = { models: { "gpt-5.6-luna": { high: 1634, low: 2 } } };
@@ -20,10 +20,12 @@ test("sentRowsFor attributes a gateway log row to a cliproxyapi route only", () 
   assert.equal(sent[0].counts.high, 1634);
 });
 
-test("a sent row never satisfies the delivery floor", () => {
-  assert.equal(deliverySatisfied({ needsReasoning: true, delivery: sent }), false);
-  assert.equal(deliverySatisfied({ needsReasoning: true, delivery: verified }), true);
-  assert.equal(deliverySatisfied({ needsReasoning: false, delivery: sent }), true);
+test("a sent row satisfies the floor only when the route declares the level", () => {
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: sent, levels: ["high"], effort: "high" }), { confidence: CONFIDENCE.DECLARED, satisfiesFloor: true });
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: sent, levels: ["low"], effort: "high" }), { confidence: CONFIDENCE.SENT, satisfiesFloor: false });
+  assert.equal(deliveryConfidence({ needsReasoning: true, delivery: verified }).confidence, CONFIDENCE.VERIFIED);
+  assert.equal(deliveryConfidence({ needsReasoning: false, delivery: sent }).satisfiesFloor, true);
+  assert.equal(deliveryConfidence({ needsReasoning: true, delivery: [] }).confidence, CONFIDENCE.NONE);
 });
 
 test("a sent row changes the why-not code, a verified row clears it", () => {

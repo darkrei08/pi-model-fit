@@ -36,6 +36,9 @@
     "maxContextTokens": 300000,
     "targetTriggerTokens": 276000,
     "minimumTriggerTokens": 256000,
+    "preferredOperationalTokens": 256000,
+    "delegationThresholdTokens": 150000,
+    "measure": "promptTokens",
     "precedence": ["reserveTokens", "compactPercent", "compactAtTokens"],
     "source": "pi-herdr-orchestration/config/context-window.json"
   },

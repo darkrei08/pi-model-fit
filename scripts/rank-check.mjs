@@ -19,7 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
-import { countSentRows, deliverySatisfied, deliveryWhy, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
+import { CONFIDENCE, countSentRows, deliveryConfidence, deliveryWhy, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
 
 // A reporting check, not a gate: even an unreadable input exits 0 after printing.
 process.on("uncaughtException", (error) => {
@@ -90,6 +90,7 @@ for (const row of gateway) {
     route: row.route,
     ctx: row.context,
     maxOut: row.maxOutput,
+    maxOutSource: row.maxOutputSource ?? null,
     levels: [...new Set(row.effort ?? [])],
     prices: row.prices ?? [],
     preferredPrice: row.preferredPriceProvider,
@@ -103,7 +104,10 @@ for (const [route, entry] of catalog) {
   const ctx = parseCount(meta?.context);
   const maxOut = parseCount(meta?.maxOut);
   if (ctx != null) entry.ctx = ctx;
-  if (maxOut != null) entry.maxOut = maxOut;
+  if (maxOut != null) {
+    entry.maxOut = maxOut;
+    entry.maxOutSource = "live";
+  }
 }
 
 function publishedPrice(route) {
@@ -198,12 +202,13 @@ function evidenceFor(candidate, roleName) {
   const delivery = sentRowsFor(candidate.route, sentObservations);
   const level = inScope.reduce((max, row) => Math.max(max, row.level), 0);
   const reasoning = policy.roles?.[roleName]?.needsReasoning === true;
-  const sufficient = capability.length > 0 && deliverySatisfied({ needsReasoning: reasoning, delivery });
+  const confidence = deliveryConfidence({ needsReasoning: reasoning, delivery, levels: candidate.levels ?? [], effort: candidate.effort });
+  const sufficient = capability.length > 0 && confidence.satisfiesFloor;
   if (capability.length === 0) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "capability" });
-  if (reasoning && verifiedRows(delivery).length === 0) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "delivery" });
+  if (reasoning && !confidence.satisfiesFloor) missing.push({ route: candidate.route, task, effort: candidate.effort, minConfidence: 3, facet: "delivery" });
   const success = capability.length ? Math.round((capability.filter((row) => row.result === "PASS").length * 10000) / capability.length) : null;
   const latency = capability.length ? capability.reduce((sum, row) => sum + (row.latency ?? 0), 0) / capability.length : null;
-  return { inScope, capability, delivery, level, sufficient, missing, out, success, latency };
+  return { inScope, capability, delivery, deliveryConfidence: confidence.confidence, level, sufficient, missing, out, success, latency };
 }
 
 function compareKey(a, b) {
@@ -252,7 +257,7 @@ function evaluate(roleName) {
       if (!effort) why.push({ code: "min_effort", observed: levels, required: role.effort });
     } else effort = levels[0] ?? null;
     if (role.needsReasoning && entry.thinking !== true) why.push({ code: "needs_reasoning_unsupported", observed: entry.thinking, required: true });
-    candidates.push({ route, effort, ctx: entry.ctx, maxOut: entry.maxOut, levels, capacity: { state: "unknown", costHigh: null }, stage: why.length ? "eligibility" : null, why });
+    candidates.push({ route, effort, ctx: entry.ctx, maxOut: entry.maxOut, maxOutSource: entry.maxOutSource, levels, capacity: { state: "unknown", costHigh: null }, stage: why.length ? "eligibility" : null, why });
   }
   const counts = { eligibility: candidates.filter((c) => c.stage === "eligibility").length, shape: 0, capacity: 0, evidence: 0, ranked: 0 };
   for (const c of candidates) {
@@ -313,12 +318,12 @@ function render(name, result) {
   lines.push(`delivery     ${result.deliverySent} sent, ${result.deliveryVerified} verified`);
   lines.push(`ordering     ${result.counts.ranked} ranked`);
   for (const [i, c] of result.ordered.entries()) {
-    lines.push(`  #${i + 1} ${c.route}:${c.effort}  level=${c.level} success=${c.success ?? "null"} cps=${c.costPerSuccess ?? "null"} cost=${c.capacity.costHigh ?? "null"} capacity=${c.capacity.state} ctx=${c.ctx} maxOut=${c.maxOut ?? "null"} claim=${c.claim}`);
+    lines.push(`  #${i + 1} ${c.route}:${c.effort}  level=${c.level} success=${c.success ?? "null"} cps=${c.costPerSuccess ?? "null"} cost=${c.capacity.costHigh ?? "null"} capacity=${c.capacity.state} ctx=${c.ctx} maxOut=${c.maxOut ?? "null"}${c.maxOutSource === "vendor-claim" ? " (vendor claim)" : ""} delivery=${c.evidence?.deliveryConfidence ?? "none"} claim=${c.claim}`);
     lines.push(`     evidence ${c.evidence.inScope.map((row) => row.id).join(", ") || "none"}; pinned missing ${[...new Set(c.evidence.inScope.flatMap((row) => row.pinnedMissing))].join(", ") || "none"}`);
   }
   if (result.ordered.length) {
     const c = result.ordered[0];
-    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).`);
+    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).${c.evidence.deliveryConfidence === CONFIDENCE.DECLARED ? " Delivery is sent-declared: the gateway sent the level and the route declares it, but the backend application is unverified." : ""}`);
   }
   const groups = new Map();
   for (const c of result.excluded) {
