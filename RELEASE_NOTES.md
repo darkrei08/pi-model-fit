@@ -1,3 +1,23 @@
+# v0.4.17
+
+Release data: 2026-12-10 (UTC). Context-policy hardening release.
+
+## Contents
+
+- Installed reserves are judged independently of derived validity: an override at or above the native window (or negative/non-finite) is `invalid` and fails `--check`, instead of passing as drift.
+- `--apply` is a locked atomic transaction (`withFileLock` + `atomicWriteJson`): read under lock, backup, preserve file mode, never replace a malformed file; invalid overrides lose only `reserveTokens`.
+- The policy derives from the runtime inventory alone, read as an interval (verified `formatTokenCount`), so source and installed package agree and the runtime trigger stays at or below the 276K target for every possible window.
+- Text and JSON verdicts share one exit code (0 pass, 1 invalid active, 2 cannot evaluate); JSON stdout stays a single parseable document.
+- A generation claim at or above its window is capped locally (`local-operational-cap`); the request path still sends the registered `maxTokens` clamped to the context room. No vendor limit is labelled verified; upstream issues #111-#114 stay open.
+- Every CLI entrypoint guard now resolves through a symlink (`isEntrypoint`); previously a symlinked install exited 0 doing nothing. `package-check` gates regressions.
+- ADR 0006 fixes context-policy ownership; live restarted-session refresh evidence recorded under #13.
+
+## Verified
+
+- `node --test scripts/*.test.mjs`: PASS (268 tests).
+- Real tarball packed and installed with pnpm in an isolated directory: installed `--check --json` byte-identical to the source checkout; invalid fixture exits 1 in text and JSON; `--apply` preserves unrelated settings and is idempotent.
+- Two restarted Pi RPC sessions applied `/model-fit-apply`; `settings.json` unchanged, `ha.json` persist idempotent.
+
 # v0.4.16
 
 Release data: 2026-12-10 (UTC). Patch release fixing the installed CLI crash.
