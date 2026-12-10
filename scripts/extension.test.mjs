@@ -96,3 +96,246 @@ test("session_start applies a fresh cached snapshot without probing", async () =
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// MF-08 dashboard: pure navigation logic, then the component driven with a
+// fake tui/theme/keybindings and stubbed deps (no real script spawns).
+const flushDashboard = async () => { for (let i = 0; i < 40; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+const dashTheme = { fg: (_color, text) => text };
+const dashKb = {
+  matches: (data, action) => ({
+    "tui.select.up": data === "\u001b[A",
+    "tui.select.down": data === "\u001b[B",
+    "tui.select.confirm": data === "\r" || data === "\n",
+    "tui.select.cancel": data === "\u001b",
+    "tui.select.pageUp": data === "\u001b[5~",
+    "tui.select.pageDown": data === "\u001b[6~",
+  }[action] ?? false),
+};
+const dashTui = (rows = 24) => ({ terminal: { rows }, requestRender: () => {} });
+
+async function dashboardInternals() {
+  const mod = await import("../extensions/pi-model-fit.ts");
+  assert.equal(typeof mod.__dashboardInternals?.createDashboardComponent, "function");
+  return mod.__dashboardInternals;
+}
+
+function stubDeps(overrides = {}) {
+  const calls = { scripts: [], cache: 0, refresh: 0 };
+  const now = Date.now();
+  const deps = {
+    loadScriptText: async (sectionId) => { calls.scripts.push(sectionId); return sectionId === "health" ? "\u001b[31mdoctor: pass\u001b[0m\nfix: set FOO=bar" : `${sectionId} body`; },
+    readCache: async () => {
+      calls.cache += 1;
+      return {
+        path: "/tmp/preflight.json",
+        missing: false,
+        corrupt: false,
+        snapshot: {
+          generatedAt: new Date(now - 60_000).toISOString(),
+          expiresAt: new Date(now + 14 * 60_000).toISOString(),
+          source: { command: "pi --list-models", timeoutMs: 30_000 },
+          probe: { status: "ok", modelCount: 3 },
+          models: [
+            { provider: "p1", model: "alpha", id: "p1/alpha", context: "200K", maxOut: "16K", thinking: true, images: false },
+            { provider: "p2", model: "deepseek-x", id: "p2/deepseek-x", context: "1M", maxOut: "16K", thinking: true, images: true },
+            { provider: "p1", model: "beta", id: "p1/beta", context: "200K", maxOut: "16K", thinking: false, images: false },
+          ],
+        },
+      };
+    },
+    refreshInventory: async () => { calls.refresh += 1; },
+    readResearchIndex: async () => ["2026-12-10-a.md"],
+    readResearchDetail: async () => "research body",
+    readLatestReport: async () => undefined,
+    now: () => now,
+    ...overrides,
+  };
+  return { deps, calls };
+}
+
+test("dashboard pure helpers: sanitize, page size, router, generation, freshness, filter", async () => {
+  const dash = await dashboardInternals();
+  const dirty = "\u001b[31mred\u001b[0m \u001b]8;;http://example.invalid\u0007link\u001b]8;;\u0007 \u0001ctl\tkeep\nline";
+  assert.equal(dash.sanitizeText(dirty), "red link ctl\tkeep\nline");
+  assert.equal(dash.pageSizeFromHeight(undefined), 12);
+  assert.equal(dash.pageSizeFromHeight(0), 12);
+  assert.equal(dash.pageSizeFromHeight(5), 12);
+  assert.equal(dash.pageSizeFromHeight(24), 20);
+  assert.equal(dash.pageSizeFromHeight(10), 6);
+  assert.equal(dash.pageSizeFromHeight(500), 48);
+  const router = dash.createRouter();
+  assert.equal(router.current(), "home");
+  assert.equal(router.forward("models"), "models");
+  assert.equal(router.forward("models"), "models");
+  assert.deepEqual(router.stack, ["home", "models"]);
+  assert.equal(router.back(), "home");
+  assert.equal(router.back(), null);
+  assert.equal(router.current(), "home");
+  assert.deepEqual(dash.routerForward(["home"], "health"), ["home", "health"]);
+  assert.equal(dash.routerBack(["home"]), null);
+  const tracker = dash.createGenerationTracker();
+  const first = tracker.begin();
+  assert.equal(tracker.isCurrent(first), true);
+  const second = tracker.begin();
+  assert.equal(tracker.isCurrent(first), false);
+  assert.equal(tracker.isCurrent(second), true);
+  const now = Date.now();
+  const fresh = dash.assessFreshnessInline({ generatedAt: new Date(now - 60_000).toISOString(), expiresAt: new Date(now + 60_000).toISOString(), now });
+  assert.equal(fresh.state, "fresh");
+  assert.equal(fresh.reusableForRouting, true);
+  const stale = dash.assessFreshnessInline({ generatedAt: new Date(now - 3_600_000).toISOString(), expiresAt: new Date(now - 60_000).toISOString(), now });
+  assert.equal(stale.state, "stale");
+  assert.equal(stale.reusableForRouting, false);
+  assert.equal(dash.assessFreshnessInline({ missing: true, now }).state, "missing");
+  assert.deepEqual(dash.filterItems(["p1/alpha", "p2/deepseek-x"], "DEEP"), ["p2/deepseek-x"]);
+  assert.equal(dash.moveCursor(0, -1, 3), 0);
+  assert.equal(dash.moveCursor(2, 5, 3), 2);
+});
+
+test("dashboard component: open spawns nothing, Models search filters, Health sanitizes, q quits", async () => {
+  const dash = await dashboardInternals();
+  const { deps, calls } = stubDeps();
+  let doneCalled = false;
+  const comp = dash.createDashboardComponent(deps, dashTui(24), dashTheme, dashKb, () => { doneCalled = true; });
+  const homeLines = comp.render(80).join("\n");
+  assert.match(homeLines, /Model Fit Console/);
+  assert.match(homeLines, /Overview/);
+  assert.match(homeLines, /Settings/);
+  assert.deepEqual(calls.scripts, [], "no script spawn on open");
+  assert.equal(calls.cache, 0, "no cache read needed for Home");
+  assert.equal(calls.refresh, 0);
+  comp.handleInput("j"); // Models
+  comp.handleInput("\r");
+  await flushDashboard();
+  const modelsText = comp.render(80).join("\n");
+  assert.match(modelsText, /p1\/alpha/);
+  assert.deepEqual(calls.scripts, [], "Models comes from the cached snapshot, not a spawn");
+  comp.handleInput("/");
+  for (const ch of "deepseek") comp.handleInput(ch);
+  const filtered = comp.render(80).join("\n");
+  assert.match(filtered, /deepseek-x/);
+  assert.doesNotMatch(filtered, /p1\/alpha/);
+  comp.handleInput("\u001b"); // clear search, stay in Models
+  assert.match(comp.render(80).join("\n"), /p1\/alpha/);
+  comp.handleInput("\u001b"); // back Home (cursor still on Models)
+  assert.match(comp.render(80).join("\n"), /Overview/);
+  for (let i = 0; i < 5; i += 1) comp.handleInput("j"); // Models -> Health
+  comp.handleInput("\r");
+  await flushDashboard();
+  const healthText = comp.render(80).join("\n");
+  assert.match(healthText, /doctor: pass/);
+  assert.match(healthText, /fix: set FOO=bar/);
+  assert.doesNotMatch(healthText, /\u001b/);
+  assert.deepEqual(calls.scripts, ["health"]);
+  comp.handleInput("q");
+  assert.equal(doneCalled, true);
+});
+
+test("dashboard generation counter discards a stale section load", async () => {
+  const dash = await dashboardInternals();
+  const resolvers = {};
+  const { deps } = stubDeps({
+    loadScriptText: (sectionId) => new Promise((resolve) => { resolvers[sectionId] = resolve; }),
+  });
+  const comp = dash.createDashboardComponent(deps, dashTui(24), dashTheme, dashKb, () => {});
+  comp.render(80);
+  comp.handleInput("j"); comp.handleInput("j"); comp.handleInput("\r"); // Routing (pending)
+  comp.render(80);
+  comp.handleInput("\u001b"); // back, invalidates the Routing load
+  comp.handleInput("j"); comp.handleInput("\r"); // Quota
+  comp.render(80);
+  resolvers.quota("quota fresh body");
+  await flushDashboard();
+  assert.match(comp.render(80).join("\n"), /quota fresh body/);
+  resolvers.routing("routing stale body");
+  await flushDashboard();
+  const text = comp.render(80).join("\n");
+  assert.match(text, /quota fresh body/);
+  assert.doesNotMatch(text, /routing stale body/);
+});
+
+test("dashboard narrow widths keep every line in width and the footer visible; height caps the page", async () => {
+  const dash = await dashboardInternals();
+  const { deps } = stubDeps();
+  const comp = dash.createDashboardComponent(deps, dashTui(24), dashTheme, dashKb, () => {});
+  for (const width of [40, 32, 20]) {
+    const lines = comp.render(width);
+    for (const line of lines) assert.ok(Array.from(line).length <= width, `line exceeds ${width}: ${line}`);
+  }
+  assert.match(comp.render(40).join("\n"), /q quit/);
+  const short = dash.createDashboardComponent(deps, dashTui(12), dashTheme, dashKb, () => {});
+  const shortLines = short.render(80);
+  // rows=12 -> page 8 body lines + 4 frame lines; the 10-section list is windowed.
+  assert.ok(shortLines.length <= 12, `expected <=12 lines, got ${shortLines.length}`);
+  assert.match(shortLines.join("\n"), /q quit/);
+});
+
+test("register-driven dashboard: open -> Models search -> back -> Health -> quit, zero spawns until Health", async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dash = await dashboardInternals();
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-dash-"));
+  const now = Date.now();
+  const cache = join(dir, "preflight.json");
+  writeFileSync(cache, JSON.stringify({
+    generatedAt: new Date(now - 60_000).toISOString(),
+    expiresAt: new Date(now + 14 * 60_000).toISOString(),
+    source: { command: "pi --list-models", timeoutMs: 30_000 },
+    probe: { status: "ok", modelCount: 2 },
+    models: [
+      { provider: "p1", model: "alpha", id: "p1/alpha", context: "200K", maxOut: "16K", thinking: true, images: false },
+      { provider: "p2", model: "deepseek-x", id: "p2/deepseek-x", context: "1M", maxOut: "16K", thinking: true, images: true },
+    ],
+  }));
+  const originalLoad = dash.dashboardDeps.loadScriptText;
+  const originalRefresh = dash.dashboardDeps.refreshInventory;
+  const scriptCalls = [];
+  let refreshCalls = 0;
+  dash.dashboardDeps.loadScriptText = async (sectionId) => { scriptCalls.push(sectionId); return "stub health body"; };
+  dash.dashboardDeps.refreshInventory = async () => { refreshCalls += 1; };
+  process.env.PI_MODEL_PREFLIGHT_CACHE = cache;
+  try {
+    const { default: register } = await import("../extensions/pi-model-fit.ts");
+    const commands = {};
+    register({ registerCommand: (name, cfg) => { commands[name] = cfg; }, on: () => () => {} });
+    let comp;
+    let resolveCustom;
+    const customDone = new Promise((resolve) => { resolveCustom = resolve; });
+    const ctx = {
+      mode: "tui",
+      ui: {
+        notify: () => {},
+        custom: async (factory) => { comp = factory(dashTui(24), dashTheme, dashKb, () => resolveCustom()); await customDone; },
+      },
+    };
+    const run = commands["pi-model-fit"].handler("", ctx);
+    await flushDashboard();
+    assert.ok(comp, "dashboard component created");
+    assert.match(comp.render(80).join("\n"), /Overview/);
+    assert.deepEqual(scriptCalls, [], "zero script spawns on open");
+    assert.equal(refreshCalls, 0);
+    comp.handleInput("j"); comp.handleInput("\r"); // Models
+    await flushDashboard();
+    assert.match(comp.render(80).join("\n"), /p1\/alpha/);
+    assert.deepEqual(scriptCalls, [], "Models served from cache file, still zero spawns");
+    comp.handleInput("/");
+    for (const ch of "deepseek") comp.handleInput(ch);
+    const filtered = comp.render(80).join("\n");
+    assert.match(filtered, /deepseek-x/);
+    assert.doesNotMatch(filtered, /p1\/alpha/);
+    comp.handleInput("\u001b"); comp.handleInput("\u001b"); // clear search, back Home
+    for (let i = 0; i < 5; i += 1) comp.handleInput("j");
+    comp.handleInput("\r"); // Health
+    await flushDashboard();
+    assert.match(comp.render(80).join("\n"), /stub health body/);
+    assert.deepEqual(scriptCalls, ["health"]);
+    assert.equal(refreshCalls, 0);
+    comp.handleInput("q");
+    await run;
+  } finally {
+    dash.dashboardDeps.loadScriptText = originalLoad;
+    dash.dashboardDeps.refreshInventory = originalRefresh;
+    delete process.env.PI_MODEL_PREFLIGHT_CACHE;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
