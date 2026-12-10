@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectOpenAIPlan } from "./plan-status.mjs";
+import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
 import { allowanceFor, attributeDomain, checkOutputFloor, parseTokenCount } from "./quota.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -127,9 +127,7 @@ function parseArgs(argv) {
 if (isEntrypoint(import.meta.url)) {
   try {
     const safePiDir = process.env.PI_CODING_AGENT_DIR ?? piDir;
-    const inventory = JSON.parse(execFileSync("node", [join(root, "inventory.mjs")], {
-      cwd: dirname(root), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-    }));
+    const { inventory } = await getInventorySnapshot({ piDir: safePiDir });
     // inventory.mjs prints provider names and model metadata only; it never emits tokens, so the
     // live Pi directory stays usable and the plan/metadata facts stay real.
     const plans = Object.fromEntries(Object.keys(allowanceData.domains).map((domain) => [domain, "unknown"]));

@@ -10,6 +10,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { loadCatalogs, matchCatalogs } from "./sources.mjs";
 import { parseModelList } from "./preflight.mjs";
+import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
+import { detectPlans } from "./plan.mjs";
 import { attributeDomain } from "./quota.mjs";
 import { loadRoleGroupMap, normalizeRoleRoute, normalizeRoleRoutes } from "./role-routes.mjs";
 import { buildBenchmarkSnapshot, renderBenchmarkMarkdown } from "./benchmark.mjs";
@@ -98,15 +100,14 @@ function computeContextBudget(contextStr, maxOutStr) {
   };
 }
 
-// 1. Run inventory to get live environment
-const inventoryRaw = execFileSync("node", [join(import.meta.dirname, "inventory.mjs")], { encoding: "utf8" });
-const parsedInventory = JSON.parse(inventoryRaw);
+// 1. One in-process inventory acquisition: the catalog is probed once and
+// shared by the inventory payload and the preflight snapshot.
+const snapshot = await getInventorySnapshot();
+const parsedInventory = snapshot.inventory;
 const normalizedRoles = normalizeRoleRoutes(parsedInventory.roles ?? []);
 const inventory = { ...parsedInventory, roles: normalizedRoles };
-const preflightRaw = execFileSync("node", [join(import.meta.dirname, "preflight.mjs"), "--json", "--refresh"], { encoding: "utf8" });
-const preflight = JSON.parse(preflightRaw);
-const planRaw = execFileSync("node", [join(import.meta.dirname, "plan.mjs")], { encoding: "utf8" });
-const plan = JSON.parse(planRaw);
+const preflight = snapshot.preflight;
+const plan = await detectPlans({ dir: parsedInventory.piDir });
 const availableModels = new Set(inventory.availableModels);
 const selectAvailable = (candidates) => chooseAvailable(candidates, availableModels);
 const routeEvidence = (model) => availableModels.has(model) ? "Pi-listed; entitlement/inference/quota UNKNOWN" : "UNVERIFIED / unavailable";

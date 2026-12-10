@@ -2,11 +2,12 @@
 // Attribute every role route to the plan that pays for it, and report the allowance
 // ceiling that plan publishes. Vendor dollar allowances are statistics, never token quotas;
 // a plan that publishes nothing stays UNKNOWN.
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { detectOpenAIPlan } from "./plan-status.mjs";
+import { detectPlans } from "./plan.mjs";
+import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
 import { loadThresholdPolicy } from "./threshold-policy.mjs";
 
 const here = dirname(new URL(import.meta.url).pathname);
@@ -228,7 +229,7 @@ if (isEntrypoint(import.meta.url)) {
   }
   let inventory = {};
   try {
-    inventory = JSON.parse(execFileSync("node", [join(here, "inventory.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    inventory = (await getInventorySnapshot()).inventory;
   } catch (error) {
     console.error(`quota: inventory failed: ${String(error.message).split("\n")[0]}`);
   }
@@ -236,8 +237,7 @@ if (isEntrypoint(import.meta.url)) {
   // Full plan detection is the documented behaviour; --no-plan keeps the command offline.
   if (!process.argv.includes("--no-plan")) {
     try {
-      const detected = JSON.parse(execFileSync("node", [join(here, "plan.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
-      Object.assign(plan, detected);
+      Object.assign(plan, await detectPlans({ dir: piDir }));
     } catch {
       // detection is best effort: unknown stays unknown
     }
