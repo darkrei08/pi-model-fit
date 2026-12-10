@@ -21,7 +21,9 @@ import { runPreflight } from "../preflight.mjs";
 import { assessFreshness } from "./cache-policy.mjs";
 
 const readJson = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
-const defaultHasCommand = (cmd) => { try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" }); return true; } catch { return false; } };
+// Bounded like doctor.mjs's command lookup (timeoutMs = 2_000): a hung `sh`
+// must never stall an inventory acquisition. Semantics unchanged.
+const defaultHasCommand = (cmd) => { try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore", timeout: 2_000 }); return true; } catch { return false; } };
 
 // The inventory payload formerly built inline by scripts/inventory.mjs from
 // a freshly probed catalog. `models` are preflight rows

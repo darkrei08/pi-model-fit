@@ -30,7 +30,7 @@
 //   research          deferred no research CLI exists (the Pi prompt /model-fit-refresh drives an agent; `doctor` states stack readiness)
 //   sources check     compose  sources.mjs loadCatalogs() status per public catalog
 //   bench             delegate bench-baseline.mjs (not read-only: cases may write temp outputs)
-//   report latest     compose  newest reports/YYYY-MM-DD.md (never report.mjs: that generates and writes a new dated report)
+//   report latest     compose  newest dated report: user reports dir first (state-paths), legacy package reports/ fallback; never report.mjs (that generates and writes)
 //   refresh           delegate preflight.mjs --refresh (cache file only; never weekly-refresh.mjs, which commits and pushes)
 //   restore           deferred no in-repo restore engine exists (backups are host-level)
 //   completions       compose  generated from this registry, the single source
@@ -38,7 +38,7 @@
 // Aliases were evaluated and deliberately left empty: one canonical spelling
 // per command keeps help, completions and docs mechanically identical.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,7 @@ import { getInventorySnapshot } from "./inventory-snapshot.mjs";
 import { assessFreshness } from "./cache-policy.mjs";
 import { loadCatalogs as defaultLoadCatalogs, SOURCE_URLS } from "../sources.mjs";
 import { aggregate as defaultAggregate, LOG_PATHS, readEvents as defaultReadEvents } from "../observed-usage.mjs";
+import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = join(LIB_DIR, "..");
@@ -82,7 +83,7 @@ export const COMMANDS = [
   { name: "research", aliases: [], description: "Deferred: research is agent-driven (/model-fit-refresh); doctor states readiness", readOnly: true, ...deferred("no research CLI exists in this repo; run /model-fit-refresh in Pi for an agent-driven refresh, or `model-fit doctor` for stack readiness") },
   { name: "sources check", aliases: [], description: "Public catalog reachability and record counts (sources.mjs loadCatalogs)", readOnly: true, ...compose("sourcesCheck") },
   { name: "bench", aliases: [], description: "Performance baseline cases (bench-baseline.mjs)", readOnly: false, ...delegate("bench-baseline.mjs") },
-  { name: "report latest", aliases: [], description: "Newest dated reports/YYYY-MM-DD.md, read-only", readOnly: true, ...compose("reportLatest") },
+  { name: "report latest", aliases: [], description: "Newest dated report (user reports dir, legacy package reports/ fallback), read-only", readOnly: true, ...compose("reportLatest") },
   { name: "refresh", aliases: [], description: "Refresh the preflight catalog snapshot (preflight.mjs --refresh; cache file only)", readOnly: false, ...delegate("preflight.mjs", { inject: ["--refresh"] }) },
   { name: "restore", aliases: [], description: "Deferred: no in-repo restore engine (backups are host-level)", readOnly: true, ...deferred("no in-repo restore engine exists; backups are host-level and owned by the runtime domain") },
   { name: "completions", aliases: [], description: "Shell completions generated from this registry: completions bash|zsh|fish|powershell", readOnly: true, ...compose("completions") },
@@ -335,12 +336,40 @@ async function composeCacheStatus({ json, deps, writeOut }) {
 }
 
 async function composeReportLatest({ json, deps, writeOut, writeErr }) {
-  const dir = deps.reportsDir ?? join(ROOT, "reports");
-  const names = existsSync(dir) ? readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.md$/.test(n)).sort() : [];
-  const name = names.at(-1);
-  if (!name) { writeErr(`model-fit report latest: no dated report in ${dir}\n`); return 1; }
-  const path = join(dir, name);
-  const content = readFileSync(path, "utf8");
+  // Explicit deps pin the search dirs for tests; otherwise the user reports
+  // dir (state-paths) is searched first and the legacy package reports/ is a
+  // read-only fallback. Nothing here ever writes.
+  const dirs = deps.reportsDirs
+    ?? (deps.reportsDir
+      ? [deps.reportsDir, ...(deps.legacyReportsDir ? [deps.legacyReportsDir] : [])]
+      : [resolveReportsDir({ env: deps.env ?? process.env, packageRoot: ROOT }), resolveLegacyReportsDir({ packageRoot: deps.packageRoot ?? ROOT })]);
+  let found;
+  try {
+    found = latestReportInDirs(dirs);
+  } catch (error) {
+    // Bounded, redacted diagnostics: path + error code only, never env values or messages.
+    const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
+    const path = dirs.find((d) => typeof d === "string" && d) ?? "unknown";
+    if (json) writeOut(`${JSON.stringify({ date: null, path: null, content: "", error: "unreadable reports dir", code, reportsDir: path }, null, 2)}\n`);
+    else writeErr(`model-fit report latest: unreadable reports dir ${path} (${code})\n`);
+    return 1;
+  }
+  if (!found) {
+    // Clean no-report state (e.g. installed package, fresh HOME): exit 0, never a write attempt.
+    if (json) writeOut(`${JSON.stringify({ date: null, path: null, content: "", state: "no-report", reportsDir: dirs[0] ?? null, legacyReportsDir: dirs[1] ?? null }, null, 2)}\n`);
+    else writeErr(`model-fit report latest: no report yet (looked in ${dirs.join(", then ")})\n`);
+    return 0;
+  }
+  const { name, path, dir } = found;
+  let content;
+  try {
+    content = readFileSync(path, "utf8");
+  } catch (error) {
+    const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
+    if (json) writeOut(`${JSON.stringify({ date: null, path: null, content: "", error: "unreadable report", code, reportsDir: dir }, null, 2)}\n`);
+    else writeErr(`model-fit report latest: unreadable report ${path} (${code})\n`);
+    return 1;
+  }
   if (json) writeOut(`${JSON.stringify({ date: name.slice(0, 10), path, content }, null, 2)}\n`);
   else writeOut(content.endsWith("\n") ? content : `${content}\n`);
   return 0;

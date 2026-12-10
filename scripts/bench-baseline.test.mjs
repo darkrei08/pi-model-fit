@@ -47,8 +47,10 @@ test("the case table keeps the preflight cold/warm cache distinction", () => {
   assert.ok(byId["preflight-warm-cache"].argv.includes("--cache"));
   assert.ok(byId["doctor-no-network"].argv.includes("--no-network"));
   assert.ok(byId["quota"].argv.some((a) => a.endsWith("quota.mjs")));
-  // report.mjs refuses --out outside the worktree, so the bench path stays inside reports/.
-  assert.ok(byId.report.argv.some((a) => a.endsWith("reports/mf02-bench-tmp.md")));
+  // report.mjs accepts --out inside the user reports dir; the bench tmp path lives in its own tmp dir, never in package reports/.
+  assert.ok(byId.report.argv.some((a) => a.endsWith("\.md")));
+  assert.ok(!byId.report.argv.some((a) => a.includes("/reports/mf02-bench-tmp.md") && !a.includes("/tmp")));
+  assert.ok(byId.report.cleanupPaths.every((p) => !p.includes("/repo/reports/")));
   assert.ok(byId.report.cleanupPaths.length >= 1);
 });
 

@@ -219,8 +219,36 @@ test("report latest reads the newest dated report and ignores other files", asyn
     assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...c.deps, reportsDir: dir } }), 0);
     assert.equal(c.out.join(""), "newest\n");
 
+    // Clean no-report state (MF-06): dirs missing/empty is exit 0, not an error.
     const empty = collector();
-    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...empty.deps, reportsDir: join(dir, "none") } }), 1);
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...empty.deps, reportsDir: join(dir, "none"), legacyReportsDir: join(dir, "none-legacy") } }), 0);
+    assert.match(empty.err.join(""), /no report yet/);
+    const emptyJson = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], json: true, deps: { ...emptyJson.deps, reportsDir: join(dir, "none"), legacyReportsDir: join(dir, "none-legacy") } }), 0);
+    assert.equal(JSON.parse(emptyJson.out.join("")).state, "no-report");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("report latest falls back to legacy package reports and redacts path errors", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-reports-legacy-"));
+  try {
+    const legacy = join(dir, "legacy");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "2026-03-03.md"), "legacy report\n");
+    const c = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...c.deps, reportsDir: join(dir, "no-user"), legacyReportsDir: legacy } }), 0);
+    assert.equal(c.out.join(""), "legacy report\n");
+
+    // A reports path that is a file, not a dir: bounded error with path + code only.
+    const notDir = join(dir, "a-file");
+    writeFileSync(notDir, "x");
+    const bad = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...bad.deps, reportsDir: notDir, legacyReportsDir: join(dir, "none") } }), 1);
+    const errText = bad.err.join("");
+    assert.match(errText, /ENOTDIR/);
+    assert.match(errText, /a-file/);
+    assert.doesNotMatch(errText, /PI_MODEL_FIT|TOKEN|SECRET/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
