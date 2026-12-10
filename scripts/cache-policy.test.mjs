@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { DEFAULT_TTL_MS } from "../preflight.mjs";
+import { DEFAULT_TTL_MS } from "./preflight.mjs";
 import {
   CACHE_CLASSES,
   INVALIDATION_REASONS,
@@ -12,8 +12,8 @@ import {
   assessFreshness,
   classifyCacheClass,
   ttlForClass,
-} from "./cache-policy.mjs";
-import { getInventorySnapshot, resetInventorySnapshots } from "./inventory-snapshot.mjs";
+} from "./lib/cache-policy.mjs";
+import { getInventorySnapshot, resetInventorySnapshots } from "./lib/inventory-snapshot.mjs";
 
 const T0 = Date.parse("2026-12-10T00:00:00.000Z");
 const iso = (ms) => new Date(ms).toISOString();
