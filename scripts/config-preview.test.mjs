@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,11 +131,33 @@ test("buildRoutingPreview keeps a quota impact carried by the desired entry", ()
   assert.equal(preview.changes[0].quotaImpact, "quota: plan X window");
 });
 
-test("context-policy --preview writes nothing: fixture bytes and mtime unchanged, no backup", () => {
+// Hermetic pi --list-models stand-in (PI_BIN): preflight parseModelList
+// reads this table; without it a CI host with no pi binary discovers no
+// models and context-policy exits 2 (no-models), which is not what this
+// zero-write test is about.
+function fakePi(dir) {
+  const bin = join(dir, "fake-pi.mjs");
+  writeFileSync(bin, [
+    "#!/usr/bin/env node",
+    "if (!process.argv.includes('--list-models')) process.exit(2);",
+    "console.log([",
+    "  'provider model context max-out thinking images',",
+    "  'cliproxyapi kimi-k3 1000000 16450 yes no',",
+    "  'cliproxyapi gemini-3-flash 1050000 65550 yes no',",
+    "].join('\\n'));",
+    "",
+  ].join("\n"));
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+test("context-policy --preview writes nothing: fixture bytes and mtime unchanged, no backup", (t) => {
+  if (process.platform === "win32") { t.skip("POSIX fake-pi fixture"); return; }
   const dir = mkdtempSync(join(tmpdir(), "mf09-context-"));
   try {
     const settingsDir = join(dir, "settings");
     mkdirSync(settingsDir, { recursive: true });
+    const piBin = fakePi(dir);
     const settings = join(settingsDir, "settings.json");
     writeFileSync(settings, `${JSON.stringify({ compaction: { reserveTokens: 16384 } }, null, 2)}\n`);
     const before = { sha: sha(settings), mtimeMs: statSync(settings).mtimeMs };
@@ -143,7 +165,7 @@ test("context-policy --preview writes nothing: fixture bytes and mtime unchanged
       cwd: ROOT,
       encoding: "utf8",
       timeout: 180_000,
-      env: { ...process.env, PI_MODEL_PREFLIGHT_CACHE: join(dir, "cache", "preflight.json") },
+      env: { ...process.env, PI_BIN: piBin, PI_MODEL_PREFLIGHT_CACHE: join(dir, "cache", "preflight.json") },
     });
     assert.ok(result.status === 0 || result.status === 1, `preview exit ${result.status}: ${result.stderr}`);
     assert.match(result.stdout, /surface: pi settings compaction \(context-policy\)/);
@@ -157,7 +179,7 @@ test("context-policy --preview writes nothing: fixture bytes and mtime unchanged
       cwd: ROOT,
       encoding: "utf8",
       timeout: 180_000,
-      env: { ...process.env, PI_MODEL_PREFLIGHT_CACHE: join(dir, "cache", "preflight.json") },
+      env: { ...process.env, PI_BIN: piBin, PI_MODEL_PREFLIGHT_CACHE: join(dir, "cache", "preflight.json") },
     });
     assert.ok(jsonResult.status === 0 || jsonResult.status === 1, `preview --json exit ${jsonResult.status}`);
     const parsed = JSON.parse(jsonResult.stdout);
