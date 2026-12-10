@@ -2,9 +2,9 @@ import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "..");
@@ -241,5 +241,47 @@ export default function (pi: ExtensionAPI): void {
         }
       }
     },
+  });
+
+  // Runtime model refresh (#13): the decision logic is shared with the CLI in
+  // scripts/lib/runtime-refresh.mjs. Pi loads this file through a symlink, so the
+  // module is resolved from the real repository root at call time.
+  const shared = () => import(pathToFileURL(join(root, "scripts", "lib", "runtime-refresh.mjs")).href);
+  const preflight = () => import(pathToFileURL(join(root, "scripts", "preflight.mjs")).href);
+  let single: ((fn: () => Promise<unknown>) => Promise<unknown>) | undefined;
+  const refresh = async (ctx: ExtensionContext, { cachedOnly = false } = {}): Promise<{ applied?: boolean; reason?: string } | undefined> => {
+    const { createSingleFlight, refreshRuntime, withFileLock } = await shared();
+    single ??= createSingleFlight();
+    return single(async () => {
+      const { runPreflight, haConfigPathFrom } = await preflight();
+      const persist = (update: (current: Record<string, unknown>) => Record<string, unknown>) => withFileLock(haConfigPathFrom(), update);
+      if (!cachedOnly) return refreshRuntime({ pi, context: ctx, loadArtifact: (options: { refresh: boolean }) => runPreflight(options), persist });
+      // Startup reads the cache only: a stale snapshot is not evidence to act on,
+      // and a probe here would delay the session. The explicit command refreshes.
+      const cached = await runPreflight({ refresh: false, cacheOnly: true }).catch(() => undefined);
+      if (!cached) return { applied: false, reason: "no fresh cached snapshot" };
+      return refreshRuntime({ pi, context: ctx, loadArtifact: async () => cached, persist });
+    });
+  };
+
+  // Distinct from the /model-fit-refresh prompt template, which researches and
+  // reports; an extension command silently shadows a template of the same name.
+  pi.registerCommand("model-fit-apply", {
+    description: "Apply the cached model-fit artifact to the active session and persist the HA failover matrix.",
+    handler: async (_message, ctx) => {
+      const result = await refresh(ctx);
+      if (!result?.applied) ctx.ui.notify(`model-fit-apply: ${result?.reason ?? "not applied"}`, "warning");
+    },
+  });
+
+  pi.on("session_start", async (event, ctx) => {
+    // Resume, fork and reload carry the user's existing selection: only a fresh session takes the default.
+    if (event?.reason !== "startup" && event?.reason !== "new") return;
+    // No probe runs here, so the hook cannot delay the session; a failure is swallowed.
+    try {
+      await refresh(ctx, { cachedOnly: true });
+    } catch {
+      // ignore
+    }
   });
 }

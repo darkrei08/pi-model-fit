@@ -1,3 +1,19 @@
+# v0.4.15
+
+Release data: 2026-12-10 (UTC). Patch release fixing the context-policy derivation that collapsed the compaction trigger to zero.
+
+## Contents
+
+- `scripts/context-policy.mjs` (#108, from the #107 audit): `deriveForModel` rejects a generation budget at or above the native context window instead of letting the reserve swallow the window, falls back to the runtime metadata when the catalog claim equals the whole window, and reports the row as unresolved rather than as a match. `--apply` leaves unresolved rows untouched and prints the remediation.
+- Non-generative routes (embedding models) get no compaction policy, and an installed override at or above the native window is flagged as invalid and removed by `--apply`, so the global reserve applies again. `--check` exits non-zero only while an invalid active override exists.
+- `references/research/2026-12-09-context-compaction-scope-audit.md`: the audit behind the invariant.
+
+## Verified
+
+- `node --test scripts/*.test.mjs`: PASS (247 tests).
+- `npm run package:check`: PASS.
+- `node scripts/context-policy.mjs --check` on the host settings: exit 0, 0 invalid active overrides, 4 unresolved routes, embedding routes not applicable.
+
 # v0.4.14
 
 Release data: 2026-12-09 (UTC). Patch release with research notes only; no runtime code changed.

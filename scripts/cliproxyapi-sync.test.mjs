@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { buildPriceIndex, normalizeGatewayModel, selectPriceRows, sync } from "./cliproxyapi-sync.mjs";
+import { buildPriceIndex, normalizeGatewayModel, resolveMaxOutput, selectPriceRows, sync } from "./cliproxyapi-sync.mjs";
 
 test("normalizes gateway models without exposing credentials", () => {
   const model = normalizeGatewayModel({
@@ -30,6 +30,19 @@ test("selects price rows by bare gateway id and keeps unmatched ids", () => {
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].modelId, "go/deepseek-v4.1-flash");
   assert.deepEqual(result.unmatched, ["unknown-model"]);
+});
+
+test("fills a missing output limit from the preferred vendor as a labeled claim", () => {
+  const match = {
+    preferredProvider: "opencode-go",
+    matches: [
+      { provider: "other", limit: { output: 1 } },
+      { provider: "opencode-go", limit: { output: 384000 } },
+    ],
+  };
+  assert.deepEqual(resolveMaxOutput({ maxOutput: null }, match), { maxOutput: 384000, maxOutputSource: "vendor-claim" });
+  assert.deepEqual(resolveMaxOutput({ maxOutput: 16384 }, match), { maxOutput: 16384, maxOutputSource: "gateway" });
+  assert.deepEqual(resolveMaxOutput({ maxOutput: null }, { preferredProvider: "x", matches: [] }), { maxOutput: null, maxOutputSource: "unknown" });
 });
 
 test("sync writes dated raw and normalized outputs with a redacted endpoint", async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -46,6 +46,53 @@ test("the extension loads without importing anything from outside its own direct
 test("the extension registers the pi-model-fit command", async () => {
   const { default: register } = await import("../extensions/pi-model-fit.ts");
   const commands = [];
-  register({ registerCommand: (name) => { commands.push(name); } });
-  assert.deepEqual(commands, ["pi-model-fit"]);
+  const events = [];
+  register({ registerCommand: (name) => { commands.push(name); }, on: (name) => { events.push(name); return () => {}; } });
+  assert.deepEqual(commands, ["pi-model-fit", "model-fit-apply"]);
+  assert.deepEqual(events, ["session_start"]);
+});
+
+test("session_start applies a fresh cached snapshot without probing", async () => {
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-ext-"));
+  const cache = join(dir, "preflight.json");
+  const ha = join(dir, "ha.json");
+  const now = Date.now();
+  const { buildSnapshot } = await import("../scripts/preflight.mjs");
+  const snapshot = buildSnapshot({
+    catalog: { status: "ok", rows: [{ provider: "p", model: "a", id: "p/a", context: "200K", maxOut: "16K", thinking: true, images: false }], warnings: [] },
+    piDir: dir,
+    haConfig: { defaultGroup: "main", groups: { main: { entries: [{ id: "p/a:high" }] } } },
+    generatedAt: new Date(now).toISOString(),
+    ttlMs: 3600_000,
+  });
+  writeFileSync(cache, JSON.stringify(snapshot));
+  writeFileSync(ha, JSON.stringify({ defaultGroup: "main", groups: { main: { entries: [{ id: "old" }] }, other: { entries: [{ id: "keep" }] } } }));
+  process.env.PI_MODEL_PREFLIGHT_CACHE = cache;
+  process.env.PI_MODEL_PREFLIGHT_HA_CONFIG = ha;
+  try {
+    const { default: register } = await import("../extensions/pi-model-fit.ts");
+    const handlers = {};
+    const calls = [];
+    register({
+      registerCommand: () => {},
+      on: (name, fn) => { handlers[name] = fn; return () => {}; },
+      setModel: async (model) => { calls.push(model.id); return true; },
+      setThinkingLevel: (level) => calls.push(`effort:${level}`),
+    });
+    await handlers.session_start({ reason: "startup" }, { modelRegistry: { find: () => ({ id: "a" }) }, ui: { notify: () => {} } });
+    assert.deepEqual(calls, ["a", "effort:high"]);
+    // A resumed session keeps the user's selection: the hook must not reapply the default.
+    calls.length = 0;
+    await handlers.session_start({ reason: "resume" }, { modelRegistry: { find: () => ({ id: "a" }) }, ui: { notify: () => {} } });
+    assert.deepEqual(calls, []);
+    const config = JSON.parse(readFileSync(ha, "utf8"));
+    assert.deepEqual(config.groups.main.entries, [{ id: snapshot.runtime.selection.route }]);
+    assert.deepEqual(config.groups.other.entries, [{ id: "keep" }]);
+  } finally {
+    delete process.env.PI_MODEL_PREFLIGHT_CACHE;
+    delete process.env.PI_MODEL_PREFLIGHT_HA_CONFIG;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

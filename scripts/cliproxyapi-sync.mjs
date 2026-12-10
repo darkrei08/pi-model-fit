@@ -76,6 +76,15 @@ export function selectPriceRows(models, priceIndex) {
   return { rows, unmatched };
 }
 
+// A gateway that publishes no output limit (openai-compatibility routes) leaves the row
+// unknown; the vendor price source fills it as a labeled claim, never as a gateway fact (#104).
+export function resolveMaxOutput(model, match) {
+  if (model.maxOutput != null) return { maxOutput: model.maxOutput, maxOutputSource: "gateway" };
+  const vendor = match?.matches.find((row) => row.provider === match.preferredProvider)?.limit?.output;
+  if (vendor != null) return { maxOutput: vendor, maxOutputSource: "vendor-claim" };
+  return { maxOutput: null, maxOutputSource: "unknown" };
+}
+
 async function fetchJson(url, token) {
   const headers = { accept: "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
@@ -106,7 +115,7 @@ export async function sync({
 
   const catalog = models.map((model) => {
     const match = priceRows.find((row) => row.modelId === model.id);
-    return { ...model, preferredPriceProvider: match?.preferredProvider ?? null, prices: match?.matches.slice(0, 3) ?? [] };
+    return { ...model, ...resolveMaxOutput(model, match), preferredPriceProvider: match?.preferredProvider ?? null, prices: match?.matches.slice(0, 3) ?? [] };
   });
 
   const metadata = {

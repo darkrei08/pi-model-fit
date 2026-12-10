@@ -2,7 +2,7 @@
 // Build a redacted, fail-closed model availability snapshot for Pi routing.
 // Catalog visibility is not entitlement or inference verification.
 import { execFile as execFileCallback } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -22,6 +22,11 @@ function readJson(path) {
 
 function piDirFrom(env = process.env) {
   return env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+}
+
+// One resolution for the artifact producer and every consumer that persists it.
+export function haConfigPathFrom(env = process.env) {
+  return env.PI_MODEL_PREFLIGHT_HA_CONFIG ?? join(piDirFrom(env), "ha.json");
 }
 
 export function parseModelList(text) {
@@ -152,6 +157,10 @@ export function buildSnapshot({ catalog, piDir, haConfig, generatedAt = new Date
   const providers = buildProviderStates({ rows: catalog.rows, configured, probeStatus: catalog.status });
   const matrix = buildFailoverMatrix(haConfig, catalog.rows, catalog.status);
   const expiresAt = new Date(Date.parse(generatedAt) + ttlMs).toISOString();
+  // The runtime selection is what a consumer applies to a live session; it is
+  // derived here so the artifact is self-describing and no consumer invents it.
+  const defaultGroup = haConfig?.defaultGroup ?? null;
+  const selection = defaultGroup == null ? null : matrix[defaultGroup]?.selected ?? null;
   return {
     version: CACHE_VERSION,
     generatedAt,
@@ -167,6 +176,7 @@ export function buildSnapshot({ catalog, piDir, haConfig, generatedAt = new Date
       warnings: catalog.warnings ?? [],
       modelCount: catalog.rows.length,
     },
+    runtime: { defaultGroup, selection },
     providers,
     models: catalog.rows,
     matrix,
@@ -180,11 +190,22 @@ function cacheIsFresh(snapshot, now = Date.now()) {
     && Date.parse(snapshot.expiresAt) > now;
 }
 
-function atomicWriteJson(path, value) {
+export function atomicWriteJson(path, value) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(value, null, 1)}\n`, { encoding: "utf8", mode: 0o600 });
-  renameSync(temp, path);
+  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
+  try {
+    writeFileSync(temp, `${JSON.stringify(value, null, 1)}\n`, { encoding: "utf8", mode: 0o600 });
+    chmodSync(temp, mode);
+    renameSync(temp, path);
+  } catch (error) {
+    try {
+      unlinkSync(temp);
+    } catch (cleanup) {
+      if (cleanup?.code !== "ENOENT") throw new Error(`${error?.message ?? "write failed"}; temporary cleanup failed`);
+    }
+    throw error;
+  }
 }
 
 export async function runPreflight({
@@ -192,6 +213,7 @@ export async function runPreflight({
   cachePath = process.env.PI_MODEL_PREFLIGHT_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "pi-model-fit", "preflight.json"),
   haConfigPath = process.env.PI_MODEL_PREFLIGHT_HA_CONFIG ?? join(piDir, "ha.json"),
   refresh = false,
+  cacheOnly = false,
   ttlMs = Number(process.env.PI_MODEL_PREFLIGHT_TTL_MS ?? DEFAULT_TTL_MS),
   timeoutMs = DEFAULT_TIMEOUT_MS,
   execImpl,
@@ -199,6 +221,8 @@ export async function runPreflight({
 } = {}) {
   const cached = readJson(cachePath);
   if (!refresh && cacheIsFresh(cached, now)) return { ...cached, cache: { path: cachePath, hit: true } };
+  // cacheOnly: a caller that must not pay for a probe (session startup) gets the cache or nothing.
+  if (cacheOnly) return null;
   const catalog = await collectPiCatalog({ timeoutMs, execImpl });
   const snapshot = buildSnapshot({
     catalog,
