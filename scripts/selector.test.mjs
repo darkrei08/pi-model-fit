@@ -1,0 +1,429 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import test from "node:test";
+import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
+import { selectRoute, GATE_ORDER } from "./lib/selector.mjs";
+
+// A row passing every gate: matrix-schema fields plus the explicit health
+// marker and quota evidence the corresponding gates demand.
+const FRESH_LISTING = { reusableForRouting: true, state: "fresh" };
+const STALE_LISTING = { reusableForRouting: false, state: "stale" };
+const FRESH_QUOTA = { "opencode-go": { remaining: 500, acquiredInThisOperation: true } };
+
+const row = (over = {}) => ({
+  role: "developer",
+  route: "cliproxyapi/go/deepseek-v4.1-flash",
+  effort: "high",
+  domain: "opencode-go",
+  plan: "UNKNOWN",
+  window5h: "$20.00",
+  week: "$50.00",
+  month: "$100.00",
+  price: "$0.15/$0.60",
+  tps: 182.1,
+  ttft: "—",
+  coding: 56.6,
+  tb4: "19.7%",
+  floor: "n/a",
+  flags: "",
+  health: "ok",
+  ...over,
+});
+
+const base = (over = {}) => ({
+  rows: [row()],
+  requirements: { billing: "any" },
+  pins: {},
+  plans: {},
+  provenance: FRESH_LISTING,
+  quotaEvidenceByDomain: FRESH_QUOTA,
+  ...over,
+});
+const gateOf = (result, name, i = 0) => result.candidates[i].gates.find((g) => g.gate === name);
+const names = (result, i = 0) => result.candidates[i].gates.map((g) => g.gate);
+
+test("gate order is the declared order and a fully-evidenced row is selected", () => {
+  const r = selectRoute(base());
+  assert.deepEqual(names(r), GATE_ORDER);
+  assert.equal(r.status, "selected");
+  assert.equal(r.selected.route, row().route);
+  assert.equal(r_candidates_pass(r), true);
+  function r_candidates_pass(x) { return x.candidates[0].passes; }
+});
+
+test("gate 1 identity: empty route or explicit empty model fails first, blocking selection", () => {
+  const noRoute = selectRoute(base({ rows: [row({ route: "" })] }));
+  assert.equal(gateOf(noRoute, "identity").status, "fail");
+  assert.match(gateOf(noRoute, "identity").evidence, /identity-incomplete/);
+  assert.equal(noRoute.status, "unavailable");
+  assert.equal(noRoute.rejected[0].primaryReason.startsWith("identity: fail"), true);
+  const noModel = selectRoute(base({ rows: [row({ model: "" })] }));
+  assert.equal(gateOf(noModel, "identity").status, "fail");
+});
+
+test("gate 2 runtime-listing: stale/absent provenance is unknown for all rows and yields status unknown", () => {
+  const stale = selectRoute(base({ provenance: STALE_LISTING }));
+  assert.equal(gateOf(stale, "runtime-listing").status, "unknown");
+  assert.equal(stale.status, "unknown");
+  assert.equal(stale.selected, null);
+  const absent = selectRoute(base({ provenance: null }));
+  assert.equal(gateOf(absent, "runtime-listing").status, "unknown");
+  assert.equal(absent.status, "unknown");
+});
+
+test("gate 3 capabilities: absent evidence for a demanded capability is unknown, explicit false fails, true passes", () => {
+  const req = { billing: "any", capabilities: ["thinking"] };
+  const absent = selectRoute(base({ requirements: req }));
+  assert.equal(gateOf(absent, "capabilities").status, "unknown");
+  assert.equal(absent.status, "unknown");
+  const denied = selectRoute(base({ rows: [row({ thinking: false })], requirements: req }));
+  assert.equal(gateOf(denied, "capabilities").status, "fail");
+  const ok = selectRoute(base({ rows: [row({ thinking: true })], requirements: req }));
+  assert.equal(gateOf(ok, "capabilities").status, "pass");
+  assert.equal(ok.status, "selected");
+  const noneDemanded = selectRoute(base({ rows: [row({ thinking: false })] }));
+  assert.equal(gateOf(noneDemanded, "capabilities").status, "pass");
+});
+
+test("gate 4 floors: ctx contextWindows and row maxOut/floor pass, below fails, absent unknowns", () => {
+  const req = { billing: "any", minContextTokens: 200000, minOutputTokens: 32000 };
+  const mk = (over, extra = {}) => selectRoute(base({
+    rows: [row(over)],
+    requirements: req,
+    contextWindows: { [row().route]: 1000000 },
+    ...extra,
+  }));
+  assert.equal(gateOf(mk({ maxOut: "128K" }), "context-output-floors").status, "pass");
+  assert.equal(gateOf(mk({ maxOut: "128K", contextWindows: undefined, floor: "n/a" }) , "context-output-floors").status, "pass"); // ctx map still applies
+  const lowCtx = selectRoute(base({ rows: [row({ maxOut: "128K" })], requirements: req, contextWindows: { [row().route]: 100000 } }));
+  assert.equal(gateOf(lowCtx, "context-output-floors").status, "fail");
+  assert.match(gateOf(lowCtx, "context-output-floors").evidence, /context 100000 < 200000/);
+  const lowOut = mk({ maxOut: "8K" });
+  assert.equal(gateOf(lowOut, "context-output-floors").status, "fail");
+  const viaFloor = selectRoute(base({ rows: [row({ floor: "128K ok" })], requirements: { billing: "any", minOutputTokens: 32000 } }));
+  assert.equal(gateOf(viaFloor, "context-output-floors").status, "pass");
+  // A FAIL floor verdict is not a usable limit: its leading count must not satisfy a caller floor.
+  const failFloor = selectRoute(base({ rows: [row({ floor: "8K FAIL" })], requirements: { billing: "any", minOutputTokens: 4000 } }));
+  assert.equal(gateOf(failFloor, "context-output-floors").status, "unknown");
+  const absent = selectRoute(base({ rows: [row()], requirements: req, contextWindows: {} }));
+  assert.equal(gateOf(absent, "context-output-floors").status, "unknown");
+  assert.equal(absent.status, "unknown");
+});
+
+test("gate 5 billing: mismatch fails, missing domain unknowns, free reuses fit-intents $0/$0 rule, api needs metered evidence", () => {
+  const unauthorized = selectRoute(base({ requirements: { billing: "any", authorizedDomains: ["anthropic"] } }));
+  assert.equal(gateOf(unauthorized, "billing-domain").status, "fail");
+  const noDomain = selectRoute(base({ rows: [row({ domain: "UNKNOWN", route: "" })] }));
+  assert.equal(gateOf(noDomain, "billing-domain").status, "unknown");
+  const free = selectRoute(base({ rows: [row({ price: "$0.00/$0.00" })], requirements: { billing: "free" } }));
+  assert.equal(gateOf(free, "billing-domain").status, "pass");
+  const pricedAsFree = selectRoute(base({ requirements: { billing: "free" } }));
+  assert.equal(gateOf(pricedAsFree, "billing-domain").status, "fail");
+  const noPriceFree = selectRoute(base({ rows: [row({ price: "—" })], requirements: { billing: "free" } }));
+  assert.equal(gateOf(noPriceFree, "billing-domain").status, "unknown");
+  const api = selectRoute(base({ requirements: { billing: "api" }, quotaEvidenceByDomain: {} }));
+  assert.equal(gateOf(api, "billing-domain").status, "pass");
+  const freeAsApi = selectRoute(base({ rows: [row({ price: "$0.00/$0.00", plan: "none" })], requirements: { billing: "api" }, quotaEvidenceByDomain: {} }));
+  assert.equal(gateOf(freeAsApi, "billing-domain").status, "fail");
+  const subAsApi = selectRoute(base({ rows: [row({ plan: "plus", price: "—" })], requirements: { billing: "api" }, quotaEvidenceByDomain: {} }));
+  assert.equal(gateOf(subAsApi, "billing-domain").status, "fail");
+});
+
+test("gate 6 entitlement: subscription without a detected plan is unknown, explicit none fails, detected plan passes", () => {
+  const req = { billing: "subscription" };
+  const noPlan = selectRoute(base({ requirements: req }));
+  assert.equal(gateOf(noPlan, "entitlement").status, "unknown");
+  assert.equal(noPlan.status, "unknown");
+  const none = selectRoute(base({ rows: [row({ plan: "none" })], requirements: req }));
+  assert.equal(gateOf(none, "entitlement").status, "fail");
+  const viaCtx = selectRoute(base({ requirements: req, plans: { "opencode-go": "pro" } }));
+  assert.equal(gateOf(viaCtx, "entitlement").status, "pass");
+  assert.equal(viaCtx.status, "selected");
+  const notDemanded = selectRoute(base());
+  assert.equal(gateOf(notDemanded, "entitlement").status, "pass");
+});
+
+test("gate 7 quota: exhausted blocks paid routes too, stale blocks, same-operation fresh remaining>0 passes", () => {
+  const exhaustedApi = selectRoute(base({
+    requirements: { billing: "api" },
+    quotaEvidenceByDomain: { "opencode-go": { remaining: 0, acquiredInThisOperation: true } },
+  }));
+  assert.equal(gateOf(exhaustedApi, "quota-policy").status, "fail");
+  assert.match(gateOf(exhaustedApi, "quota-policy").evidence, /quota-exhausted/);
+  assert.equal(exhaustedApi.status, "unavailable");
+  const exhaustedFlag = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { exhausted: true } } }));
+  assert.equal(gateOf(exhaustedFlag, "quota-policy").status, "fail");
+  // A usable remaining figure from a stale capture is unknown, never pass.
+  const stale = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 500, capturedAt: "2026-11-22", reusableForRouting: false } }, quotaFreshThisOperation: true }));
+  assert.equal(gateOf(stale, "quota-policy").status, "unknown");
+  // An explicit fresh:false entry is stale even under the top-level flag.
+  const markedStale = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 500, fresh: false } }, quotaFreshThisOperation: true }));
+  assert.equal(gateOf(markedStale, "quota-policy").status, "unknown");
+  assert.equal(stale.status, "unknown");
+  // Same-operation fresh with remaining>0 passes, via flag or entry marker.
+  const viaFlag = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 500, capturedAt: "2026-11-22" } }, quotaFreshThisOperation: true }));
+  assert.equal(gateOf(viaFlag, "quota-policy").status, "pass");
+  assert.equal(viaFlag.status, "selected");
+  const viaEntry = selectRoute(base());
+  assert.equal(gateOf(viaEntry, "quota-policy").status, "pass");
+});
+
+test("gate 7 quota: opaque entry without this-operation re-probe is unknown; api with no entry passes; costEquivUsd passes through untouched", () => {
+  const opaque = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { kind: "opaque" } } }));
+  assert.equal(gateOf(opaque, "quota-policy").status, "unknown");
+  const noEntry = selectRoute(base({ quotaEvidenceByDomain: {} }));
+  assert.equal(gateOf(noEntry, "quota-policy").status, "unknown");
+  const apiNoEntry = selectRoute(base({ requirements: { billing: "api" }, quotaEvidenceByDomain: {} }));
+  assert.equal(gateOf(apiNoEntry, "quota-policy").status, "pass");
+  const withCost = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 10, acquiredInThisOperation: true, costEquivUsd: 1.25 } } }));
+  assert.equal(withCost.status, "selected");
+  assert.equal(withCost.explanation.quotaEvidence.costEquivUsd, 1.25);
+  assert.equal(withCost.explanation.quotaEvidence.remaining, 10);
+});
+
+test("gate 8 health: explicit error markers fail, absent field is unknown (documented), explicit ok passes", () => {
+  const errored = selectRoute(base({ rows: [row({ health: undefined, error: "boom" })] }));
+  assert.equal(gateOf(errored, "runtime-health").status, "fail");
+  const deadFlag = selectRoute(base({ rows: [row({ health: undefined, flags: "dead account" })] }));
+  assert.equal(gateOf(deadFlag, "runtime-health").status, "fail");
+  // A plain matrix row (no health field at all) is unknown here, so it cannot auto-select.
+  const plain = row(); delete plain.health;
+  const noField = selectRoute(base({ rows: [plain] }));
+  assert.equal(gateOf(noField, "runtime-health").status, "unknown");
+  assert.equal(noField.status, "unknown");
+  // 'not ready' must not substring-match its way to healthy.
+  const notReady = selectRoute(base({ rows: [row({ health: "not ready" })] }));
+  assert.equal(gateOf(notReady, "runtime-health").status, "unknown");
+});
+
+test("primaryReason is the first non-pass gate in declared order", () => {
+  const r = selectRoute(base({
+    rows: [row({ price: "—" })],
+    requirements: { billing: "free" },
+    provenance: STALE_LISTING,
+  }));
+  assert.equal(r.rejected[0].primaryReason.startsWith("runtime-listing: unknown"), true);
+});
+
+test("pin precedence: a pin failing gates 3+ is still reported pinned/selected-by-pin with gates shown", () => {
+  const pinned = row({ role: "reviewer", route: "slow/route", domain: "slow", price: "—" });
+  // identity/listing pass (listing is global provenance), billing/quota fail.
+  const r = selectRoute(base({
+    rows: [pinned, row({ role: "developer" })],
+    role: "reviewer",
+    pins: { reviewer: "slow/route" },
+    requirements: { billing: "free" },
+  }));
+  assert.equal(r.status, "pinned");
+  assert.equal(r.selected.route, "slow/route");
+  assert.equal(r.selectedByPin, true);
+  assert.match(r.pinNotice, /explicit pin overrides gates/);
+  assert.ok(r.candidates[0].gates.some((g) => g.status !== "pass"));
+});
+
+test("pin safety override: a pin failing identity or runtime-listing is rejected, status unknown, nothing selected", () => {
+  const badIdentity = selectRoute(base({
+    rows: [row({ role: "reviewer", route: "" })],
+    role: "reviewer",
+    pins: { reviewer: "" },
+  }));
+  assert.equal(badIdentity.status, "unknown");
+  assert.equal(badIdentity.selected, null);
+  assert.equal(badIdentity.selectedByPin, false);
+  assert.equal(badIdentity.pinRejected.gate, "identity");
+  const staleListing = selectRoute(base({
+    rows: [row({ role: "reviewer" })],
+    role: "reviewer",
+    pins: { reviewer: row().route },
+    provenance: STALE_LISTING,
+  }));
+  assert.equal(staleListing.status, "unknown");
+  assert.equal(staleListing.selected, null);
+  assert.equal(staleListing.pinRejected.gate, "runtime-listing");
+});
+
+test("absent pin: reported as pinNotice, never emitted, selection proceeds from rows", () => {
+  const r = selectRoute(base({ role: "reviewer", rows: [row({ role: "reviewer" })], pins: { reviewer: "ghost/route" } }));
+  assert.equal(r.status, "selected");
+  assert.equal(r.selected.route, row().route);
+  assert.match(r.pinNotice, /not present in matrix rows; it is not emitted/);
+  assert.equal(JSON.stringify(r.selected).includes("ghost/route"), false);
+});
+
+test("ranking: quality axis follows matrix order by design (permuting rows permutes the pick)", () => {
+  const a = row({ role: "a", route: "p/aaa" });
+  const b = row({ role: "b", route: "p/bbb" });
+  const quota = { "opencode-go": { remaining: 500, acquiredInThisOperation: true }, p: { remaining: 500, acquiredInThisOperation: true } };
+  const ab = selectRoute(base({ rows: [a, b], quotaEvidenceByDomain: quota }));
+  const ba = selectRoute(base({ rows: [b, a], quotaEvidenceByDomain: quota }));
+  assert.equal(ab.selected.route, "p/aaa");
+  assert.equal(ba.selected.route, "p/bbb");
+});
+
+test("ranking: priority axes are lexicographic (no composite), missing values sort last, tie-break is route then model", () => {
+  const slowCheap = row({ role: "a", route: "p/slow", domain: "p", tps: 10, price: "$0.01/$0.01", contextWindow: 200000 });
+  const fastExpensive = row({ role: "b", route: "p/fast", domain: "p", tps: 500, price: "$9.00/$9.00", contextWindow: 200000 });
+  const quota = { p: { remaining: 5, acquiredInThisOperation: true } };
+  // speed first: fast wins despite 900x price -- axis order dominates, no composite.
+  const bySpeed = selectRoute(base({ rows: [slowCheap, fastExpensive], quotaEvidenceByDomain: quota, priority: ["speed", "cost"] }));
+  assert.equal(bySpeed.selected.route, "p/fast");
+  assert.deepEqual(bySpeed.eligible.map((c) => c.route), ["p/fast", "p/slow"]);
+  // cost first: cheap wins despite far lower speed.
+  const byCost = selectRoute(base({ rows: [slowCheap, fastExpensive], quotaEvidenceByDomain: quota, priority: ["cost", "speed"] }));
+  assert.equal(byCost.selected.route, "p/slow");
+  // permuting input rows does not change a non-quality pick.
+  const permuted = selectRoute(base({ rows: [fastExpensive, slowCheap], quotaEvidenceByDomain: quota, priority: ["speed", "cost"] }));
+  assert.equal(permuted.selected.route, "p/fast");
+  // missing tps sorts last on the speed axis but the row can still win on cost-first.
+  const noTps = row({ role: "c", route: "p/notps", domain: "p", tps: "—", price: "$0.01/$0.01" });
+  const speedLast = selectRoute(base({ rows: [noTps, slowCheap], quotaEvidenceByDomain: quota, priority: ["speed"] }));
+  assert.equal(speedLast.selected.route, "p/slow");
+  // deterministic tie-break: equal axis values -> route asc, then model asc.
+  const z = row({ role: "z", route: "p/zzz", domain: "p", tps: 100 });
+  const a2 = row({ role: "a", route: "p/aaa", domain: "p", tps: 100 });
+  const tie = selectRoute(base({ rows: [z, a2], quotaEvidenceByDomain: quota, priority: ["speed"] }));
+  assert.equal(tie.selected.route, "p/aaa");
+  const tiePermuted = selectRoute(base({ rows: [a2, z], quotaEvidenceByDomain: quota, priority: ["speed"] }));
+  assert.equal(tiePermuted.selected.route, "p/aaa");
+});
+
+test("ranking: context and quotaPreservation axes use emitted evidence only", () => {
+  const small = row({ role: "a", route: "p/small", domain: "p", contextWindow: 100000 });
+  const big = row({ role: "b", route: "p/big", domain: "p", contextWindow: 900000 });
+  const quota = {
+    p: { remaining: 5, acquiredInThisOperation: true },
+  };
+  const byContext = selectRoute(base({ rows: [small, big], quotaEvidenceByDomain: quota, priority: ["context"] }));
+  assert.equal(byContext.selected.route, "p/big");
+  const rich = row({ role: "c", route: "p/rich", domain: "opencode-go" });
+  const poor = row({ role: "d", route: "p/poor", domain: "p" });
+  const byQuota = selectRoute(base({
+    rows: [poor, rich],
+    quotaEvidenceByDomain: { p: { remaining: 5, acquiredInThisOperation: true }, "opencode-go": { remaining: 999, acquiredInThisOperation: true } },
+    priority: ["quotaPreservation"],
+  }));
+  assert.equal(byQuota.selected.route, "p/rich");
+});
+
+test("intent gates compose after gates 1-8 using fit-intents semantics (unknown intent throws)", () => {
+  const slow = row({ tps: 10 });
+  const r = selectRoute(base({ rows: [slow], intent: "fast-routine" }));
+  assert.deepEqual(names(r).slice(0, 8), GATE_ORDER);
+  assert.equal(names(r).at(-1), "speed");
+  assert.equal(gateOf(r, "speed").status, "fail");
+  assert.equal(r.status, "unavailable");
+  const ok = selectRoute(base({ intent: "balanced-development" }));
+  assert.equal(ok.status, "selected");
+  assert.throws(() => selectRoute(base({ intent: "bogus" })), /unknown intent: bogus/);
+  assert.throws(() => selectRoute(base({ requirements: { billing: "bogus" } })), /unknown billing: bogus/);
+  assert.throws(() => selectRoute(base({ priority: ["bogus"] })), /unknown priority axis: bogus/);
+});
+
+test("no route is invented: selected is always one of the input rows; empty rows are unavailable", () => {
+  const rows = [row({ role: "a", route: "p/a", domain: "p" }), row({ role: "b", route: "p/b", domain: "p" })];
+  const r = selectRoute(base({ rows, quotaEvidenceByDomain: { p: { remaining: 1, acquiredInThisOperation: true } } }));
+  assert.ok(rows.includes(r.selected));
+  const empty = selectRoute(base({ rows: [] }));
+  assert.equal(empty.status, "unavailable");
+  assert.equal(empty.selected, null);
+  assert.match(empty.fallback, /^none/);
+});
+
+test("explanation carries effort/context/output/availability/quota/performance/billingDomain of the selected row", () => {
+  const r = selectRoute(base({
+    rows: [row({ maxOut: "128K" })],
+    requirements: { billing: "any", minContextTokens: 200000, minOutputTokens: 32000 },
+    contextWindows: { [row().route]: 1000000 },
+  }));
+  assert.equal(r.explanation.effort, "high");
+  assert.match(r.explanation.contextEligibility, /context 1000000 >= 200000/);
+  assert.match(r.explanation.availabilityEvidence, /reusableForRouting=true/);
+  assert.equal(r.explanation.billingDomain, "opencode-go");
+  assert.equal(r.explanation.performanceEvidence.tps, 182.1);
+});
+
+// --- registry wiring (fake exec distinguishing matrix.mjs / quota.mjs) ---
+
+function fakeExec({ rows, quotaDoc }) {
+  const calls = [];
+  const execImpl = (file, args) => {
+    calls.push({ file, args });
+    const script = String(args[0]);
+    const doc = script.endsWith("quota.mjs") ? quotaDoc : { evidence: "fixture", capturedAt: "2026-12-10", rows };
+    return { status: 0, stdout: JSON.stringify(doc) };
+  };
+  return { calls, execImpl };
+}
+const collector = () => {
+  const out = []; const err = [];
+  return { out, err, deps: { writeOut: (t) => out.push(t), writeErr: (t) => err.push(t) } };
+};
+const fitSelect = () => COMMANDS.find((c) => c.name === "fit select");
+// The handlers' own snapshot seam: fresh listing provenance + ctx windows.
+const selectDeps = (execImpl, extra = {}) => ({
+  execImpl,
+  pins: {},
+  provenance: FRESH_LISTING,
+  contextWindows: {},
+  capabilitiesByRoute: {},
+  getSnapshot: async () => ({ inventory: { modelsMetadata: {} } }),
+  ...extra,
+});
+// A quota doc in today's real schema: no remaining/exhausted field anywhere.
+const liveLikeQuota = {
+  capturedAt: "2026-11-22",
+  domains: { "opencode-go": { kind: "dollar-metered", plan: "unknown" } },
+  roles: [{ domain: "opencode-go", allowance: { kind: "dollar-metered", monthlyUsd: 100 } }],
+};
+const freshQuota = {
+  capturedAt: "2026-11-22",
+  domains: { "opencode-go": { kind: "dollar-metered", plan: "unknown", remaining: 42 } },
+  roles: [],
+};
+
+test("registry: fit select spawns matrix and quota once each, maps only emitted quota fields, exits 0", async () => {
+  const fake = fakeExec({ rows: [row()], quotaDoc: liveLikeQuota });
+  const c = collector();
+  const code = await runCommand({
+    command: fitSelect(), args: ["--intent", "balanced-development"], json: true,
+    deps: { ...c.deps, ...selectDeps(fake.execImpl) },
+  });
+  assert.equal(code, 0);
+  assert.equal(fake.calls.filter((x) => String(x.args[0]).endsWith("matrix.mjs")).length, 1);
+  assert.equal(fake.calls.filter((x) => String(x.args[0]).endsWith("quota.mjs")).length, 1);
+  const parsed = JSON.parse(c.out.join(""));
+  // Live quota schema emits no remaining: gate 7 and gate 8 (no health field
+  // on a plain matrix row would also block) keep this unknown, never invented.
+  assert.equal(parsed.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
+});
+
+test("registry: fit select with emitted remaining (same-operation spawn) selects; human output shows sections", async () => {
+  const payloadRow = row({ health: "ok" });
+  const fake = fakeExec({ rows: [payloadRow], quotaDoc: freshQuota });
+  const c = collector();
+  const code = await runCommand({
+    command: fitSelect(), args: ["--min-context", "1000"],
+    deps: { ...c.deps, ...selectDeps(fake.execImpl, { contextWindows: { [payloadRow.route]: 1000000 } }) },
+  });
+  assert.equal(code, 0);
+  const text = c.out.join("");
+  for (const section of ["Selected", "Why", "Gates", "Rejected alternatives", "Fallback", "Pin notice", "Explanation"]) assert.match(text, new RegExp(section), section);
+  assert.match(text, /status=selected/);
+});
+
+test("registry: bogus billing/intent/floor exit 2 without spawning", async () => {
+  for (const args of [["--billing", "bogus"], ["--intent", "bogus"], ["--min-context", "abc"], ["--min-output", "-5"]]) {
+    const fake = fakeExec({ rows: [row()], quotaDoc: liveLikeQuota });
+    const c = collector();
+    const code = await runCommand({ command: fitSelect(), args, deps: { ...c.deps, ...selectDeps(fake.execImpl) } });
+    assert.equal(code, 2, args.join(" "));
+    assert.equal(fake.calls.length, 0, args.join(" "));
+  }
+});
+
+test("registry: delegate failure exits 1", async () => {
+  const execImpl = () => { const e = new Error("spawn failed"); e.status = 1; throw e; };
+  const c = collector();
+  const code = await runCommand({ command: fitSelect(), args: [], deps: { ...c.deps, ...selectDeps(execImpl) } });
+  assert.equal(code, 1);
+});
