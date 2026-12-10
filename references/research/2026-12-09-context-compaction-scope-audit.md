@@ -70,7 +70,7 @@ Effective trigger with the current overrides:
 
 | Override | Window | Reserve | Trigger (`window - reserve`) |
 | --- | --- | --- | --- |
-| `opencode-go/subq-savant-1.4-free` | 4194304 | 4200000 | **-5664** |
+| `opencode-go/subq-savant-1.4-free` | 4194304 | 4200000 | **-5696** |
 | `cliproxyapi/subq-savant-1.4-free` | 4194304 | 4194304 | **0** |
 | `cliproxyapi/go/subq-savant-1.4-free` | 4194304 | 4194304 | **0** |
 
