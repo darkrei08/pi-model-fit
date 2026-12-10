@@ -132,30 +132,46 @@ three overrides by hand would be reverted by the next `--apply` and is the wrong
 
 - rejects a generation budget that is not a positive finite number (`maxOut-invalid`) and treats
   it as unknown instead of leaking `NaN` into the reserve;
-- rejects `maxOut >= native` (`maxOut-not-below-native`) unless an independent fallback source is
-  strictly below the window, in which case it uses the fallback and records the resolution;
+- rejects `maxOut >= native` (`maxOut-not-below-native`). It uses the runtime budget only when
+  that budget is strictly below the window, and records the resolution; otherwise the row is
+  `valid: false`;
 - rejects a non-positive trigger or `reserve >= native` (`trigger-not-positive`) instead of
   returning `trigger=0`;
 - keeps the chosen budget and its source in the row, and marks the row `valid: false` when it
   cannot derive a safe reserve.
 
-`compareWithSettings` reports an invalid row as `unresolved` and never as `match`, `--apply` skips
-those rows and prints a remediation line, and `liveModels` supplies `pi --list-models` as an
-independent fallback when the gateway catalog claims the whole window (or omits the output limit).
+The runtime budget (`pi --list-models` through the inventory) is a second metadata source, not
+an independent one: the catalog and the runtime registry can both derive from the same upstream.
+The fallback is therefore only used when it is strictly below the window, and the provenance is
+kept in the row (`out=16400@pi --list-models`).
 
-Post-fix run from the branch worktree (`node scripts/context-policy.mjs --check`):
+`compareWithSettings` now distinguishes three states for a row without a derived reserve:
+
+- `invalid`: an installed override (or the global reserve) is at or above the native window, so
+  the runtime compacts on every turn;
+- `unresolved`: no usable reserve is installed either;
+- `not-applicable`: the route is non-generative (an embedder, recognised by route name because
+  the catalog has no capability field) and gets no generative compaction policy at all.
+
+`--apply` removes an active invalid override so the global reserve applies again, leaves valid
+overrides untouched, and is idempotent (a second run removes nothing). `--check` exits 1 while an
+invalid active override remains.
+
+Post-fix run from the branch worktree (`node scripts/context-policy.mjs --check`, exit 1):
 
 ```
 cliproxyapi/subq-savant-1.4-free     native=4194304 out=16400@pi --list-models ceiling=276000 trigger=276000 reserve=3918304  settings=4194304 drift
 cliproxyapi/go/subq-savant-1.4-free  native=4194304 out=16400@pi --list-models ceiling=276000 trigger=276000 reserve=3918304  settings=4194304 drift
-opencode-go/subq-savant-1.4-free     native=4200000 out=4200000@pi --list-models  UNRESOLVED maxOut-not-below-native  settings=4200000 unresolved
-check   16 model overrides differ from the policy (advisory), 8 unresolved
+opencode-go/subq-savant-1.4-free     native=4200000 out=4200000@pi --list-models  UNRESOLVED maxOut-not-below-native  settings=4200000 invalid
+cliproxyapi/gemini-embedding-2       native=8192  N/A non-generative  settings=16384 not-applicable
+check   12 model overrides differ from the policy (advisory), 0 unresolved, 4 invalid active
 ```
 
-The cliproxyapi rows now derive the intended 276K trigger from the runtime's 16400 budget; the
-opencode-go row stays unresolved because both sources report the whole window. The other
-unresolved rows are embedders (`trigger-not-positive`) and `opencode-go/grok-4.7`, `kimi-k3`,
-`kimi-k3.1-pro`, whose runtime output limit equals the window. Tests: 12/12 in
+The cliproxyapi rows derive the intended 276K trigger from the runtime's 16400 budget. The four
+invalid rows are `opencode-go/subq-savant-1.4-free`, `grok-4.7`, `kimi-k3` and `kimi-k3.1-pro`,
+where both sources report the whole window; `--apply` removes their overrides and the global
+reserve (16384) applies, which restores a very late trigger instead of a zero one. The 8 embedder
+routes are reported N/A and keep their installed overrides. Tests: 15/15 in
 `scripts/context-policy.test.mjs`.
 
 ## Findings
@@ -165,16 +181,23 @@ unresolved rows are embedders (`trigger-not-positive`) and `opencode-go/grok-4.7
    in `deriveForModel` now rejects that metadata instead of deriving it silently.
 2. Fixed for `cliproxyapi` (2 routes) via the runtime fallback budget; still open for
    `opencode-go/subq-savant-1.4-free` and for `opencode-go/grok-4.7`, `kimi-k3`,
-   `kimi-k3.1-pro`, where no source reports an output limit below the window.
+   `kimi-k3.1-pro`, where no source reports an output limit below the window. `--apply` removes
+   those overrides, so the residual risk is an overflow on a very large output rather than
+   compaction on every turn; the runtime rejects such a request loudly.
 3. The herdr context-window policy is unenforced and currently failing validation; subq is
    absent from its `modelWindows`.
 4. Root and child sessions share one compaction configuration; there is no scope resolution
    to audit beyond "global applies everywhere".
 5. Catalog disagreement on subq `maxTokens` (16384 vs 4194304) is resolved in favor of the
-   catalog's vendor claim being unusable at the window, with the runtime value as fallback.
+   catalog's vendor claim being unusable at the window, with the runtime value as fallback only
+   when it is strictly below the window.
+6. Embedder routes receive no generative compaction policy. This is decided from the route name,
+   since no metadata source exposes a capability field.
 
 ## Not verified
 
 - Actual served context window and max output for subq at each provider (metadata only).
 - Whether compaction on every turn was observed in a live session, versus inferred from the
   formula (the formula is exact and the trigger is negative/zero).
+- The real output limit of the four `opencode-go` routes. Removing their overrides avoids the
+  compaction storm but does not prove the global reserve is enough for their output.

@@ -72,6 +72,12 @@ export function deriveForModel({ native, maxOut = null, maxOutSource = null, fal
 export function deriveContextPolicy({ policy, models }) {
   const rows = [];
   for (const model of models) {
+    // The catalog has no capability field: a non-generative route is recognised
+    // by the vendor's own name. It gets no compaction policy at all.
+    if (model.nonGenerative) {
+      rows.push({ route: model.route, native: model.context ?? null, applicable: false, valid: false, issues: [{ code: "non-generative" }] });
+      continue;
+    }
     const derived = deriveForModel({
       native: model.context,
       maxOut: model.maxOut,
@@ -85,6 +91,12 @@ export function deriveContextPolicy({ policy, models }) {
   return rows;
 }
 
+// An override at or above the native window leaves a zero trigger: the runtime
+// compacts on every turn. Such a policy is invalid, not merely unresolved.
+export function isInvalidActive(row, reserve) {
+  return row.valid === false && row.applicable !== false && reserve != null && row.native > 0 && reserve >= row.native;
+}
+
 // The installed settings carry one reserve per model; a missing override uses
 // the global reserve. Compare, never write.
 export function compareWithSettings(rows, settings) {
@@ -93,10 +105,13 @@ export function compareWithSettings(rows, settings) {
   const overrides = compaction.modelOverrides ?? {};
   return rows.map((row) => {
     const current = overrides[row.route]?.reserveTokens ?? globalReserve;
+    if (row.applicable === false) {
+      return { route: row.route, expected: null, current, state: "not-applicable", reason: "non-generative" };
+    }
     // An invalid row has no expected reserve: never report it as matching,
     // even when the installed override happens to equal the native window.
     if (row.valid === false) {
-      return { route: row.route, expected: null, current, state: "unresolved", reason: row.issues?.[0]?.code ?? "invalid-metadata" };
+      return { route: row.route, expected: null, current, state: isInvalidActive(row, current) ? "invalid" : "unresolved", reason: row.issues?.[0]?.code ?? "invalid-metadata" };
     }
     const state = current == null ? "unknown" : current === row.reserve ? "match" : "drift";
     return { route: row.route, expected: row.reserve, current, state };
@@ -109,7 +124,12 @@ export function renderCompaction(rows, current) {
   const compaction = { ...(current?.compaction ?? {}) };
   const overrides = { ...(compaction.modelOverrides ?? {}) };
   for (const row of rows) {
-    if (row.valid === false) continue;
+    if (row.valid === false) {
+      // Drop an active invalid override so the global reserve applies again;
+      // a valid override is never touched, and a second run removes nothing.
+      if (isInvalidActive(row, overrides[row.route]?.reserveTokens)) delete overrides[row.route];
+      continue;
+    }
     overrides[row.route] = { ...(overrides[row.route] ?? {}), reserveTokens: row.reserve };
   }
   return { ...compaction, modelOverrides: overrides };
@@ -133,11 +153,12 @@ function newestCatalog(root = ROOT) {
 function liveModels() {
   const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
   const exact = new Map(newestCatalog().map((row) => [row.route, row]));
-  return Object.entries(inventory.modelsMetadata ?? {}).map(([route, meta]) => {
+  const models = Object.entries(inventory.modelsMetadata ?? {}).map(([route, meta]) => {
     const catalog = exact.get(route);
-    // The inventory is the runtime's view (rounded suffixes) and a second,
-    // independent source for the generation budget when the catalog's vendor
-    // claim is not below the window.
+    // The inventory is the runtime's view (rounded suffixes) and a second
+    // metadata source for the generation budget when the catalog's vendor
+    // claim is not below the window. It is not vendor-independent: the runtime
+    // registry and the catalog can both derive from the same upstream.
     const runtimeMaxOut = parseCount(meta.maxOut);
     const runtimeSource = runtimeMaxOut == null ? null : "pi --list-models";
     if (!catalog) return { route, context: parseCount(meta.context), maxOut: runtimeMaxOut, maxOutSource: runtimeSource };
@@ -151,6 +172,8 @@ function liveModels() {
       fallbackMaxOutSource: runtimeSource,
     };
   }).filter((model) => model.context);
+  for (const model of models) model.nonGenerative = /(^|[-_/])embedding([-_/]|$)/i.test(model.route);
+  return models;
 }
 
 function remediation(route) {
@@ -176,9 +199,12 @@ function main() {
     const current = JSON.parse(readFileSync(options.settings, "utf8"));
     const backup = `${options.settings}.bak-context-policy-${new Date().toISOString().replace(/[:.]/g, "")}`;
     writeFileSync(backup, JSON.stringify(current, null, 2) + "\n");
+    const before = current.compaction?.modelOverrides ?? {};
+    const removed = rows.filter((row) => isInvalidActive(row, before[row.route]?.reserveTokens)).map((row) => row.route);
     writeFileSync(options.settings, JSON.stringify({ ...current, compaction: renderCompaction(rows, current) }, null, 2) + "\n");
-    const unresolved = rows.filter((row) => row.valid === false);
-    console.log(`applied  ${rows.length - unresolved.length} model overrides; ${unresolved.length} unresolved left untouched; backup ${backup}`);
+    const unresolved = rows.filter((row) => row.valid === false && row.applicable !== false);
+    console.log(`applied  ${rows.length - rows.filter((row) => row.valid === false).length} model overrides; ${removed.length} invalid overrides removed; ${unresolved.length} unresolved left untouched; backup ${backup}`);
+    for (const route of removed) console.log(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
     for (const row of unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
   }
   if (options.json) {
@@ -190,15 +216,23 @@ function main() {
     const check = checked.find((item) => item.route === row.route);
     const suffix = check ? `  settings=${check.current ?? "null"} ${check.state}` : "";
     const provenance = `out=${row.maxOut ?? "unknown"}@${row.maxOutSource ?? "unknown"}`;
+    if (row.applicable === false) {
+      console.log(`${row.route}  native=${row.native}  N/A non-generative${suffix}`);
+      continue;
+    }
     if (row.valid === false) {
       console.log(`${row.route}  native=${row.native} ${provenance}  UNRESOLVED ${row.issues?.[0]?.code ?? "invalid-metadata"}${suffix}`);
       continue;
     }
     console.log(`${row.route}  native=${row.native} ${provenance} ceiling=${row.ceiling} trigger=${row.trigger} reserve=${row.reserve}${suffix}`);
   }
-  const drift = checked.filter((item) => item.state !== "match");
+  const drift = checked.filter((item) => item.state !== "match" && item.state !== "not-applicable");
   const unresolved = checked.filter((item) => item.state === "unresolved");
-  if (options.check) console.log(`check   ${drift.length} model overrides differ from the policy (advisory), ${unresolved.length} unresolved`);
+  const invalid = checked.filter((item) => item.state === "invalid");
+  if (options.check) {
+    console.log(`check   ${drift.length} model overrides differ from the policy (advisory), ${unresolved.length} unresolved, ${invalid.length} invalid active`);
+    if (invalid.length) process.exitCode = 1;
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

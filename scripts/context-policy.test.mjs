@@ -74,7 +74,7 @@ test("rejects a generation budget that is not below the native window", () => {
   }
 });
 
-test("uses an independent runtime budget when the catalog claim is the whole window", () => {
+test("uses the runtime registry budget when the catalog claim is the whole window", () => {
   const row = deriveForModel({
     native: 4194304, maxOut: 4194304, maxOutSource: "gateway-catalog",
     fallbackMaxOut: 16400, fallbackMaxOutSource: "pi --list-models", policy,
@@ -114,11 +114,46 @@ test("never returns a zero or negative trigger", () => {
 
 test("unresolved rows never match the settings and are never written", () => {
   const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
-  const settings = { compaction: { modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } };
+  const settings = { compaction: { modelOverrides: { "x/bad": { reserveTokens: 1000 } } } };
   const checked = compareWithSettings(rows, settings);
   assert.equal(checked[0].state, "unresolved");
   assert.equal(checked[0].expected, null);
-  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["x/bad"], { reserveTokens: 4194304 });
+  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["x/bad"], { reserveTokens: 1000 });
+});
+
+test("flags an active override at or above the native window as invalid and removes it", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
+  const settings = { compaction: { reserveTokens: 16384, keepRecentTokens: 20000, modelOverrides: { "x/keep": { reserveTokens: 1 }, "x/bad": { reserveTokens: 4194304, note: "gone" } } } };
+  const checked = compareWithSettings(rows, settings);
+  assert.equal(checked[0].state, "invalid");
+  const rendered = renderCompaction(rows, settings);
+  assert.equal(rendered.modelOverrides["x/bad"], undefined);
+  assert.equal(rendered.reserveTokens, 16384);
+  assert.equal(rendered.keepRecentTokens, 20000);
+  assert.deepEqual(rendered.modelOverrides["x/keep"], { reserveTokens: 1 });
+});
+
+test("gives a non-generative route no compaction policy", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "cliproxyapi/gemini-embedding-2", context: 8192, nonGenerative: true }] });
+  assert.equal(rows[0].applicable, false);
+  assert.equal(rows[0].valid, false);
+  const settings = { compaction: { reserveTokens: 16384, modelOverrides: { "cliproxyapi/gemini-embedding-2": { reserveTokens: 16384 } } } };
+  assert.equal(compareWithSettings(rows, settings)[0].state, "not-applicable");
+  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["cliproxyapi/gemini-embedding-2"], { reserveTokens: 16384 });
+});
+
+test("apply is idempotent and leaves no active invalid override", () => {
+  const rows = deriveContextPolicy({
+    policy,
+    models: [{ route: "x/ok", context: 1000000, maxOut: 128000 }, { route: "x/bad", context: 4194304, maxOut: 4194304 }],
+  });
+  const current = { compaction: { reserveTokens: 16384, modelOverrides: { "x/ok": { reserveTokens: 1 }, "x/bad": { reserveTokens: 4194304 } } } };
+  const once = renderCompaction(rows, current);
+  const twice = renderCompaction(rows, { compaction: once });
+  assert.deepEqual(twice, once);
+  const checked = compareWithSettings(rows, { compaction: once });
+  assert.deepEqual(checked.map((row) => row.state), ["match", "unresolved"]);
+  assert.ok(checked.every((row) => row.state !== "invalid"));
 });
 
 test("compares the derived reserve with the installed settings without writing", () => {
