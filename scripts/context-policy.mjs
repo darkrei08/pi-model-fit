@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Derive the context-budget policy once and check every runtime copy against it.
 // The policy lives in references/threshold-policy.json; this script never compacts.
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withFileLock, readSettingsConfig } from "./lib/runtime-refresh.mjs";
 import { atomicWriteJson } from "./preflight.mjs";
+import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -243,9 +243,9 @@ export function modelsFromInventory(inventory) {
   return models;
 }
 
-function liveModels() {
+async function liveModels() {
   try {
-    const inventory = JSON.parse(execFileSync(process.execPath, [join(ROOT, "scripts", "inventory.mjs"), "--json"], { encoding: "utf8" }));
+    const { inventory } = await getInventorySnapshot();
     return { status: "ok", models: modelsFromInventory(inventory) };
   } catch (error) {
     const detail = String(error?.stderr || error?.message || error).trim().split(/\r?\n/).at(-1);
@@ -296,7 +296,7 @@ async function main() {
   } catch (error) {
     return fail("policy-invalid", error.message);
   }
-  const inventory = liveModels();
+  const inventory = await liveModels();
   if (inventory.status !== "ok") return fail("inventory-failed", inventory.reason);
   const rows = deriveContextPolicy({ policy, models: inventory.models });
   // An empty or unusable inventory is not a pass: nothing was verified.
