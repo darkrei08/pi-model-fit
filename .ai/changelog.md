@@ -3,6 +3,18 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - Context-policy hardening: installed reserve, atomic apply, one metadata source, local cap
+
+Five reviewed work units on `dev` (`d22806e`, `7fd7271`, `9b91b7f`, `27e77c8`, `3717890`) plus ADR `0006`:
+
+- The installed reserve is judged on its own, so a valid derived row with an override at the window is `invalid`, not drift, and `--check` exits 1. Negative, zero, non-finite and non-numeric reserves are invalid too.
+- `--apply` is a locked atomic transaction reusing `withFileLock` and `atomicWriteJson`: read under the lock, validate, back up, replace, keep the file mode, never replace a malformed file. An invalid override loses only its `reserveTokens`, not the operator's other fields.
+- The policy reads the runtime inventory alone. The dated gateway catalog is excluded from the npm package, so preferring it made a source checkout and an installed package derive different reserves (12 vs 42 advisories). Exactness is not restored by a second source: see `references/research/2026-12-10-installed-package-policy-parity.md`.
+- Text and JSON share one verdict and one exit code (0 pass, 1 invalid active, 2 cannot evaluate); logs go to stderr in JSON mode; the apply output distinguishes pre- and post-apply state.
+- A generation claim at or above its own window is capped locally at `window - targetTrigger` with `provenance: local-operational-cap`, so the 276K prompt ceiling is enforced and the claim is recorded rather than believed. `unresolved` now means only an unreadable native window.
+
+What to know next time: the displayed window is rounded (`1M` for 1000000, `1.0M` for 1048576), so an installed reserve for a 1M route yields a runtime trigger of 324576, above the 300K operational ceiling. The reserve cannot close that gap where the window is inexact, and the installed `@sting8k/pi-vcc` 0.13.1 exposes no absolute prompt cap; `threshold-policy.json` still cites one from a different package scope. Enforcing the ceiling absolutely needs a pi-vcc capability or an exact normalized artifact, and the latter waits on the #62 redistribution decision.
+
 ## 2026-12-08 — Map 66 complete: effort intelligence contract
 
 Wayfinder map #66 closed all 24 child tickets. The deliverable is a contract, not settings: eight research notes under `references/research/2026-12-08-*.md` plus `scripts/rank-check.mjs`, covering comparison rows and forbidden comparisons (#82), the four-level confidence scale (#83), nine task classes (#84), effective token capacity and the 80% hard stop (#85), adaptive effort escalation (#86), pre-execution token estimation (#87), the 13-field role capability schema (#88), pricing and plan source precedence with 18 unpublishable fields (#89), and the deterministic recommendation algorithm (#90).
