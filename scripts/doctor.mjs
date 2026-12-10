@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import net from "node:net";
 import { promisify } from "node:util";
 import { truncate, wrapWords, terminalWidth } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const exec = promisify(execFile);
 const timeoutMs = 2_000;
@@ -272,7 +273,7 @@ function parseArgs(args) {
   return options;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const options = parseArgs(process.argv.slice(2));
     const { results, verdict } = await runDoctor(options);

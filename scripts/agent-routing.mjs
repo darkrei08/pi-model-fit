@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fitTable, terminalWidth } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const EFFORT = /:(off|minimal|low|medium|high|xhigh|max)$/;
 const ORCHESTRATOR_KEY = "orchestrator";
@@ -294,4 +295,4 @@ function main() {
   }, null, 1));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isEntrypoint(import.meta.url)) main();

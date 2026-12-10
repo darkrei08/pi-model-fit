@@ -2,6 +2,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const requiredResources = [
@@ -74,7 +75,7 @@ export function validatePackage(rootDirectory = root) {
   return errors;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   const errors = validatePackage();
   if (errors.length > 0) {
     console.error(["Package metadata check failed:", ...errors.map((error) => `- ${error}`)].join("\n"));

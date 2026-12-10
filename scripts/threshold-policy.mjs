@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_PATH = join(ROOT, "references", "threshold-policy.json");
@@ -120,7 +121,7 @@ export function thresholdAdvisories(policy, rows = []) {
   return lines;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const path = thresholdPolicyPath(process.argv.slice(2), process.env);
     const policy = loadThresholdPolicy(path);

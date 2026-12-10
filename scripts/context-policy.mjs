@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withFileLock, readSettingsConfig } from "./lib/runtime-refresh.mjs";
 import { atomicWriteJson } from "./preflight.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SETTINGS = join(homedir(), ".pi", "agent", "settings.json");
@@ -371,4 +372,4 @@ async function main() {
   if (options.check || options.apply) out(`check   ${exitCode === 0 ? "PASS" : "FAIL"} exit=${exitCode}${exitCode === 1 ? " (an active reserve leaves no generation headroom)" : ""}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (isEntrypoint(import.meta.url)) await main();

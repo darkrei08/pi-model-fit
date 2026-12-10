@@ -90,6 +90,7 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
 }
 
 import { fitTable, terminalWidth, wrapWords } from "./lib/table.mjs";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const columns = [
   { key: "role", header: "Role", max: 20 },
@@ -123,7 +124,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const safePiDir = process.env.PI_CODING_AGENT_DIR ?? piDir;
     const inventory = JSON.parse(execFileSync("node", [join(root, "inventory.mjs")], {

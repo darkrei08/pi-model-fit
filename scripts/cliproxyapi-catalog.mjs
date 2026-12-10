@@ -2,6 +2,7 @@
 // Normalize the authenticated CLIProxyAPI model catalog across upstream provider families.
 // Catalog access is evidence of gateway visibility, not entitlement, inference, or quota.
 import { readFile } from "node:fs/promises";
+import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const DEFAULT_URL = process.env.CLIPROXYAPI_MODELS_URL ?? "";
 const DEFAULT_TOKEN_ENV = process.env.CLIPROXYAPI_TOKEN_ENV ?? "CLIPROXYAPI_TOKEN";
@@ -153,7 +154,7 @@ export async function run(args = process.argv.slice(2), env = process.env) {
   return output;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntrypoint(import.meta.url)) {
   try { await run(); }
   catch (error) { console.error(`CLIProxyAPI catalog failed: ${error instanceof Error ? error.message : "unknown error"}`); process.exitCode = 1; }
 }
