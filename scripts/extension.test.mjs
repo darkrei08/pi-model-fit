@@ -48,7 +48,7 @@ test("the extension registers the pi-model-fit command", async () => {
   const commands = [];
   const events = [];
   register({ registerCommand: (name) => { commands.push(name); }, on: (name) => { events.push(name); return () => {}; } });
-  assert.deepEqual(commands, ["pi-model-fit", "model-fit-apply"]);
+  assert.deepEqual(commands, ["pi-model-fit", "model-fit", "model-fit-apply"]);
   assert.deepEqual(events, ["session_start"]);
 });
 

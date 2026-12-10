@@ -52,7 +52,7 @@ Three kinds of evidence are never merged: a **catalog** listing, a **local measu
 
 | Command | What it does | Writes anything? |
 |---|---|---|
-| `/pi-model-fit` | Opens the menu (see below) | no |
+| `/pi-model-fit` (alias `/model-fit`) | Opens the menu (see below) | no |
 | `/model-fit-roles` | Role → route → effort → context/output → floor table, plus the subscription/allowance table | no |
 | `/model-fit-plan [domain]` | Which subscription pays for each route, what it publishes, which effort is allowed there, and what stays `UNKNOWN` | no |
 | `/model-fit-refresh [scope]` | Full refresh: toolchain doctor, preflight, catalogs, plan/quota, bounded market research through the documented source stack, then a dated report | the agent writes the dated report to the user reports dir by default (`PI_MODEL_FIT_REPORTS_DIR` or `<cache>/pi-model-fit/reports/<date>.md`; in a checkout an explicit `reports/<date>.md` is still accepted) and refreshes the reference JSON only where a real measurement was read |
@@ -69,6 +69,24 @@ The `/pi-model-fit` menu:
 5. **Cost sync: models.dev, LiteLLM, pi.dev** — `prices.mjs`: local price against the three public catalogs.
 6. **Research for a date** — asks for `YYYY-MM-DD`, then injects the refresh brief with that report date and the previous report of that date as baseline.
 7. **Latest report** — the newest dated report from the user reports dir (legacy package `reports/YYYY-MM-DD.md` as a read-only fallback), shown in full and paged in the panel.
+
+## Compatibility matrix
+
+Proven by `scripts/extension-compat.test.mjs` unless a row cites another suite. The `/model-fit` alias is registered because no prompt template or other registration uses that name (templates are `/model-fit-plan`, `/model-fit-refresh`, `/model-fit-roles`); it dispatches to the same handler as `/pi-model-fit`.
+
+| Context | Dashboard (`/pi-model-fit`, `/model-fit`) | Apply (`/model-fit-apply`) | CLI bin (`model-fit`) | Evidence |
+|---|---|---|---|---|
+| Interactive TUI | works: `ctx.ui.custom` console | works: probe, session selection, `ha.json` persist | works | `scripts/extension.test.mjs`, `scripts/extension-compat.test.mjs` |
+| RPC | degrades: notify Overview summary, no `custom()` | refused: notify instructs `model-fit routes apply --apply`; nothing mutates | works (host terminal) | `scripts/extension-compat.test.mjs` (rpc, hasUI true and false) |
+| Print / headless | degrades: notify Overview summary, no `custom()` | refused as above; zero probe/setModel/`ha.json` writes | works, non-TTY | `scripts/extension-compat.test.mjs` |
+| Non-TTY CLI | unsupported (no Pi session; the CLI is the surface) | explicit `model-fit routes apply --apply` / `model-fit context apply --apply` only | works: `--help` exits 0, `status --json` is headless | `scripts/model-fit.test.mjs` |
+| Symlink install | works: extension resolves its real root via `realpathSync` | works in TUI (same code path) | works through symlinked bin/scripts | `scripts/entrypoint.test.mjs`, `scripts/extension.test.mjs` |
+| pnpm install | works (same extension files) | works in TUI (same code path) | works: packed tarball `pnpm add` + bin `--help` exits 0 | `scripts/extension-compat.test.mjs` (skips cleanly when pnpm is absent) |
+| Path with spaces | works: spawns use argv arrays under a `realpathSync` root | works in TUI; refused headless as above | works: delegate argv keeps the spaced script path intact, no shell | `scripts/extension-compat.test.mjs` |
+| Narrow terminal (40 col) | works: rows clipped to width, footer visible when it fits | n/a (no rendering) | works (registry output is width-flag driven by delegates) | `scripts/extension.test.mjs` narrow-width test, `scripts/extension-compat.test.mjs` |
+| Resize | works: page size recomputed from `tui.terminal.rows` on every render; width taken per render | n/a | n/a | `scripts/extension-compat.test.mjs` resize test |
+
+Outside interactive TUI the dashboard never calls `custom()` and `/model-fit-apply` never mutates silently: the guard is `mode === "tui" && hasUI !== false`, so legacy contexts with neither field degrade instead of crashing or applying. `session_start` is unchanged: it still applies only a fresh cached snapshot and never probes.
 
 ## CLI: `model-fit`
 
