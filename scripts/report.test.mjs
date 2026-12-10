@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -230,7 +230,7 @@ test("report follows the runtime role binding, normalizes suffixed role routes, 
   }
 });
 
-test("report refuses an output path outside a git worktree or installed skill directory", () => {
+test("report refuses an output path outside the user reports dir, a git worktree, or the installed skill directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-outside-"));
   const output = join(dir, "report.md");
   try {
@@ -239,30 +239,72 @@ test("report refuses an output path outside a git worktree or installed skill di
       timeout: 180_000,
     });
     assert.notEqual(result.status, 0, "report must refuse an output path outside every allowed root");
-    assert.match(result.stderr, /outside a git worktree or installed skill directory/);
+    assert.match(result.stderr, /outside the user reports dir, a git worktree, or the installed skill directory/);
     assert.equal(existsSync(output), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("report writes the default report inside the repository report directory", () => {
+test("report refuses an --out path that symlinks outside every allowed root", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-symlink-"));
+  const link = join(repoRoot, "reports", `.tmp-report-link-${process.pid}`);
+  const output = join(link, "report.md");
+  try {
+    symlinkSync(dir, link, "dir");
+    const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--out", output], {
+      encoding: "utf8",
+      timeout: 180_000,
+    });
+    assert.notEqual(result.status, 0, "report must refuse a symlinked --out escaping every allowed root");
+    assert.equal(existsSync(output), false);
+  } finally {
+    try { unlinkSync(link); } catch { /* already gone */ }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("report refuses a dangling-symlink --out and a symlinked .json sibling", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-dangling-"));
+  const dangling = join(repoRoot, "reports", `.tmp-report-dangling-${process.pid}.md`);
+  const mdWithBadJson = join(repoRoot, "reports", `.tmp-report-json-${process.pid}.md`);
+  const jsonLink = mdWithBadJson.replace(/\.md$/, ".json");
+  const outsideTarget = join(dir, "outside.md");
+  const outsideJson = join(dir, "outside.json");
+  try {
+    symlinkSync(outsideTarget, dangling);
+    const r1 = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--out", dangling], { encoding: "utf8", timeout: 180_000 });
+    assert.notEqual(r1.status, 0, "a dangling symlink escaping the allowed roots must be refused");
+    assert.equal(existsSync(outsideTarget), false);
+    symlinkSync(outsideJson, jsonLink);
+    const r2 = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--json", "--out", mdWithBadJson], { encoding: "utf8", timeout: 180_000 });
+    assert.notEqual(r2.status, 0, "a .json sibling symlink escaping the allowed roots must be refused");
+    assert.equal(existsSync(outsideJson), false);
+    assert.equal(existsSync(mdWithBadJson), false);
+  } finally {
+    for (const link of [dangling, jsonLink]) { try { unlinkSync(link); } catch { /* already gone */ } }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("report writes the default report inside the user reports dir, not the package reports directory", () => {
   const date = new Date().toISOString().slice(0, 10);
-  const expected = join(repoRoot, "reports", `${date}.md`);
-  const original = existsSync(expected) ? readFileSync(expected) : null;
+  const reportsDir = mkdtempSync(join(tmpdir(), "pi-model-fit-default-reports-"));
+  const expected = join(reportsDir, `${date}.md`);
+  const packageExpected = join(repoRoot, "reports", `${date}.md`);
+  const packageOriginal = existsSync(packageExpected) ? readFileSync(packageExpected) : null;
   try {
     const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs")], {
       encoding: "utf8",
       timeout: 180_000,
       cwd: tmpdir(),
+      env: { ...process.env, PI_MODEL_FIT_REPORTS_DIR: reportsDir },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.match(result.stdout, new RegExp(`Report written to ${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     assert.equal(existsSync(expected), true);
+    assert.equal(packageOriginal ? readFileSync(packageExpected).equals(packageOriginal) : !existsSync(packageExpected), true, "the package reports/ directory must stay untouched");
   } finally {
-    //NOTE: a dated report is tracked state; restore it so a suite run leaves the worktree clean.
-    if (original) writeFileSync(expected, original);
-    else rmSync(expected, { force: true });
+    rmSync(reportsDir, { recursive: true, force: true });
   }
-  if (original) assert.deepEqual(readFileSync(expected), original, "the suite must leave a preexisting dated report byte-identical");
 });

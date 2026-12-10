@@ -1,9 +1,12 @@
 {
   "name": "pi-model-fit",
-  "version": "0.4.17",
+  "version": "0.5.0",
   "description": "Pi extension and skill for evaluating models, routes, and context budgets.",
   "type": "module",
   "license": "MIT",
+  "bin": {
+    "model-fit": "./scripts/model-fit.mjs"
+  },
   "repository": "https://github.com/darkrei08/pi-model-fit.git",
   "keywords": ["pi-package", "pi", "pi-extension", "pi-skill"],
   "publishConfig": {

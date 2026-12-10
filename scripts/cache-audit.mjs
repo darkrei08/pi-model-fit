@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
+import { assessFreshness } from "./lib/cache-policy.mjs";
 
 const SCHEMA_VERSION = 1;
 
@@ -50,8 +51,16 @@ function eventReason(entry) {
   }
 }
 
-export function analyzeSessionEntries(entries) {
+export function analyzeSessionEntries(entries, { now } = {}) {
   const header = entries.find((entry) => entry.type === "session") ?? {};
+  // Freshness reference for per-request annotations: explicit `now` wins,
+  // otherwise the newest entry timestamp in this session (deterministic for
+  // a recorded session; no wall clock is read for recorded audits).
+  const entryTime = (entry) => {
+    const ms = Date.parse(entry?.timestamp ?? entry?.message?.timestamp ?? "");
+    return Number.isFinite(ms) ? ms : null;
+  };
+  const referenceNow = now ?? entries.reduce((max, entry) => { const ms = entryTime(entry); return ms !== null && (max === null || ms > max) ? ms : max; }, null);
   const state = { cwd: header.cwd ?? null, provider: null, model: null, thinkingLevel: null, sections: {}, tools: {} };
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: 0 };
   const requests = [];
@@ -100,6 +109,15 @@ export function analyzeSessionEntries(entries) {
     const reasons = [...new Set(pendingReasons)];
     if (lastFingerprint && fingerprint !== lastFingerprint && reasons.length === 0) reasons.push("prefix_changed");
     addUsage(usage, message.usage);
+    // Session prefix telemetry is observed research metadata, never routing
+    // evidence (see lib/cache-policy.mjs audit). A request whose prefix was
+    // invalidated by a preceding boundary is reported as such.
+    const freshness = assessFreshness({
+      generatedAt: entry.timestamp ?? message.timestamp ?? null,
+      now: referenceNow ?? 0,
+      class: "session-prefix",
+      invalidated: reasons.length > 0,
+    });
     requests.push({
       index,
       route: state.provider && state.model ? `${state.provider}/${state.model}` : null,
@@ -112,6 +130,11 @@ export function analyzeSessionEntries(entries) {
       cacheRead: Number.isFinite(message.usage?.cacheRead) ? message.usage.cacheRead : null,
       cacheWrite: Number.isFinite(message.usage?.cacheWrite) ? message.usage.cacheWrite : null,
       cost: Number.isFinite(message.usage?.cost?.total) ? message.usage.cost.total : null,
+      class: freshness.class,
+      ageMs: freshness.ageMs,
+      state: freshness.state,
+      reusableForRouting: freshness.reusableForRouting,
+      invalidationReason: freshness.invalidationReason,
     });
     lastFingerprint = fingerprint;
     pendingReasons = [];
@@ -136,9 +159,9 @@ export function analyzeSessionEntries(entries) {
   };
 }
 
-export function readSession(path) {
+export function readSession(path, options = {}) {
   const entries = readFileSync(path, "utf8").split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
-  return analyzeSessionEntries(entries);
+  return analyzeSessionEntries(entries, options);
 }
 
 function main() {
