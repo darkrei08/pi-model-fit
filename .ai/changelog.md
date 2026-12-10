@@ -3,6 +3,11 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - v0.6.0 (Console Milestone C: performance + intelligence)
+
+Deterministic quota-aware selector (`model-fit fit select`, MF-13): eligibility gates in declared order before any ranking, unknown evidence never passes, quota exhaustion closes every gate including paid routes, only literally-emitted quota fields are mapped (live quota schema emits no remaining, so the quota gate stays unknown-blocks — honest by design), pins keep precedence except identity/listing safety, no composite scores, hysteresis deliberately not added (no switching-churn evidence; trigger documented). MF-14 benchmark (Node vs Go vs Rust, identical-output prototypes): decision STAY NODE — native arms win ratios but save only 106-143ms against the predeclared 500ms gate; optimized Node path totals 165ms and production latency is the ~5s pi probe. MF-15 closed not-necessary. Suite: 403 tests.
+
+
 ## 2026-12-10 - v0.5.0 (Milestones A+B of the Model Fit Console map #123)
 
 CLI foundation + interactive console over the unchanged v0.4.17 decision engine: one inventory snapshot per operation (MF-03, scripts/lib/inventory-snapshot.mjs), unified `model-fit` bin + shared command registry with shell completions (MF-04), cache freshness policy with provenance/age/invalidation (MF-05), user-w writable report state (MF-06), sectioned Pi-native dashboard opening read-only on cached evidence (MF-08), read-only config preview/diff for context settings and agent routing (MF-09), named fit intents with explainable gate verdicts and pin precedence (MF-10), non-interactive guards — dashboard notify-fallback and /model-fit-apply refused outside TUI (MF-11, found a real silent-mutation path). Measured baseline in references/research/2026-12-10-performance-baseline.md (probe ~5-6s floor). Suite: 368 tests.
