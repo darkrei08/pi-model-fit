@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": "references/opencode-api/2026-12-06-catalog.json",
+  "generatedFrom": "references/opencode-api/2026-12-06-catalog.derived.json",
   "source": "https://opencode.ai/console/api/v1/models",
   "accessedAt": "2026-12-06",
   "note": "Proposal only. Pi's live models.json is not written by this repository; applying it is a gateway-stack change with a dated backup.",

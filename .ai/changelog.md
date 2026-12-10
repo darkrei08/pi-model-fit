@@ -3,6 +3,16 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - Derived-only vendor snapshots (#62): raw payloads leave the public repo
+
+Operator decision: publish derived aggregates only; raw vendor payloads stay local and gitignored. Removed from tracking: `references/opencode-api/2026-12-06-catalog.json`, 7x `gateway-sync/<date>/gateway-models.raw.json`, 7x `prices.raw.json` (15 files, ~9 MB). Their local copies remain on this host under the new `.gitignore` patterns.
+
+Each removed payload leaves a derived summary with provenance: `opencode-api/2026-12-06-catalog.derived.json` keeps the per-provider `limit`/`cost`/`type` rows consumers read plus `derivedFrom{sourceUrl, capturedAt, rawSha256}`; each `gateway-sync/<date>/catalog.json` is now a wrapper `{schemaVersion, derivedFrom, syncedAt, modelCount, rows}` with the gateway payload hash and the models.dev capture hash in `derivedFrom` (nested `prices`; pre-#62 local prices captures held selected rows, new syncs retain and hash the full fetched payload), and `sync.json` lists only the derived files. Rows are byte-identical to the previous bare arrays (verified against git HEAD), so no number changed.
+
+Consumers adapted to the wrapper: `scripts/rank-check.mjs`, `scripts/ingest-benchmarks.mjs`, `scripts/recommend-periodic.mjs`, `.github/pages/data.mjs`; builders `cliproxyapi-sync.mjs` (hashes the exact raw bytes it writes locally) and `opencode-overlay.mjs` (discover `-catalog.derived.json`). No consumer read `gateway-models.raw.json` or `prices.raw.json` directly; the only prose reference was the Pages sources table. Modality noted: no catalog consumer reads an input-modality field, so none was invented; the OpenCode model `type` is preserved. Local-only notes live in `references/gateway-sync/README.md` and `references/opencode-api/README.md`.
+
+What to know next time: `git add references/gateway-sync` in weekly-refresh now stages only derived files because the raw names are gitignored and untracked; never `git add -f` them. The dated snapshots were transformed in place per the operator decision, overriding the prose "never rewrite a dated snapshot" rule for shape only, never for numbers: `derivedFrom.rawSha256` ties every derived file to its local raw bytes.
+
 ## 2026-12-10 - v0.6.0 (Console Milestone C: performance + intelligence)
 
 Deterministic quota-aware selector (`model-fit fit select`, MF-13): eligibility gates in declared order before any ranking, unknown evidence never passes, quota exhaustion closes every gate including paid routes, only literally-emitted quota fields are mapped (live quota schema emits no remaining, so the quota gate stays unknown-blocks — honest by design), pins keep precedence except identity/listing safety, no composite scores, hysteresis deliberately not added (no switching-churn evidence; trigger documented). MF-14 benchmark (Node vs Go vs Rust, identical-output prototypes): decision STAY NODE — native arms win ratios but save only 106-143ms against the predeclared 500ms gate; optimized Node path totals 165ms and production latency is the ~5s pi probe. MF-15 closed not-necessary. Suite: 403 tests.

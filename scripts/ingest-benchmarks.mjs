@@ -104,7 +104,7 @@ if (isEntrypoint(import.meta.url)) {
     : null;
   const gatewayRoot = join(ROOT, "references", "gateway-sync");
   const date = catalogDate ?? readdirSyncSafe(gatewayRoot).at(-1);
-  const catalog = JSON.parse(readFileSync(join(gatewayRoot, date, "catalog.json"), "utf8"));
+  const catalog = JSON.parse(readFileSync(join(gatewayRoot, date, "catalog.json"), "utf8")).rows;
   const dataset = await fetchDataset();
   const matched = matchRoutes(catalog, indexDataset(dataset));
   // `scores[].modelId` is the dataset `id`, not the slug.
