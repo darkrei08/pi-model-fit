@@ -113,34 +113,25 @@ test("prompt plus reserved generation never exceeds the native window", () => {
   assert.equal(deriveForModel({ native: 128000, maxOut: 32000, policy }).trigger, 96000);
 });
 
-test("rejects a generation budget that is not below the native window", () => {
+test("caps a generation budget at the native window instead of deriving a zero trigger", () => {
   for (const maxOut of [4194304, 4200000]) {
     const row = deriveForModel({ native: 4194304, maxOut, policy });
-    assert.equal(row.valid, false);
-    assert.equal(row.issues[0].code, "maxOut-not-below-native");
-    assert.equal(row.issues[0].resolution, "unresolved");
-    assert.equal(row.reserve, undefined);
-    assert.equal(row.trigger, undefined);
+    assert.equal(row.valid, true);
+    assert.equal(row.issues[0].code, "maxOut-capped");
+    assert.equal(row.issues[0].provenance, "local-operational-cap");
+    assert.equal(row.maxOut, 3918304);
+    assert.equal(row.maxOutSource, "local-operational-cap");
+    assert.equal(row.reserve, 3918304);
+    assert.equal(row.trigger, 276000);
   }
 });
 
-test("uses the runtime registry budget when the catalog claim is the whole window", () => {
-  const row = deriveForModel({
-    native: 4194304, maxOut: 4194304, maxOutSource: "gateway-catalog",
-    fallbackMaxOut: 16400, fallbackMaxOutSource: "pi --list-models", policy,
-  });
+test("keeps a legitimate generation budget below the window intact", () => {
+  const row = deriveForModel({ native: 400000, maxOut: 128000, policy });
   assert.equal(row.valid, true);
-  assert.equal(row.maxOut, 16400);
-  assert.equal(row.maxOutSource, "pi --list-models");
-  assert.equal(row.reserve, 3918304);
-  assert.equal(row.trigger, 276000);
-  assert.equal(row.issues[0].resolution, "fallback");
-});
-
-test("rejects a fallback that is also not below the native window", () => {
-  const row = deriveForModel({ native: 4194304, maxOut: 4194304, fallbackMaxOut: 4194304, policy });
-  assert.equal(row.valid, false);
-  assert.equal(row.issues[0].resolution, "unresolved");
+  assert.equal(row.maxOut, 128000);
+  assert.equal(row.reserve, 128000);
+  assert.equal(row.trigger, 272000);
 });
 
 test("treats a missing, negative or non-numeric maxOut as unknown instead of zero or NaN", () => {
@@ -163,21 +154,21 @@ test("never returns a zero or negative trigger", () => {
 });
 
 test("unresolved rows never match the settings and are never written", () => {
-  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
-  const settings = { compaction: { modelOverrides: { "x/bad": { reserveTokens: 1000 } } } };
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: null }] });
+  const settings = { compaction: { modelOverrides: { "x/bad": { reserveTokens: 1000, note: "keep" } } } };
   const checked = compareWithSettings(rows, settings);
   assert.equal(checked[0].state, "unresolved");
   assert.equal(checked[0].expected, null);
-  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["x/bad"], { reserveTokens: 1000 });
+  assert.deepEqual(renderCompaction(rows, settings).modelOverrides["x/bad"], { reserveTokens: 1000, note: "keep" });
 });
 
-test("flags an active override at or above the native window as invalid and removes it", () => {
-  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
-  const settings = { compaction: { reserveTokens: 16384, keepRecentTokens: 20000, modelOverrides: { "x/keep": { reserveTokens: 1 }, "x/bad": { reserveTokens: 4194304, note: "gone" } } } };
+test("flags an active override at or above the native window as invalid and repairs it", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/big", context: 4194304, maxOut: 4194304 }] });
+  const settings = { compaction: { reserveTokens: 16384, keepRecentTokens: 20000, modelOverrides: { "x/keep": { reserveTokens: 1 }, "x/big": { reserveTokens: 4194304, note: "keep" } } } };
   const checked = compareWithSettings(rows, settings);
   assert.equal(checked[0].state, "invalid");
   const rendered = renderCompaction(rows, settings);
-  assert.deepEqual(rendered.modelOverrides["x/bad"], { note: "gone" });
+  assert.deepEqual(rendered.modelOverrides["x/big"], { reserveTokens: 3918304, note: "keep" });
   assert.equal(rendered.reserveTokens, 16384);
   assert.equal(rendered.keepRecentTokens, 20000);
   assert.deepEqual(rendered.modelOverrides["x/keep"], { reserveTokens: 1 });
@@ -210,12 +201,14 @@ test("flags negative, zero, non-finite and non-numeric installed reserves", () =
   }
 });
 
-test("an unsafe reserve on an unresolved route is invalid, not merely unresolved", () => {
+test("an unsafe reserve on a route with a bogus generation claim is invalid, not merely unresolved", () => {
+  // The claim is capped locally, so the route has a derived reserve; the
+  // installed override at the window is still an active invalid configuration.
   const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
   const [checked] = compareWithSettings(rows, { compaction: { reserveTokens: 16384, modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } });
   assert.equal(checked.state, "invalid");
   const [safe] = compareWithSettings(rows, { compaction: { reserveTokens: 16384 } });
-  assert.equal(safe.state, "unresolved");
+  assert.equal(safe.state, "drift");
 });
 
 test("does not judge a reserve when the native window is missing or invalid", () => {
@@ -228,9 +221,12 @@ test("does not judge a reserve when the native window is missing or invalid", ()
 });
 
 test("removes an invalid override object only when nothing else is left in it", () => {
-  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
-  const rendered = renderCompaction(rows, { compaction: { modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } });
-  assert.equal(rendered.modelOverrides["x/bad"], undefined);
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/tiny", context: 1000, maxOut: 100 }] });
+  assert.equal(rows[0].valid, false);
+  const kept = renderCompaction(rows, { compaction: { modelOverrides: { "x/tiny": { reserveTokens: 2000, note: "keep" } } } });
+  assert.deepEqual(kept.modelOverrides["x/tiny"], { note: "keep" });
+  const dropped = renderCompaction(rows, { compaction: { modelOverrides: { "x/tiny": { reserveTokens: 2000 } } } });
+  assert.equal(dropped.modelOverrides["x/tiny"], undefined);
 });
 
 test("apply is a locked transaction that preserves unrelated settings, permissions and idempotence", async () => {
@@ -292,7 +288,7 @@ test("apply is idempotent and leaves no active invalid override", () => {
   const twice = renderCompaction(rows, { compaction: once });
   assert.deepEqual(twice, once);
   const checked = compareWithSettings(rows, { compaction: once });
-  assert.deepEqual(checked.map((row) => row.state), ["match", "unresolved"]);
+  assert.deepEqual(checked.map((row) => row.state), ["match", "match"]);
   assert.ok(checked.every((row) => row.state !== "invalid"));
 });
 

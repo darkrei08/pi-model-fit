@@ -28,9 +28,8 @@ export function parseCount(value) {
 // A generation budget is only usable when it is a real number strictly below
 // the native window: at or above it, the reserve swallows the whole window and
 // the trigger collapses to zero (compaction on every turn).
-export function deriveForModel({ native, maxOut = null, maxOutSource = null, fallbackMaxOut = null, fallbackMaxOutSource = null, policy }) {
+export function deriveForModel({ native, maxOut = null, maxOutSource = null, policy }) {
   if (!(native > 0)) return null;
-  const usable = (value) => Number.isFinite(value) && value > 0 && value < native;
   const issues = [];
   let generation = maxOut;
   let generationSource = maxOutSource;
@@ -39,18 +38,18 @@ export function deriveForModel({ native, maxOut = null, maxOutSource = null, fal
     generation = null;
     generationSource = null;
   }
-  if (generation != null && generation >= native) {
-    if (usable(fallbackMaxOut)) {
-      issues.push({ code: "maxOut-not-below-native", maxOut: generation, source: generationSource, resolution: "fallback", fallbackMaxOut, fallbackMaxOutSource });
-      generation = fallbackMaxOut;
-      generationSource = fallbackMaxOutSource;
-    } else {
-      issues.push({ code: "maxOut-not-below-native", maxOut: generation, source: generationSource, resolution: "unresolved" });
-      return { native, maxOut: generation, maxOutSource: generationSource, valid: false, issues };
-    }
+  // The operational target bounds what any generation budget may reserve. A
+  // claim above native - target cannot be protected without breaking the prompt
+  // ceiling, so the effective budget is capped locally: the claim is recorded,
+  // never reported as a vendor limit we believe.
+  const protectable = Math.max(0, native - policy.targetTriggerTokens);
+  if (generation != null && protectable > 0 && generation >= native) {
+    issues.push({ code: "maxOut-capped", maxOut: generation, source: generationSource, cap: protectable, provenance: "local-operational-cap" });
+    generation = protectable;
+    generationSource = "local-operational-cap";
   }
   const reserveFloor = Math.max(generation ?? 0, policy.reserveFloorTokens ?? 0);
-  const reserve = Math.max(reserveFloor, native - policy.targetTriggerTokens);
+  const reserve = Math.max(reserveFloor, protectable);
   const trigger = native - reserve;
   if (!(trigger > 0) || reserve >= native) {
     issues.push({ code: "trigger-not-positive", native, reserve, trigger });
@@ -89,8 +88,6 @@ export function deriveContextPolicy({ policy, models }) {
       native: model.context,
       maxOut: model.maxOut,
       maxOutSource: model.maxOutSource,
-      fallbackMaxOut: model.fallbackMaxOut,
-      fallbackMaxOutSource: model.fallbackMaxOutSource,
       policy,
     });
     if (derived) rows.push({ route: model.route, ...derived });

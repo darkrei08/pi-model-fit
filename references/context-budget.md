@@ -27,6 +27,9 @@ The effective trigger percentage $p$ varies directly with context window size wh
    $$\text{reserveTokens} = C - \lfloor p \times C \rfloor$$
 2. **Floor Constraint**:
    Always keep $\text{reserveTokens} \ge \max(\text{maxTokens}, \text{defaults.reserveFloor})$. The value is defined in `references/threshold-policy.json`. A reserve smaller than `maxTokens` risks context overflow during large generations.
+   One exception: when a route claims a `maxTokens` at or above its own context window, that claim is unusable and cannot be protected. The effective budget is then capped at $C - \text{targetTriggerTokens}$, the row records `maxOut-capped` with `provenance: local-operational-cap`, and the provider claim is kept in the issue, never reported as a limit we believe. The prompt ceiling is enforced; generation beyond the remaining room is refused loudly by the provider, and Pi retries are off in this installation, so a refusal cannot become a retry storm.
+
+   Two concepts stay separate. *Metadata confidence* is what the provider says about its generation limit (`maxOut`, `maxOut-capped`, `maxOut-invalid`). *Local enforcement* is what this policy can guarantee without it: a positive trigger from the registered window, a prompt ceiling of `targetTriggerTokens`, and the `maxContextTokens` operational cap. An unresolved claim never removes a route from an HA group, never invents a vendor limit, and never silently widens the prompt budget.
 3. **Gateway Authority**:
    For gateways such as CLIProxyAPI (`cliproxyapi/*`), the gateway's model catalog and configured limits are authoritative. Upstream models may claim 2M tokens, but if the gateway or provider extension registers 272K or 1M, 272K or 1M is the hard runtime limit.
 4. **Output Budget Matching**:
