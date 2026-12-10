@@ -2,10 +2,12 @@
 // Derive the context-budget policy once and check every runtime copy against it.
 // The policy lives in references/threshold-policy.json; this script never compacts.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withFileLock, readSettingsConfig } from "./lib/runtime-refresh.mjs";
+import { atomicWriteJson } from "./preflight.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SETTINGS = join(homedir(), ".pi", "agent", "settings.json");
@@ -104,10 +106,6 @@ export function invalidActiveReason(row, reserve) {
   return null;
 }
 
-export function isInvalidActive(row, reserve) {
-  return invalidActiveReason(row, reserve) != null;
-}
-
 // The installed settings carry one reserve per model; a missing override uses
 // the global reserve. Compare, never write.
 export function compareWithSettings(rows, settings) {
@@ -138,19 +136,51 @@ export function compareWithSettings(rows, settings) {
 
 // Rewrite only the per-model reserves of known routes; every other setting,
 // and every override of a route the inventory no longer lists, is preserved.
+// An invalid reserve is removed field by field: the rest of the override is
+// the operator's configuration, so the object goes only when it is left empty.
 export function renderCompaction(rows, current) {
   const compaction = { ...(current?.compaction ?? {}) };
   const overrides = { ...(compaction.modelOverrides ?? {}) };
   for (const row of rows) {
+    const override = overrides[row.route];
     if (row.valid === false) {
       // Drop an active invalid override so the global reserve applies again;
       // a valid override is never touched, and a second run removes nothing.
-      if (isInvalidActive(row, overrides[row.route]?.reserveTokens)) delete overrides[row.route];
+      if (override && typeof override === "object" && invalidActiveReason(row, override.reserveTokens)) {
+        const next = { ...override };
+        delete next.reserveTokens;
+        if (Object.keys(next).length === 0) delete overrides[row.route];
+        else overrides[row.route] = next;
+      }
       continue;
     }
-    overrides[row.route] = { ...(overrides[row.route] ?? {}), reserveTokens: row.reserve };
+    overrides[row.route] = { ...(override ?? {}), reserveTokens: row.reserve };
   }
   return { ...compaction, modelOverrides: overrides };
+}
+
+// One transaction: lock, read, validate, back up, atomically replace. A failed
+// validation or write leaves the original settings untouched.
+export async function applyCompaction(settingsPath, rows, { now = new Date(), lock } = {}) {
+  let summary;
+  await withFileLock(settingsPath, (current) => {
+    const backup = `${settingsPath}.bak-context-policy-${now.toISOString().replace(/[:.]/g, "")}`;
+    atomicWriteJson(backup, current);
+    const before = current.compaction?.modelOverrides ?? {};
+    const unsafe = rows.filter((row) => invalidActiveReason(row, before[row.route]?.reserveTokens) != null);
+    const next = { ...current, compaction: renderCompaction(rows, current) };
+    const effective = (route) => next.compaction?.modelOverrides?.[route]?.reserveTokens ?? next.compaction?.reserveTokens;
+    summary = {
+      backup,
+      repaired: unsafe.filter((row) => row.valid !== false).map((row) => row.route),
+      removed: unsafe.filter((row) => row.valid === false).map((row) => row.route),
+      unresolved: rows.filter((row) => row.valid === false && row.applicable !== false),
+      stillUnsafe: rows.filter((row) => invalidActiveReason(row, effective(row.route)) != null).map((row) => row.route),
+      globalReserve: next.compaction?.reserveTokens ?? null,
+    };
+    return next;
+  }, { read: readSettingsConfig, ...lock });
+  return summary;
 }
 
 export function readPolicy(root = ROOT) {
@@ -208,30 +238,24 @@ function parseArgs(args) {
   return { json: args.includes("--json"), check: args.includes("--check"), apply: args.includes("--apply"), settings: value("--settings") ?? SETTINGS };
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   const policy = readPolicy();
   const rows = deriveContextPolicy({ policy, models: liveModels() });
   const checked = options.check || options.apply
-    ? compareWithSettings(rows, JSON.parse(readFileSync(options.settings, "utf8")))
+    ? compareWithSettings(rows, readSettingsConfig(options.settings))
     : [];
+  let applied;
   if (options.apply) {
-    const current = JSON.parse(readFileSync(options.settings, "utf8"));
-    const backup = `${options.settings}.bak-context-policy-${new Date().toISOString().replace(/[:.]/g, "")}`;
-    writeFileSync(backup, JSON.stringify(current, null, 2) + "\n");
-    const before = current.compaction?.modelOverrides ?? {};
-    const unsafe = rows.filter((row) => isInvalidActive(row, before[row.route]?.reserveTokens));
-    const repaired = unsafe.filter((row) => row.valid !== false).map((row) => row.route);
-    const removed = unsafe.filter((row) => row.valid === false).map((row) => row.route);
-    writeFileSync(options.settings, JSON.stringify({ ...current, compaction: renderCompaction(rows, current) }, null, 2) + "\n");
-    const unresolved = rows.filter((row) => row.valid === false && row.applicable !== false);
-    console.log(`applied  ${rows.length - rows.filter((row) => row.valid === false).length} model overrides; ${repaired.length} unsafe overrides replaced; ${removed.length} invalid overrides removed; ${unresolved.length} unresolved left untouched; backup ${backup}`);
-    for (const route of repaired) console.log(`repaired  ${route}  installed reserve left no generation headroom; set to the derived reserve`);
-    for (const route of removed) console.log(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
-    for (const row of unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
+    applied = await applyCompaction(options.settings, rows);
+    console.log(`applied  ${rows.filter((row) => row.valid !== false).length} model overrides; ${applied.repaired.length} unsafe overrides replaced; ${applied.removed.length} invalid overrides removed; ${applied.unresolved.length} unresolved left untouched; backup ${applied.backup}`);
+    for (const route of applied.repaired) console.log(`repaired  ${route}  installed reserve left no generation headroom; set to the derived reserve`);
+    for (const route of applied.removed) console.log(`removed  ${route}  reserve was at or above the native window; the global reserve applies again`);
+    for (const route of applied.stillUnsafe) console.log(`unsafe  ${route}  the global reserve ${applied.globalReserve} leaves no generation headroom; fix settings.compaction.reserveTokens by hand`);
+    for (const row of applied.unresolved) console.log(`unresolved  ${row.route}  ${row.issues?.[0]?.code ?? "invalid-metadata"}  ${remediation(row.route)}`);
   }
   if (options.json) {
-    console.log(JSON.stringify({ policy, rows, checked }, null, 2));
+    console.log(JSON.stringify({ policy, rows, checked, ...(applied ? { applied } : {}) }, null, 2));
     return;
   }
   console.log(`policy  ceiling=${policy.hardCeilingTokens} trigger=${policy.targetTriggerTokens} preferred=${policy.preferredOperationalTokens} delegation=${policy.delegationThresholdTokens} measure=${policy.measure ?? "promptTokens"}`);
@@ -258,4 +282,4 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (import.meta.url === `file://${process.argv[1]}`) await main();

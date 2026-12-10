@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { compareWithSettings, deriveContextPolicy, deriveForModel, newestCatalog, parseCount, renderCompaction } from "./context-policy.mjs";
+import { applyCompaction, compareWithSettings, deriveContextPolicy, deriveForModel, newestCatalog, parseCount, renderCompaction } from "./context-policy.mjs";
 
 const policy = {
   hardCeilingTokens: 300000,
@@ -131,7 +134,7 @@ test("flags an active override at or above the native window as invalid and remo
   const checked = compareWithSettings(rows, settings);
   assert.equal(checked[0].state, "invalid");
   const rendered = renderCompaction(rows, settings);
-  assert.equal(rendered.modelOverrides["x/bad"], undefined);
+  assert.deepEqual(rendered.modelOverrides["x/bad"], { note: "gone" });
   assert.equal(rendered.reserveTokens, 16384);
   assert.equal(rendered.keepRecentTokens, 20000);
   assert.deepEqual(rendered.modelOverrides["x/keep"], { reserveTokens: 1 });
@@ -179,6 +182,52 @@ test("does not judge a reserve when the native window is missing or invalid", ()
   ];
   const checked = compareWithSettings(rows, { compaction: { reserveTokens: 16384 } });
   assert.deepEqual(checked.map((row) => row.state), ["unresolved", "unresolved"]);
+});
+
+test("removes an invalid override object only when nothing else is left in it", () => {
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/bad", context: 4194304, maxOut: 4194304 }] });
+  const rendered = renderCompaction(rows, { compaction: { modelOverrides: { "x/bad": { reserveTokens: 4194304 } } } });
+  assert.equal(rendered.modelOverrides["x/bad"], undefined);
+});
+
+test("apply is a locked transaction that preserves unrelated settings, permissions and idempotence", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "context-policy-"));
+  const settingsPath = join(dir, "settings.json");
+  writeFileSync(settingsPath, JSON.stringify({ theme: "dark", compaction: { reserveTokens: 16384, modelOverrides: { "x/keep": { reserveTokens: 1, note: "keep" } } } }, null, 2));
+  chmodSync(settingsPath, 0o640);
+  const rows = deriveContextPolicy({ policy, models: [{ route: "x/a", context: 1000000, maxOut: 128000 }] });
+  const summary = await applyCompaction(settingsPath, rows);
+  const once = readFileSync(settingsPath, "utf8");
+  const after = JSON.parse(once);
+  assert.equal(after.theme, "dark");
+  assert.equal(after.compaction.reserveTokens, 16384);
+  assert.deepEqual(after.compaction.modelOverrides["x/keep"], { reserveTokens: 1, note: "keep" });
+  assert.equal(after.compaction.modelOverrides["x/a"].reserveTokens, 724000);
+  assert.equal(statSync(settingsPath).mode & 0o777, 0o640);
+  assert.ok(existsSync(summary.backup));
+  await applyCompaction(settingsPath, rows);
+  assert.equal(readFileSync(settingsPath, "utf8"), once);
+});
+
+test("concurrent applies never lose an update", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "context-policy-"));
+  const settingsPath = join(dir, "settings.json");
+  writeFileSync(settingsPath, JSON.stringify({ compaction: { reserveTokens: 16384 } }));
+  const a = deriveContextPolicy({ policy, models: [{ route: "x/a", context: 1000000, maxOut: 128000 }] });
+  const b = deriveContextPolicy({ policy, models: [{ route: "x/b", context: 272000, maxOut: 16384 }] });
+  await Promise.all([applyCompaction(settingsPath, a), applyCompaction(settingsPath, b)]);
+  const after = JSON.parse(readFileSync(settingsPath, "utf8"));
+  assert.equal(after.compaction.modelOverrides["x/a"].reserveTokens, 724000);
+  assert.equal(after.compaction.modelOverrides["x/b"].reserveTokens, 16384);
+});
+
+test("a malformed settings file is never replaced and leaves no backup", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "context-policy-"));
+  const settingsPath = join(dir, "settings.json");
+  writeFileSync(settingsPath, "{ not json");
+  await assert.rejects(() => applyCompaction(settingsPath, []), /malformed/);
+  assert.equal(readFileSync(settingsPath, "utf8"), "{ not json");
+  assert.deepEqual(readdirSync(dir), ["settings.json"]);
 });
 
 test("gives a non-generative route no compaction policy", () => {
