@@ -3,6 +3,12 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-10 - Console goal Phase 0: release parity verified, 59 drifts classified, GGA failover confirmed
+
+Baseline re-verified before the Model Fit Console goal: repo/package/installed/npm all `0.4.17`, tag `v0.4.17` on `origin`, `origin/main=a59e0b0`, `origin/dev=e962ded` (pre-record). The staged v0.4.17 changelog entry committed as `f0e392b` on `docs/v0417-release-record` after GGA passed: primary `cliproxyapi/gemini-4-hydrogen-xhigh` reported the ChatGPT usage limit and the gga-pi wrapper failed over to `cliproxyapi/gpt-6-sol` (STATUS: PASSED). No `--no-verify` was used.
+
+The 59 advisory drifts from `context-policy --check` (58 match, 0 invalid, 5 unresolved `workflow/*-model` native-invalid, 6 not-applicable) classify mechanically by (expected, current) reserve pair: 25x 774000 vs 772576 (delta 1424), 10x 774000 vs 724000 and 2x 874000 vs 824000 (delta 50000, opencode-go), 4x 16450 vs 16400 (delta 50), 4x 874000 vs 774000 (delta 100000), 2x 3974000 vs 3918304 (subq-savant-1.4-free), 4 routes still at the 16384 legacy override (opencode-go kimi-k3/kimi-k3.1-pro/grok-4.7/subq-savant-1.4-free), and 11 small-native routes where the installed reserve exceeds the derived 16450 floor (hy3, hy4-preview, iceman-contributor-free, gemini-3.1-flash-image). With zero invalid, ADR 0006 still applies: no force-apply; drifts stay advisory until an authorized `/model-fit-apply` or refresh.
+
 ## 2026-12-10 - v0.4.17 released: context-policy hardening
 
 PR #119 (18 commits) merged to `dev`, bump PR #120, promotion PR #121 to `main` (`a59e0b0`), annotated tag `v0.4.17` published by the tag workflow (trusted publishing, run 48580193670). Independent review found no code regressions; its one blocker (stale PR body from a shared /tmp file) was fixed before merge.
