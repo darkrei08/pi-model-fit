@@ -143,8 +143,10 @@ export function readPolicy(root = ROOT) {
 
 // The inventory prints rounded suffixes ("1M" for 1048576); the dated gateway
 // catalog carries the exact values, so it wins where it has the route.
-function newestCatalog(root = ROOT) {
+export function newestCatalog(root = ROOT) {
   const dir = join(root, "references", "gateway-sync");
+  // The npm package excludes the dated gateway sync; the inventory alone is enough there.
+  if (!existsSync(dir)) return [];
   const dates = readdirSync(dir).filter((date) => existsSync(join(dir, date, "catalog.json"))).sort();
   const latest = dates[dates.length - 1];
   return latest ? JSON.parse(readFileSync(join(dir, latest, "catalog.json"), "utf8")) : [];
