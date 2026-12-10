@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareWithSettings, deriveContextPolicy, deriveForModel, parseCount, renderCompaction } from "./context-policy.mjs";
+import { compareWithSettings, deriveContextPolicy, deriveForModel, newestCatalog, parseCount, renderCompaction } from "./context-policy.mjs";
 
 const policy = {
   hardCeilingTokens: 300000,
@@ -10,6 +10,10 @@ const policy = {
   delegationThresholdTokens: 150000,
   reserveFloorTokens: 16384,
 };
+
+test("tolerates a root without the gateway catalog", () => {
+  assert.deepEqual(newestCatalog("missing-gateway-root"), []);
+});
 
 test("parses the inventory's decimal suffixes", () => {
   assert.equal(parseCount("1M"), 1000000);
