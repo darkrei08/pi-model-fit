@@ -1,3 +1,18 @@
+# v0.4.16
+
+Release data: 2026-12-10 (UTC). Patch release fixing the installed CLI crash.
+
+## Contents
+
+- `scripts/context-policy.mjs` (#115): `newestCatalog` returns an empty catalog when `references/gateway-sync` is absent. The npm package excludes that directory, so `readdirSync` threw and every `--check`/`--models` run from the installed package crashed. The inventory values are used alone in that layout.
+- `scripts/context-policy.test.mjs`: regression test for a root without the gateway catalog.
+
+## Verified
+
+- `node --test scripts/*.test.mjs`: PASS (248 tests).
+- `npm run package:check`: PASS.
+- Simulated installed layout (scripts and references, `gateway-sync` removed): `node scripts/context-policy.mjs --check` exits 0 and prints the full table.
+
 # v0.4.15
 
 Release data: 2026-12-10 (UTC). Patch release fixing the context-policy derivation that collapsed the compaction trigger to zero.
