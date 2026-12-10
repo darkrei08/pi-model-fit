@@ -51,7 +51,7 @@ const fakeSnapshot = async () => ({
 });
 
 test("registry covers the proposed tree with one canonical spelling each", () => {
-  const expected = ["status", "doctor", "models list", "models inspect", "models compare", "fit", "explain", "routes list", "routes check", "routes plan", "routes apply", "roles list", "roles recommend", "quota", "usage", "usage audit", "context check", "context plan", "context apply", "context explain", "cache status", "cache audit", "research", "sources check", "bench", "report latest", "refresh", "restore", "completions"];
+  const expected = ["status", "doctor", "models list", "models inspect", "models compare", "fit", "explain", "routes list", "routes check", "routes preview", "routes plan", "routes apply", "roles list", "roles recommend", "quota", "usage", "usage audit", "context check", "context plan", "context preview", "context apply", "context explain", "cache status", "cache audit", "research", "sources check", "bench", "report latest", "refresh", "restore", "completions"];
   assert.deepEqual(COMMANDS.map((c) => c.name), expected);
   assert.equal(new Set(COMMANDS.map((c) => c.name)).size, expected.length);
   for (const c of COMMANDS) assert.ok(c.description.length > 0 && Array.isArray(c.aliases), c.name);
@@ -125,6 +125,26 @@ test("context apply without --apply delegates --check and never --apply", async 
   assert.equal(await runCommand({ command: byName("context apply"), args: [], apply: false, deps: { ...c.deps, execImpl } }), 0);
   assert.deepEqual(calls[0].args.slice(1), ["--check"]);
   assert.match(c.err.join(""), /no writes were made/);
+});
+
+test("context/routing preview delegate --preview read-only and reject --apply", async () => {
+  for (const name of ["context preview", "routes preview"]) {
+    const cmd = byName(name);
+    assert.equal(cmd.readOnly, true, name);
+    assert.notEqual(cmd.applyCapable, true, name);
+    const a = fakeExec(0);
+    const c1 = collector();
+    assert.equal(await runCommand({ command: cmd, args: [], deps: { ...c1.deps, execImpl: a.execImpl } }), 0);
+    assert.deepEqual(a.calls[0].args.slice(1), ["--preview"], name);
+    const b = fakeExec(0);
+    const c2 = collector();
+    assert.equal(await runCommand({ command: cmd, args: ["--json"], deps: { ...c2.deps, execImpl: b.execImpl } }), 0);
+    assert.deepEqual(b.calls[0].args.slice(1), ["--json", "--preview"], name);
+    const d = fakeExec(0);
+    const c3 = collector();
+    assert.equal(await runCommand({ command: cmd, args: [], apply: true, deps: { ...c3.deps, execImpl: d.execImpl } }), 2);
+    assert.equal(d.calls.length, 0, name);
+  }
 });
 
 test("--apply on a non-apply command fails with 2 and never delegates", async () => {

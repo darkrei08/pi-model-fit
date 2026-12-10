@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { withFileLock, readSettingsConfig } from "./lib/runtime-refresh.mjs";
 import { atomicWriteJson } from "./preflight.mjs";
 import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
+import { buildContextPreview, formatContextPreview } from "./lib/config-preview.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -243,9 +244,9 @@ export function modelsFromInventory(inventory) {
   return models;
 }
 
-async function liveModels() {
+async function liveModels({ refresh = true } = {}) {
   try {
-    const { inventory } = await getInventorySnapshot();
+    const { inventory } = await getInventorySnapshot({ refresh });
     return { status: "ok", models: modelsFromInventory(inventory) };
   } catch (error) {
     const detail = String(error?.stderr || error?.message || error).trim().split(/\r?\n/).at(-1);
@@ -262,7 +263,7 @@ function parseArgs(args) {
     const index = args.indexOf(flag);
     return index >= 0 ? args[index + 1] : undefined;
   };
-  return { json: args.includes("--json"), check: args.includes("--check"), apply: args.includes("--apply"), settings: value("--settings") ?? SETTINGS };
+  return { json: args.includes("--json"), check: args.includes("--check"), apply: args.includes("--apply"), preview: args.includes("--preview"), settings: value("--settings") ?? SETTINGS };
 }
 
 // One verdict per state, so text and JSON can never disagree about the exit code.
@@ -290,13 +291,25 @@ async function main() {
     process.exitCode = 2;
   };
 
+  // --preview is read-only: it must never reach the apply path. --preview +
+  // --apply is a contradiction and fails before any inventory or settings read
+  // that could write (the inventory snapshot may refresh the preflight cache,
+  // the pre-existing MF-03 semantic; the settings file is never touched).
+  if (options.preview && options.apply) {
+    return fail("preview-apply-conflict", "--preview and --apply cannot be combined; preview writes nothing");
+  }
+
   let policy;
   try {
     policy = readPolicy();
   } catch (error) {
     return fail("policy-invalid", error.message);
   }
-  const inventory = await liveModels();
+  // --preview prefers a fresh inventory cache (no probe, no cache write);
+  // only a stale/missing cache falls through to the live MF-03 acquisition,
+  // which may refresh the preflight cache file — never the settings file.
+  // Check/apply keep the historical live-probe semantics unchanged.
+  const inventory = await liveModels({ refresh: !options.preview });
   if (inventory.status !== "ok") return fail("inventory-failed", inventory.reason);
   const rows = deriveContextPolicy({ policy, models: inventory.models });
   // An empty or unusable inventory is not a pass: nothing was verified.
@@ -305,9 +318,11 @@ async function main() {
   }
 
   let checked = [];
-  if (options.check || options.apply) {
+  let settingsConfig;
+  if (options.check || options.apply || options.preview) {
     try {
-      checked = compareWithSettings(rows, readSettingsConfig(options.settings));
+      settingsConfig = readSettingsConfig(options.settings);
+      checked = compareWithSettings(rows, settingsConfig);
     } catch (error) {
       return fail("settings-unreadable", `${error.message}: ${options.settings}`);
     }
@@ -333,8 +348,9 @@ async function main() {
   const postSummary = postApply ? summarize(postApply) : null;
   // The verdict is the state after --apply, the current state otherwise.
   const verdict = postSummary ?? summary;
+  const preview = options.preview ? buildContextPreview({ checked, settings: settingsConfig }) : undefined;
   let exitCode;
-  if (options.check || options.apply) {
+  if (options.check || options.apply || options.preview) {
     exitCode = verdict.invalid > 0 ? 1 : 0;
     process.exitCode = exitCode;
   }
@@ -347,8 +363,16 @@ async function main() {
       summary,
       rows,
       checked,
+      ...(preview ? { preview } : {}),
       ...(applied ? { applied, postApply, postSummary } : {}),
     }, null, 2));
+    return;
+  }
+
+  if (options.preview) {
+    for (const line of formatContextPreview(preview).split("\n")) out(line);
+    out(summaryLine("summary", summary));
+    out(`check   ${exitCode === 0 ? "PASS" : "FAIL"} exit=${exitCode}${exitCode === 1 ? " (an active reserve leaves no generation headroom)" : ""}`);
     return;
   }
 
@@ -369,7 +393,7 @@ async function main() {
   }
   out(summaryLine("summary", summary));
   if (postSummary) out(summaryLine("after", postSummary));
-  if (options.check || options.apply) out(`check   ${exitCode === 0 ? "PASS" : "FAIL"} exit=${exitCode}${exitCode === 1 ? " (an active reserve leaves no generation headroom)" : ""}`);
+  if (options.check || options.apply || options.preview) out(`check   ${exitCode === 0 ? "PASS" : "FAIL"} exit=${exitCode}${exitCode === 1 ? " (an active reserve leaves no generation headroom)" : ""}`);
 }
 
 if (isEntrypoint(import.meta.url)) await main();
