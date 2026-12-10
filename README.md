@@ -81,6 +81,7 @@ The npm package ships one canonical executable over the existing scripts (single
 | `model-fit models list` | `inventory.mjs` | no |
 | `model-fit models inspect <model>` / `models compare <a> <b>` | one/two inventory snapshot rows, in-process | no |
 | `model-fit fit` / `roles recommend` | `matrix.mjs` | no |
+| `model-fit fit explain --intent <name> [--role <role>]` | `matrix.mjs --json` spawned once + `scripts/lib/fit-intents.mjs` (named-intent filter/explainer) | no |
 | `model-fit routes list` / `routes check` | `agent-routing.mjs` (read-only projection/drift) | no |
 | `model-fit routes plan` | `plan.mjs` | no |
 | `model-fit routes apply` | `agent-routing.mjs` | only with `--apply` (see below) |
@@ -98,7 +99,29 @@ The npm package ships one canonical executable over the existing scripts (single
 | `model-fit refresh` | `preflight.mjs --refresh` | preflight cache file only |
 | `model-fit completions bash\|zsh\|fish\|powershell` | generated from the registry | no |
 
-Deferred (registered, never faked, exit 2 with a `not yet implemented` message): `explain` (no standalone engine; use `context explain` or `fit`), `research` (agent-driven via `/model-fit-refresh`; `doctor` states readiness), `restore` (no in-repo restore engine; backups are host-level).
+Deferred (registered, never faked, exit 2 with a `not yet implemented` message): `explain` (no standalone engine; use `context explain`, `fit`, or `fit explain` for named-intent explanations), `research` (agent-driven via `/model-fit-refresh`; `doctor` states readiness), `restore` (no in-repo restore engine; backups are host-level).
+
+### Fit intents: `model-fit fit explain`
+
+`fit explain` filters and explains the recommendations `matrix.mjs --json` already emits (the only source of candidate rows; nothing is re-ranked or scored, and matrix row order is preserved). Intents are CLI-time filters only: **no new profile config file and no new settings key**. Pi/gentle-pi profile authorities stay where they already live — gentle-pi profiles and pins (`<configHome>/profiles.json`, profile pins, saved `models.json`, read via the exported helpers in `scripts/agent-routing.mjs`), pi-ext-roles assignments, and the gentle-pi routing that `agent-routing.mjs` projects. A competing profile system would duplicate those files, so none is added; pins are built by the handler from those existing authorities and passed to the pure explainer as a role -> route map.
+
+| Intent | Gates (matrix row fields only, plus the ctx noted) |
+|---|---|
+| `fast-routine` | `speed`: measured `tps` at/above the named `FAST_ROUTINE_MIN_TPS` (50); below = fail, absent (`—`) = unknown |
+| `balanced-development` | `coding-evidence`: `coding` index at/above 50; `speed-evidence`: measured `tps` present |
+| `deep-reasoning` | `effort-depth`: `effort` high/xhigh/max; `capability-evidence`: `coding` at/above 50 or a measured `tb4` |
+| `critical-review` | `effort-depth`: high/xhigh/max; `coding-evidence`: `coding` at/above 55 |
+| `free-routes-only` | `billing-free`: `price` parses to `$0.00/$0.00`; any positive price = fail, `—` = unknown |
+| `subscription-only` | `subscription-plan`: a detected plan on the row (`plan`) or in ctx `plans[domain]` covers the billing domain; an explicit none/api/metered plan = fail, otherwise unknown |
+| `long-context-research` | `context-window`: `contextWindow` (row or ctx `contextWindows[route]`, from the inventory snapshot) at/above 256000 tokens — the `preferredOperationalTokens` of `references/threshold-policy.json`, read through `context-policy.mjs readPolicy()` (there is no exported constant, and the value is not duplicated in code; changing the policy file changes the gate); matrix rows carry no context field, so without ctx it is unknown, never fabricated |
+
+Every intent also appends a `quota-evidence` gate from `assessFreshness` (cache-policy): quota evidence is reusable for routing only when freshly acquired in this operation, so stale/absent provenance (the committed allowances file) makes the gate `unknown` with reason `stale/absent quota evidence`. Unknown evidence never passes any gate. This gate only reports evidence state; quota-aware selection is out of scope here.
+
+**Pin precedence.** If the pins map contains role -> route and that route is a matrix row, the row is marked `pinned=true` and is selected even when it fails the intent gates: it is reported `selected-by-pin` with the notice `explicit pin overrides intent`, never silently dropped or replaced. A pin naming a route absent from the matrix rows is reported in the Pin notice and is never emitted as a route. Without a pin, the selected row is the first row in matrix order passing every gate.
+
+**Explanation fields.** Human output prints `Selected` (route, role, effort, pinned/selected-by-pin flags, `billingDomain`, `plan`, `price`, and eligibility `effort`/`context`/`output` from row fields, `unknown` when absent), `Why`, `Gates` (per-gate verdicts with evidence), `Rejected alternatives` (every other row with its first failing/unknown gate in declared gate order as the primary reason), `Fallback` (the next passing row, or the explicit string `none — no safe candidate for intent <name>`), and `Pin notice`. `--json` prints a single parseable document with the same fields (`selected`, `selectedByPin`, `pinNotice`, `fallback`, `quotaFreshness`, `candidates`, `rejected`). `explainFit` never emits a route not present in the rows.
+
+**Exit codes.** Unknown or missing `--intent` exits 2 with a usage message on stderr and never spawns the delegate. A successful explanation exits 0 even when no row is eligible: the human text then states `unavailable` explicitly and the fallback is the `none — no safe candidate` string, because the explain command succeeded in explaining. Delegate spawn/parse failures exit 1 (no stdout document is fabricated). `fit explain` is read-only: it spawns `matrix.mjs --json` once and writes nothing.
 
 Exit codes: `0` success; `1` delegate/not-found failure (delegate codes pass through unchanged, e.g. `doctor` blocked, `context-policy` drift); `2` usage error, unknown command, `--apply` on a non-apply command, or a deferred command. `--json` keeps stdout machine-readable: registry notes go to stderr and delegate stdout is untouched. `--help` and `--version` are registry-level; `model-fit <command> --help` never runs the delegate.
 
