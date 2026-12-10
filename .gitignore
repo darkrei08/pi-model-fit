@@ -7,3 +7,7 @@
 # Pi Herdr Orchestration runtime state
 .worktrees/
 .codegraph/
+
+# Generated diagram/graph working dirs (committed sources live in docs/)
+.archify/
+graphify-out/

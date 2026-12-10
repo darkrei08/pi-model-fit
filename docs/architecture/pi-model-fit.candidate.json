@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": { "mode": "auto" },
+  "meta": {
+    "title": "pi-model-fit architecture",
+    "output": ".archify/architecture-pi-model-fit-20261210-222905/pi-model-fit-architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/darkrei08/pi-model-fit.git",
+      "revision": "11a2c16094c13918a1cdefcb23ae340f2c80cbce",
+      "provider": "github"
+    }
+  },
+  "components": [
+    { "id": "operator", "type": "external", "label": "Operator", "sublabel": "Pi session · terminal" },
+    { "id": "pihost", "type": "external", "label": "Pi host", "sublabel": "TUI · RPC · print sessions",
+      "sources": [{ "path": "extensions/pi-model-fit.ts", "line": 887, "end_line": 896, "label": "registers commands" }] },
+    { "id": "console", "type": "backend", "label": "/pi-model-fit console", "sublabel": "read-only dashboard · guarded apply",
+      "sources": [{ "path": "extensions/pi-model-fit.ts", "line": 887, "end_line": 937, "label": "dashboard + apply guard" }] },
+    { "id": "cli", "type": "backend", "label": "model-fit CLI", "sublabel": "one registry · 29 commands",
+      "sources": [{ "path": "scripts/lib/command-registry.mjs", "line": 4, "end_line": 22, "label": "delegate registry" }] },
+    { "id": "snapshot", "type": "database", "label": "Inventory snapshot", "sublabel": "single-flight · 1 probe / operation",
+      "sources": [{ "path": "scripts/lib/inventory-snapshot.mjs", "line": 142, "end_line": 199, "label": "in-flight memo" }] },
+    { "id": "probe", "type": "external", "label": "pi --list-models", "sublabel": "catalog probe · ~5 s floor",
+      "sources": [{ "path": "scripts/preflight.mjs", "line": 138, "end_line": 170, "label": "exec probe" }] },
+    { "id": "owners", "type": "backend", "label": "Evidence owners", "sublabel": "matrix · quota · usage · context",
+      "sources": [{ "path": "scripts/lib/command-registry.mjs", "line": 13, "end_line": 21, "label": "owner delegates" }] },
+    { "id": "selector", "type": "backend", "label": "fit select + intents", "sublabel": "gates before ranking · quota-safe", "tag": "MF-13",
+      "sources": [{ "path": "scripts/lib/selector.mjs", "line": 42, "end_line": 81, "label": "gate order" }] },
+    { "id": "catalogs", "type": "cloud", "label": "Public catalogs", "sublabel": "models.dev · LiteLLM · pi.dev",
+      "sources": [{ "path": "scripts/sources.mjs", "label": "catalog fetches" }] },
+    { "id": "state", "type": "database", "label": "User state dir", "sublabel": "~/.cache/pi-model-fit · agent dir",
+      "sources": [{ "path": "scripts/lib/state-paths.mjs", "line": 18, "end_line": 34, "label": "state paths" }] },
+    { "id": "site", "type": "cloud", "label": "Evidence site", "sublabel": "GitHub Pages · generated",
+      "sources": [{ "path": ".github/workflows/pages.yml", "line": 41, "end_line": 54, "label": "pages build" }] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "npm/Pi package · bundled references read-only at runtime", "wraps": ["console", "cli", "snapshot", "owners", "selector"] }
+  ],
+  "connections": [
+    { "id": "op-console", "from": "operator", "to": "console", "label": "opens dashboard", "variant": "emphasis" },
+    { "id": "op-cli", "from": "operator", "to": "cli", "label": "runs model-fit" },
+    { "id": "host-console", "from": "pihost", "to": "console", "label": "extension ctx" },
+    { "id": "console-owners", "from": "console", "to": "owners", "label": "reads evidence" },
+    { "id": "cli-owners", "from": "cli", "to": "owners", "label": "delegates to scripts" },
+    { "id": "cli-selector", "from": "cli", "to": "selector", "label": "fit select · explain", "variant": "emphasis" },
+    { "id": "selector-owners", "from": "selector", "to": "owners", "label": "matrix + quota rows" },
+    { "id": "owners-snapshot", "from": "owners", "to": "snapshot", "label": "snapshot rows" },
+    { "id": "snapshot-probe", "from": "snapshot", "to": "probe", "label": "one flight" },
+    { "id": "owners-catalogs", "from": "owners", "to": "catalogs", "label": "price cross-check", "variant": "dashed" },
+    { "id": "console-state", "from": "console", "to": "state", "label": "ha.json, TUI apply only", "variant": "security" },
+    { "id": "owners-state", "from": "owners", "to": "state", "label": "reports · preflight cache", "variant": "dashed" },
+    { "id": "owners-site", "from": "owners", "to": "site", "label": "dated evidence", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Read-only by default", "items": ["Dashboard, CLI and previews write nothing", "Writes need explicit --apply or the TUI-guarded /model-fit-apply"] },
+    { "dot": "cyan", "title": "One probe per operation", "items": ["Single-flight snapshot (MF-03): probe cost paid once per operation", "The ~5 s pi probe is the floor; a native rewrite was rejected with measurements (MF-14)"] },
+    { "dot": "rose", "title": "Quota-safe selection", "items": ["Unknown evidence never passes a gate (MF-13)", "Exhausted quota closes paid routes too; remaining is never invented"] }
+  ]
+}
