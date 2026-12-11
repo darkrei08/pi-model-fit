@@ -257,7 +257,9 @@ function billingVerdict(row, ctx, requirements, domain) {
   return unknown(`no metered price or api plan evidence on row (price=${row.price ?? "absent"}, plan=${row.plan ?? "absent"}); api billing unknown`);
 }
 
-function quotaFresh(entry, quotaFreshThisOperation) {
+// Exported so callers composing an apply move reuse the SAME freshness
+// rule instead of forking it (command-registry quota move, #19).
+export function quotaFresh(entry, quotaFreshThisOperation) {
   if (!entry || typeof entry !== "object") return false;
   if (entry.reusableForRouting === false || entry.fresh === false) return false;
   if (entry.reusableForRouting === true || entry.fresh === true) return true;

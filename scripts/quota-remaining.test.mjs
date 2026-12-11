@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+// Hermetic #19 tests: fake fetchers only, never live network. Env is always
+// injected ({} = absent), tmp dirs hold models.json + decision records.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  fetchKeeperQuotaEvidence,
+  fetchOpenCodeGoQuotaEvidence,
+  normalizeKeeperQuotaTask,
+  normalizeOpenCodeGoUsage,
+  resolveQuotaRemainingEvidence,
+} from "./lib/quota-remaining.mjs";
+import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
+
+const keeperTask = (over = {}) => ({
+  authIndex: "idx-codex-1",
+  status: "completed",
+  refreshed_at: "2026-12-10T00:00:00.000Z",
+  observation: {
+    provider: "codex",
+    auth_index: "idx-codex-1",
+    observed_at: "2026-12-10T00:00:00.000Z",
+    freshness: "fresh",
+    status: "complete",
+    windows: [
+      { key: "5h", percent: 25 },
+      { key: "weekly", percent: 40 },
+    ],
+  },
+  ...over,
+});
+
+test("keeper normalize: percent windows emit min remaining on percent scale, fresh", () => {
+  const n = normalizeKeeperQuotaTask(keeperTask(), { acquiredInThisOperation: true });
+  assert.equal(n.domain, "openai-codex");
+  assert.equal(n.entry.remaining, 60);
+  assert.equal(n.entry.exhausted, false);
+  assert.equal(n.entry.acquiredInThisOperation, true);
+  assert.equal(n.entry.source, "keeper-quota-observation");
+});
+
+test("keeper normalize: any window at 100 percent or limitReached is explicit exhaustion", () => {
+  const at100 = normalizeKeeperQuotaTask(keeperTask({
+    observation: { provider: "claude", freshness: "fresh", status: "complete", windows: [{ key: "5h", percent: 100 }] },
+  }));
+  assert.equal(at100.domain, "anthropic");
+  assert.equal(at100.entry.exhausted, true);
+  assert.equal(at100.entry.remaining, 0);
+  const rows = normalizeKeeperQuotaTask({
+    status: "completed", refreshed_at: "2026-12-10T00:00:00.000Z",
+    quota: { subscription: { provider: "antigravity" }, quota: [{ key: "bucket.a", remainingFraction: 0, limitReached: true }] },
+  });
+  assert.equal(rows.domain, "google-antigravity");
+  assert.equal(rows.entry.exhausted, true);
+});
+
+test("keeper normalize: partial windows, failed tasks and stale freshness stay unknown-safe", () => {
+  assert.equal(normalizeKeeperQuotaTask(keeperTask({
+    observation: { provider: "codex", windows: [{ key: "5h", percent: 10 }, { key: "weekly" }] },
+  })), null);
+  assert.equal(normalizeKeeperQuotaTask(keeperTask({ status: "failed" })), null);
+  assert.equal(normalizeKeeperQuotaTask(keeperTask({ status: "running" })), null);
+  const stale = normalizeKeeperQuotaTask(keeperTask({
+    observation: { provider: "codex", freshness: "stale", status: "complete", windows: [{ key: "5h", percent: 10 }] },
+  }));
+  assert.equal(stale.entry.reusableForRouting, false);
+  assert.equal(normalizeKeeperQuotaTask({ status: "completed", quota: { quota: [{ key: "x", remaining: 5 }] } }), null);
+});
+
+test("keeper fetch: absent env performs zero fetches and emits no evidence", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; throw new Error("must not be called"); };
+  const r = await fetchKeeperQuotaEvidence({ env: {}, fetchImpl });
+  assert.equal(r.availability, "absent");
+  assert.deepEqual(r.evidence, {});
+  assert.equal(calls, 0);
+  const partial = await fetchKeeperQuotaEvidence({ env: { CPA_USAGE_KEEPER_URL: "http://127.0.0.1:9", CPA_USAGE_KEEPER_TOKEN: "t" }, fetchImpl });
+  assert.equal(partial.availability, "absent");
+  assert.equal(calls, 0);
+});
+
+test("keeper fetch: POST refresh then GET poll to completed, hermetic fake", async () => {
+  const seen = [];
+  const fetchImpl = async (url, options = {}) => {
+    seen.push({ url: String(url), method: options.method ?? "GET" });
+    if (String(url).endsWith("/quota/refresh")) {
+      return { ok: true, status: 200, json: async () => ({ tasks: [{ authIndex: "idx-codex-1" }] }) };
+    }
+    return { ok: true, status: 200, json: async () => keeperTask() };
+  };
+  const r = await fetchKeeperQuotaEvidence({
+    env: { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_TOKEN: "test-token", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "idx-codex-1" },
+    fetchImpl, pollMs: 0,
+  });
+  assert.equal(r.availability, "present");
+  assert.equal(r.evidence["openai-codex"].remaining, 60);
+  assert.equal(r.evidence["openai-codex"].acquiredInThisOperation, true);
+  assert.equal(seen[0].method, "POST");
+  assert.match(seen[1].url, /\/quota\/refresh\/idx-codex-1$/);
+});
+
+test("keeper fetch: HTTP failure is unreachable with status only, no throw", async () => {
+  const fetchImpl = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  const r = await fetchKeeperQuotaEvidence({
+    env: { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_TOKEN: "test-token", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "idx-1" },
+    fetchImpl, pollMs: 0,
+  });
+  assert.equal(r.availability, "unreachable");
+  assert.match(r.reason, /HTTP 401/);
+  assert.deepEqual(r.evidence, {});
+});
+
+test("opencode-go: normalize usage payload, absent key performs zero fetches", async () => {
+  const okPayload = { rolling: { percent: 80, status: "active", resetsAt: "2026-12-10T05:00:00Z" }, weekly: { percent: 30, status: "active", resetsAt: "2026-12-15T00:00:00Z" }, monthly: { percent: 10, status: "active", resetsAt: "2027-01-01T00:00:00Z" } };
+  const entry = normalizeOpenCodeGoUsage(okPayload, { acquiredInThisOperation: true });
+  assert.equal(entry.remaining, 20);
+  assert.equal(entry.exhausted, false);
+  const exhausted = normalizeOpenCodeGoUsage({ rolling: { percent: 100, status: "exhausted" } });
+  assert.equal(exhausted.exhausted, true);
+  assert.equal(exhausted.remaining, 0);
+  assert.equal(normalizeOpenCodeGoUsage({ rolling: { status: "active" } }), null);
+  let calls = 0;
+  const absent = await fetchOpenCodeGoQuotaEvidence({ env: {}, fetchImpl: async () => { calls += 1; } });
+  assert.equal(absent.availability, "absent");
+  assert.equal(calls, 0);
+});
+
+test("resolve merge: keeper primary, go leg owns opencode-go, absent both is empty", async () => {
+  const empty = await resolveQuotaRemainingEvidence({ env: {}, fetchImpl: async () => { throw new Error("no fetch"); } });
+  assert.deepEqual(empty.evidence, {});
+  assert.equal(empty.sources.keeper.availability, "absent");
+  assert.equal(empty.sources["opencode-go-usage"].availability, "absent");
+});
+
+// --- registry integration: fit select --apply quota move ---
+
+const FRESH_LISTING = { reusableForRouting: true, state: "fresh" };
+const NOW = Date.parse("2026-12-10T00:00:00.000Z");
+const row = (over = {}) => ({
+  role: "developer",
+  route: "cliproxyapi/go/deepseek-v4.1-flash",
+  effort: "high",
+  domain: "opencode-go",
+  plan: "go",
+  price: "$0.15/$0.60",
+  tps: 100,
+  coding: 50,
+  tb4: "10%",
+  floor: "n/a",
+  flags: "",
+  health: "ok",
+  ...over,
+});
+const fallbackRow = row({ route: "openai-codex/gpt-x", domain: "openai-codex", plan: "plus" });
+const liveQuota = { capturedAt: "2026-12-10", domains: {}, roles: [] };
+const exhaustedGo = { "opencode-go": { remaining: 0, exhausted: true, acquiredInThisOperation: true, source: "opencode-go-usage" } };
+const freshCodex = { "openai-codex": { remaining: 75, exhausted: false, acquiredInThisOperation: true, source: "keeper-quota-observation" } };
+
+function fakeExec(rows) {
+  return (file, args) => {
+    const script = String(args[0]);
+    const doc = script.endsWith("quota.mjs") ? liveQuota : { evidence: "fixture", capturedAt: "2026-12-10", rows };
+    return { status: 0, stdout: JSON.stringify(doc) };
+  };
+}
+const collector = () => {
+  const out = []; const err = [];
+  return { out, err, deps: { writeOut: (t) => out.push(t), writeErr: (t) => err.push(t) } };
+};
+const fitSelect = () => COMMANDS.find((c) => c.name === "fit select");
+
+function moveDeps(dir, extra = {}) {
+  return {
+    execImpl: fakeExec([row(), fallbackRow]),
+    pins: {},
+    provenance: FRESH_LISTING,
+    contextWindows: {},
+    capabilitiesByRoute: {},
+    getSnapshot: async () => ({ inventory: { modelsMetadata: {} } }),
+    env: {},
+    configHome: dir,
+    cwd: dir,
+    quotaDecisionRecordsPath: join(dir, "reports", "quota-move-decisions.jsonl"),
+    now: NOW,
+    ...extra,
+  };
+}
+
+test("fit select without --apply: exhausted primary selects fallback, writes nothing", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }, null, 2)}\n`);
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: false,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.status, "selected");
+    assert.equal(parsed.selected.route, "openai-codex/gpt-x");
+    assert.equal(parsed.quotaMove, undefined);
+    assert.match(readFileSync(modelsPath, "utf8"), /deepseek/);
+    assert.equal(existsSync(join(dir, "reports", "quota-move-decisions.jsonl")), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: quota-exhausted primary moves via agent-routing owner with dated record and backup", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" }, untouched: { model: "keep/me" } }, null, 2)}\n`);
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "move");
+    assert.equal(parsed.quotaMove.from, "cliproxyapi/go/deepseek-v4.1-flash");
+    assert.equal(parsed.quotaMove.to, "openai-codex/gpt-x");
+    const saved = JSON.parse(readFileSync(modelsPath, "utf8"));
+    assert.equal(saved["gentle-ai-worker"].model, "openai-codex/gpt-x");
+    assert.equal(saved["gentle-ai-worker"].thinking, "high");
+    assert.equal(saved.untouched.model, "keep/me");
+    const records = readFileSync(join(dir, "reports", "quota-move-decisions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(records.length, 1);
+    assert.equal(records[0].action, "move");
+    assert.equal(records[0].date, "2026-12-10");
+    assert.equal(records[0].family, "opencode-go");
+    assert.equal(records[0].why.quotaEvidence.remaining, 0);
+    assert.equal(records[0].cooldown.maxMovesPerFamilyPerOperation, 1);
+    assert.equal(records[0].cooldown.movesThisOperation, 1);
+    assert.ok(records[0].gateResults.some((g) => g.gate === "quota-policy" && g.status === "pass"));
+    assert.ok(existsSync(records[0].backup));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: stale exhausted evidence never moves (unknown stays unknown)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    const before = `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }, null, 2)}\n`;
+    writeFileSync(modelsPath, before);
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, {
+        quotaFreshThisOperation: false,
+        quotaEvidenceByDomain: { "opencode-go": { remaining: 0, exhausted: true, reusableForRouting: false, source: "stale-fixture" }, ...freshCodex },
+      }) },
+    });
+    // Selector still reports quota-exhausted (fail precedes freshness), but
+    // the move gate requires fresh evidence, so nothing is written.
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.match(parsed.quotaMove.reason, /not fresh/);
+    assert.equal(readFileSync(modelsPath, "utf8"), before);
+    assert.equal(existsSync(join(dir, "reports", "quota-move-decisions.jsonl")), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply without --role is blocked and writes nothing", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: [], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 1);
+    assert.match(JSON.parse(c.out.join("")).quotaMove.reason, /requires --role/);
+    assert.equal(existsSync(join(dir, "models.json")), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: restored primary is return-eligible in the record only, no flap write", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`);
+    const recordsPath = join(dir, "reports", "quota-move-decisions.jsonl");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "reports"), { recursive: true });
+    writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: restored }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "return-eligible");
+    assert.equal(parsed.quotaMove.cooldown.lastMoveAt, "2026-12-09T00:00:00.000Z");
+    // No flap: models.json still points at the fallback route.
+    assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "openai-codex/gpt-x");
+    const records = readFileSync(recordsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(records.at(-1).action, "return-eligible");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select wires the remaining adapter: fake go fetch feeds quota gate, absent env stays unknown", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const fakeFetch = async () => ({
+      ok: true, status: 200,
+      json: async () => ({ rolling: { percent: 10, status: "active" }, weekly: { percent: 20, status: "active" }, monthly: { percent: 5, status: "active" } }),
+    });
+    const c1 = collector();
+    const code1 = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c1.deps, ...moveDeps(dir), env: { OPENCODE_API_KEY: "test-key" }, fetchImpl: fakeFetch, quotaEvidenceByDomain: undefined },
+    });
+    assert.equal(code1, 0);
+    const p1 = JSON.parse(c1.out.join(""));
+    assert.equal(p1.quotaEvidenceByDomain["opencode-go"].remaining, 80);
+    assert.equal(p1.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "pass");
+    const c2 = collector();
+    const code2 = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c2.deps, ...moveDeps(dir), env: {}, fetchImpl: async () => { throw new Error("must not fetch"); } },
+    });
+    assert.equal(code2, 0);
+    const p2 = JSON.parse(c2.out.join(""));
+    assert.equal(p2.quotaRemainingSources["opencode-go-usage"].availability, "absent");
+    assert.equal(p2.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
