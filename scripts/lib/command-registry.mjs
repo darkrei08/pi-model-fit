@@ -34,6 +34,7 @@
 //   research          deferred no research CLI exists (the Pi prompt /model-fit-refresh drives an agent; `doctor` states stack readiness)
 //   sources check     compose  sources.mjs loadCatalogs() status per public catalog
 //   bench             delegate bench-baseline.mjs (not read-only: cases may write temp outputs)
+//   report            compose  alias of `report latest` (CMIAR-13 primary six; bare `report` = newest dated report)
 //   report latest     compose  newest dated report: user reports dir first (state-paths), legacy package reports/ fallback; never report.mjs (that generates and writes)
 //   refresh           delegate preflight.mjs --refresh (cache file only; never weekly-refresh.mjs, which commits and pushes)
 //   restore           deferred no in-repo restore engine exists (backups are host-level)
@@ -98,7 +99,7 @@ export const COMMANDS = [
   { name: "research", aliases: [], description: "Deferred: research is agent-driven (/model-fit-refresh); doctor states readiness", readOnly: true, ...deferred("no research CLI exists in this repo; run /model-fit-refresh in Pi for an agent-driven refresh, or `model-fit doctor` for stack readiness") },
   { name: "sources check", aliases: [], description: "Public catalog reachability and record counts (sources.mjs loadCatalogs)", readOnly: true, ...compose("sourcesCheck") },
   { name: "bench", aliases: [], description: "Performance baseline cases (bench-baseline.mjs)", readOnly: false, ...delegate("bench-baseline.mjs") },
-  { name: "report latest", aliases: [], description: "Newest dated report (user reports dir, legacy package reports/ fallback), read-only", readOnly: true, ...compose("reportLatest") },
+  { name: "report latest", aliases: ["report"], description: "Newest dated report (user reports dir, legacy package reports/ fallback), read-only; bare `report` is the primary spelling", readOnly: true, ...compose("reportLatest") },
   { name: "refresh", aliases: [], description: "Refresh the preflight catalog snapshot (preflight.mjs --refresh; cache file only)", readOnly: false, ...delegate("preflight.mjs", { inject: ["--refresh"] }) },
   { name: "restore", aliases: [], description: "Deferred: no in-repo restore engine (backups are host-level)", readOnly: true, ...deferred("no in-repo restore engine exists; backups are host-level and owned by the runtime domain") },
   { name: "completions", aliases: [], description: "Shell completions generated from this registry: completions bash|zsh|fish|powershell", readOnly: true, ...compose("completions") },
@@ -246,7 +247,66 @@ const modelLines = (label, row) => [
   ...["provider", "model", "context", "maxOut", "thinking", "images"].map((k) => `  ${k}: ${row[k] ?? "UNKNOWN"}`),
 ];
 
+export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
+
+async function spawnStatusDelegateJson(deps, writeErr, script, view) {
+  const { doc, code, error } = spawnDelegateJson(deps, script, ["--json"]);
+  if (!doc) {
+    writeErr(`model-fit status: --view ${view} delegate ${script} failed (${String(error?.message ?? error).split("\n", 1)[0]})\n`);
+    return { code: typeof code === "number" ? code : 1 };
+  }
+  return { doc };
+}
+
 async function composeStatus({ args, json, deps, writeOut, writeErr }) {
+  const view = flagValue(args, "--view") ?? null;
+  if (view !== null) {
+    if (!STATUS_VIEWS.includes(view)) { writeErr(`model-fit status: unknown --view ${view} (expected one of: ${STATUS_VIEWS.join(", ")})\n`); return 2; }
+    if (view === "quota") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "quota.mjs", view);
+      if (!doc) return code;
+      if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+      else {
+        writeOut(`status quota: capturedAt=${doc.capturedAt ?? "unknown"} domains=${Object.keys(doc.domains ?? {}).length} roles=${(doc.roles ?? []).length}\n`);
+        for (const [domain, d] of Object.entries(doc.domains ?? {})) writeOut(`  ${domain} plan=${d.plan ?? "unknown"} kind=${d.kind ?? "unknown"} accounts=${d.accounts ?? "unknown"} chokepoint=${d.chokepoint ?? "unknown"}\n`);
+        for (const r of (doc.roles ?? []).slice(0, 21)) writeOut(`  ${r.role} domain=${r.domain ?? "unknown"} model=${r.model ?? "unknown"} allowance=${r.allowance?.kind ?? "unknown"} monthlyUsd=${r.allowance?.monthlyUsd ?? "unknown"}\n`);
+      }
+      return 0;
+    }
+    if (view === "routes") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "agent-routing.mjs", view);
+      if (!doc) return code;
+      if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+      else {
+        const rows = doc.rows ?? [];
+        const counts = {};
+        for (const r of rows) counts[r.status ?? "unknown"] = (counts[r.status ?? "unknown"] ?? 0) + 1;
+        writeOut(`status routes: rows=${rows.length} ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(" ") || "none"} unmapped=${(doc.unmapped ?? []).length} mode=${doc.routingMode ?? "unknown"}\n`);
+        for (const r of rows.slice(0, 21)) writeOut(`  ${r.agent} role=${r.role} status=${r.status} projected=${r.projected?.model ?? "-"} gentle=${r.gentle?.model ?? "-"}\n`);
+      }
+      return 0;
+    }
+    if (view === "candidates") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "matrix.mjs", view);
+      if (!doc) return code;
+      if (json) writeOut(`${JSON.stringify({ view, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, evidence: doc.evidence ?? null, rows: doc.rows ?? [] }, null, 2)}\n`);
+      else {
+        const rows = doc.rows ?? [];
+        writeOut(`status candidates: rows=${rows.length} capturedAt=${doc.capturedAt ?? "unknown"}\n`);
+        for (const r of rows.slice(0, 21)) writeOut(`  ${r.role ?? "unknown"} route=${r.route ?? "unknown"} effort=${r.effort ?? "unknown"} domain=${r.domain ?? "unknown"} plan=${r.plan ?? "unknown"}\n`);
+      }
+      return 0;
+    }
+    // usage
+    const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "usage.mjs", view);
+    if (!doc) return code;
+    if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+    else {
+      writeOut(`status usage: days=${doc.days ?? "unknown"} entries=${doc.entries ?? "unknown"} routes=${(doc.routes ?? []).length} domains=${Object.keys(doc.domains ?? {}).length}\n`);
+      for (const p of (doc.planFit ?? []).slice(0, 10)) writeOut(`  ${p.domain} plan=${p.plan ?? "unknown"} kind=${p.kind ?? "unknown"} 5h=${p.cell5h ?? "unknown"} week=${p.cellWeek ?? "unknown"}\n`);
+    }
+    return 0;
+  }
   const getSnapshot = deps.getSnapshot ?? getInventorySnapshot;
   const cachePath = flagValue(args, "--cache");
   const { inventory, preflight } = await getSnapshot({ refresh: false, ...(cachePath ? { cachePath } : {}) });

@@ -204,6 +204,42 @@ test("models compare returns both rows as one JSON document", async () => {
   assert.equal(parsed.b.context, "2M");
 });
 
+test("bare report resolves to report latest (CMIAR-13 primary six)", async () => {
+  assert.equal(resolveCommand(["report"]).command.name, "report latest");
+  assert.equal(resolveCommand(["report"]).consumed, 1);
+  assert.equal(resolveCommand(["report", "latest"]).command.name, "report latest");
+  assert.equal(resolveCommand(["report", "latest"]).consumed, 2);
+  assert.equal(resolveCommand(["report", "bogus"]).command.name, "report latest");
+  assert.match(groupHint(["report"]), /report latest/);
+});
+
+test("status --view quota/routes/candidates/usage compose over existing delegates; unknown view exits 2", async () => {
+  const docs = {
+    "quota.mjs": { capturedAt: "2026-12-11", domains: { "openai-codex": { plan: "plus", kind: "opaque", accounts: 2, chokepoint: false } }, roles: [{ role: "developer", domain: "openai-codex", model: "gpt-x", allowance: { kind: "opaque", monthlyUsd: null } }] },
+    "agent-routing.mjs": { routingMode: "saved", unmapped: [], rows: [{ agent: "a1", role: "developer", status: "match", projected: { model: "gpt-x:high" }, gentle: { model: "gpt-x:high" } }] },
+    "matrix.mjs": { capturedAt: "2026-12-11", speedCapturedAt: null, evidence: "e", rows: [{ role: "developer", route: "cliproxyapi/gpt-x", effort: "high", domain: "openai-codex", plan: "plus" }] },
+    "usage.mjs": { days: 30, entries: 42, routes: [{}], domains: { "openai-codex": {} }, planFit: [{ domain: "openai-codex", plan: "plus", kind: "opaque", cell5h: "1M tok / opaque", cellWeek: "2M tok / opaque" }] },
+  };
+  const execImpl = (_file, argv) => {
+    const script = argv.find((a) => docs[a.split("/").at(-1)] !== undefined)?.split("/").at(-1);
+    assert.ok(script, `unexpected delegate ${argv.join(" ")}`);
+    return { stdout: JSON.stringify(docs[script]) };
+  };
+  for (const view of ["quota", "routes", "candidates", "usage"]) {
+    const c = collector();
+    assert.equal(await runCommand({ command: byName("status"), args: ["--view", view], json: true, deps: { ...c.deps, execImpl } }), 0, view);
+    const doc = JSON.parse(c.out.join(""));
+    if (view === "quota") assert.equal(doc.capturedAt, "2026-12-11");
+    if (view === "candidates") assert.equal(doc.rows[0].route, "cliproxyapi/gpt-x");
+    if (view === "usage") assert.equal(doc.entries, 42);
+  }
+  const bad = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "nope"], deps: { ...bad.deps, execImpl } }), 2);
+  assert.match(bad.err.join(""), /unknown --view nope/);
+  const noSnapshot = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...noSnapshot.deps, getSnapshot: fakeSnapshot } }), 0);
+});
+
 test("status composes inventory counts and the preflight summary", async () => {
   const c = collector();
   assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...c.deps, getSnapshot: fakeSnapshot } }), 0);
