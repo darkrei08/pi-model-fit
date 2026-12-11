@@ -186,7 +186,8 @@ export function buildHealthSnapshot({ routes = [], runner, nonce = `PING-${rando
 
 // #19 C8 artifact: the ONLY shape the probe persists. Per-family verdict
 // (healthy->alive, dead->dead, else unknown) plus a counts-only detail;
-// route evidence, upstream output, nonce and token usage never persist.
+// route identifiers + verdicts persist; outputs, nonce and token usage
+// never persist.
 export function buildHealthArtifact(snapshot) {
   const verdictOf = (state) => (state === "healthy" ? "alive" : state === "dead" ? "dead" : "unknown");
   const families = {};
@@ -200,7 +201,14 @@ export function buildHealthArtifact(snapshot) {
       detail: `routes=${routes.length} healthy=${healthy} dead=${dead} unknown=${unknown}`,
     };
   }
-  return { schemaVersion: 1, generatedAt: snapshot?.generatedAt ?? null, families };
+  const routes = [];
+  for (const r of Array.isArray(snapshot?.routes) ? snapshot.routes : []) {
+    const route = typeof r?.route === "string" && r.route ? r.route : null;
+    const id = typeof r?.id === "string" && r.id ? r.id : null;
+    if (!route && !id) continue;
+    routes.push({ ...(route ? { route } : {}), ...(id ? { id } : {}), verdict: verdictOf(r?.state) });
+  }
+  return { schemaVersion: 1, generatedAt: snapshot?.generatedAt ?? null, families, routes };
 }
 
 export function writeHealthArtifact(snapshot, path) {

@@ -16,6 +16,7 @@ import {
   resolveQuotaRemainingEvidence,
 } from "./lib/quota-remaining.mjs";
 import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
+import { buildHealthSnapshot, writeHealthArtifact } from "./health-probe.mjs";
 
 const keeperTask = (over = {}) => ({
   authIndex: "idx-codex-1",
@@ -601,6 +602,49 @@ test("fit select: fresh artifact verdict feeds gate 8; stale artifact snapshot s
     parsed = JSON.parse(c.out.join(""));
     assert.equal(parsed.candidates.find((x) => x.route === "cliproxyapi/go/deepseek-v4.1-flash").gates.find((g) => g.gate === "runtime-health").status, "pass");
     assert.equal(parsed.candidates.find((x) => x.route === "openai-codex/gpt-x").gates.find((g) => g.gate === "runtime-health").status, "pass");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select: health-probe artifact round-trip feeds gate 8 per-route alive (#19 C8)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-health-roundtrip-"));
+  try {
+    const snapshotPath = join(dir, "health-snapshot.json");
+    const now = Date.parse("2026-12-10T00:10:00.000Z");
+    const evidence = { "opencode-go": { remaining: 55, acquiredInThisOperation: true }, ...freshCodex };
+    const assistantEvent = (text, model) => JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text }], model, thinkingLevel: "high", stopReason: "stop", usage: { totalTokens: 1 } } });
+    const routes = [
+      { route: "cliproxyapi/go/deepseek-v4.1-flash:high", id: "cliproxyapi/go/deepseek-v4.1-flash", model: "go/deepseek-v4.1-flash", effort: "high", family: "opencode-go" },
+      { route: "openai-codex/gpt-x:high", id: "openai-codex/gpt-x", model: "gpt-x", effort: "high", family: "openai-codex" },
+    ];
+    const runner = ({ route }) => route.family === "openai-codex"
+      ? { exitCode: 0, stdout: assistantEvent("PING-123", "gpt-x"), stderr: "" }
+      : { exitCode: 1, stdout: "", stderr: "429 quota exceeded" };
+    const gateOf = (parsed, route) => parsed.candidates.find((x) => x.route === route).gates.find((g) => g.gate === "runtime-health");
+    // Fresh producer artifact: probed gpt-x alive via its route/id entry
+    // (family alive alone never feeds byRoute), opencode-go family dead fails.
+    writeHealthArtifact(buildHealthSnapshot({ routes, runner, nonce: "PING-123", now: "2026-12-10T00:00:00.000Z" }), snapshotPath);
+    let c = collector();
+    let code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: evidence, healthProbeSnapshotPath: snapshotPath, now }) },
+    });
+    assert.equal(code, 0);
+    let parsed = JSON.parse(c.out.join(""));
+    assert.equal(gateOf(parsed, "cliproxyapi/go/deepseek-v4.1-flash").status, "fail");
+    assert.equal(gateOf(parsed, "openai-codex/gpt-x").status, "pass");
+    assert.match(gateOf(parsed, "openai-codex/gpt-x").evidence, /ctx evidence: alive/);
+    // Stale artifact: no ctx evidence at all (row health=ok fallback only).
+    writeHealthArtifact(buildHealthSnapshot({ routes, runner, nonce: "PING-123", now: "2026-12-09T23:10:00.000Z" }), snapshotPath);
+    c = collector();
+    code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: evidence, healthProbeSnapshotPath: snapshotPath, now }) },
+    });
+    assert.equal(code, 0);
+    parsed = JSON.parse(c.out.join(""));
+    assert.equal(gateOf(parsed, "cliproxyapi/go/deepseek-v4.1-flash").status, "pass");
+    assert.doesNotMatch(gateOf(parsed, "openai-codex/gpt-x").evidence, /ctx evidence/);
+    assert.doesNotMatch(gateOf(parsed, "cliproxyapi/go/deepseek-v4.1-flash").evidence, /ctx evidence/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
