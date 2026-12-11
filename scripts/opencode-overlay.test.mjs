@@ -6,7 +6,18 @@ import { buildOverlay, checkOverlay } from "./opencode-overlay.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
-const snapshot = read("references/opencode-api/2026-12-06-catalog.json");
+const snapshot = read("references/opencode-api/2026-12-06-catalog.derived.json");
+
+test("the derived snapshot keeps its raw-payload provenance and no raw catalog is tracked", () => {
+  assert.equal(snapshot.derivedFrom.sourceUrl, "https://opencode.ai/console/api/v1/models");
+  assert.equal(snapshot.derivedFrom.capturedAt, "2026-12-06");
+  assert.match(snapshot.derivedFrom.rawSha256, /^[0-9a-f]{64}$/);
+  for (const provider of ["opencode", "opencode-go"]) {
+    for (const model of Object.values(snapshot.providers[provider].models)) {
+      assert.ok("context" in model.limit && "input" in model.cost && "output" in model.cost, `${provider} model lost a consumer-read field`);
+    }
+  }
+});
 
 test("every overlay value traces to a snapshot cost or limit row", () => {
   const problems = checkOverlay(buildOverlay(snapshot), snapshot);
@@ -15,6 +26,18 @@ test("every overlay value traces to a snapshot cost or limit row", () => {
 
 test("the committed overlay equals a fresh build from the snapshot", () => {
   assert.deepEqual(read("references/opencode-api/2026-12-06-models-overlay.json"), buildOverlay(snapshot));
+});
+
+test("an overlay missing snapshot models fails the trace check", () => {
+  const problems = checkOverlay({ providers: { "opencode-go": { models: [] }, cliproxyapi: { models: [] }, opencode: { models: [] } } }, snapshot);
+  assert.ok(problems.length > 0, "empty overlay must not pass");
+  assert.ok(problems.some((problem) => problem.includes("missing from overlay")));
+});
+
+test("an overlay with no provider blocks at all fails the trace check", () => {
+  const problems = checkOverlay({ providers: {} }, snapshot);
+  assert.ok(problems.length > 0, "provider-less overlay must not pass");
+  assert.ok(problems.some((problem) => problem.includes("missing from overlay")));
 });
 
 test("a free model is decided by the cost row, never by its name", () => {

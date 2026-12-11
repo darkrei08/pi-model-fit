@@ -10,7 +10,7 @@ here, weekly, and pushes the result.
 
 1. `cliproxyapi-sync` reads the live gateway model list and the public models.dev prices.
 2. `opencode-overlay --check` verifies the committed overlay still traces to the newest
-   `references/opencode-api/<date>-catalog.json`.
+   `references/opencode-api/<date>-catalog.derived.json`.
 3. `observed-usage` and `ingest-benchmarks` refresh spend and independent benchmark rows.
 4. `report.mjs` writes `reports/<date>.md`.
 5. The Pages build runs into a scratch directory, so a broken page never reaches the commit.
@@ -52,7 +52,8 @@ Monday 06:15 local, with `Persistent=true` so a machine that was off catches up.
 ## What it does not do
 
 - It does not fetch the official OpenCode catalog. That snapshot is added by hand when the
-  vendor publishes a new one; the overlay check then fails loudly instead of drifting.
+  vendor publishes a new one (raw payload local and gitignored; only the derived
+  `<date>-catalog.derived.json` is committed); the overlay check then fails loudly instead of drifting.
 - It does not touch the live Pi `models.json`. The overlay stays a proposal.
 - It does not run a benchmark. The four-task run needs the local harness, which is not in
   this repository.

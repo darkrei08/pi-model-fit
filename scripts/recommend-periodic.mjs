@@ -234,7 +234,7 @@ function main() {
   const summary = json(join(ROOT, benchmarkDir, "summary.json"));
   const mapping = json(join(ROOT, benchmarkDir, "mapping.json"));
   const resolutions = json(join(ROOT, "references/contradiction-resolutions/2026-11-21.json"));
-  const catalog = json(join(ROOT, "references/gateway-sync", MEASUREMENT_DATE, "catalog.json"));
+  const catalog = json(join(ROOT, "references/gateway-sync", MEASUREMENT_DATE, "catalog.json")).rows;
   const catalogById = new Map(catalog.map((row) => [row.route, row]));
   const roles = json(opts.roles);
   const canonicalHashes = {

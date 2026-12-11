@@ -18,7 +18,7 @@ export function loadEvidence(root) {
   const gatewayRoot = join(root, "references", "gateway-sync");
   const gatewayDate = latestDir(gatewayRoot, "2");
   if (!gatewayDate) throw new Error("no references/gateway-sync/<date> snapshot");
-  const catalog = readJson(join(gatewayRoot, gatewayDate, "catalog.json"));
+  const catalog = readJson(join(gatewayRoot, gatewayDate, "catalog.json")).rows;
 
   const opencodeRoot = join(root, "references", "opencode-api");
   const overlayFile = existsSync(opencodeRoot)

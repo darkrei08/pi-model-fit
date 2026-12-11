@@ -396,8 +396,8 @@ The README is the landing page; durable detail lives here. Start with the first 
 
 | Path | Written by | Holds |
 |---|---|---|
-| `references/gateway-sync/<date>/` | `scripts/cliproxyapi-sync.mjs` | live gateway catalog, models.dev prices, sync metadata |
-| `references/opencode-api/<date>-catalog.json` | manual snapshot of the official catalog | vendor limits and prices |
+| `references/gateway-sync/<date>/` | `scripts/cliproxyapi-sync.mjs` | derived catalog wrapper (`rows` + `derivedFrom` sha256 of the local raw payloads), sync metadata; raw gateway/price payloads stay local and gitignored |
+| `references/opencode-api/<date>-catalog.derived.json` | manual reduction of the official catalog snapshot | vendor limits and prices (derived summary; the raw snapshot stays local and gitignored) |
 | `references/opencode-api/<date>-models-overlay.json` | `scripts/opencode-overlay.mjs` | the Pi `models.json` proposal; never applied automatically |
 | `references/benchmarks/<date>/summary.json` | the local four-task harness | exact, code, review, summary results per route |
 | `references/community-benchmarks/<date>.json` | recorded by hand from the published source | the third-party run, with its caveats |
