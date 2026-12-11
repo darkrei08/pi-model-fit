@@ -2,7 +2,7 @@
 
 What OpenCode actually exposes, which billing domain pays for each surface, and which endpoint is the evidence source for a given claim. Read this before recommending an `opencode/…`, `opencode-go/…` or `cliproxyapi/go/…` route, and before reporting a price, a limit or a quota.
 
-Machine-readable twin: [`opencode-api/2026-12-06-catalog.json`](opencode-api/2026-12-06-catalog.json). Source registry ids: `opencode-models-api`, `opencode-console-api`, `opencode-console-api-models`, `opencode-console-api-inference`, `opencode-console-api-batches`, `opencode-console-api-providers`, `opencode-console-api-usage-export`, `opencode-console-budgets`, `opencode-console-billing`, `opencode-console-providers`, `opencode-console-websearch`, `opencode-harness-pi`.
+Machine-readable twin: [`opencode-api/2026-12-06-catalog.derived.json`](opencode-api/2026-12-06-catalog.derived.json) (derived summary; the raw vendor snapshot stays local and gitignored, its sha256 is in `derivedFrom`). Source registry ids: `opencode-models-api`, `opencode-console-api`, `opencode-console-api-models`, `opencode-console-api-inference`, `opencode-console-api-batches`, `opencode-console-api-providers`, `opencode-console-api-usage-export`, `opencode-console-budgets`, `opencode-console-billing`, `opencode-console-providers`, `opencode-console-websearch`, `opencode-harness-pi`.
 
 Official pages ship as Markdown at the same path with a `.md` suffix (`https://opencode.ai/docs/console/api/models.md`), which is the cheapest reliable read.
 
@@ -18,7 +18,7 @@ One route, one payer. The prefix is evidence of the payer, not decoration.
 | `cliproxyapi/…` (native blocks) | Upstream provider account | Codex, Antigravity, Anthropic, or the gateway key | Not OpenCode at all; do not merge with the rows above |
 | `opencode/…` custom connection | The workspace's own provider key | Your provider invoice | Reached through `/inference/custom/<connection_id>`, not the shared catalog |
 
-The gateway's `opencode-go` block is an `openai-compatibility` entry pinned to `https://opencode.ai/inference/go/openai/v1`, with an explicit model allowlist. A side effect: every `go/*` route advertises the block's default 272K context and 16.4K output, so **gateway rows carry wrong limits and no prices**. For a price or context decision, read the direct `opencode-go/*` route or this file, never the gateway row.
+The gateway's `opencode-go` block is an `openai-compatibility` entry pinned to `https://opencode.ai/inference/go/openai/v1`, with an explicit model allowlist. Since 2026-12-07 (gateway stack `cffa73e`) 37 of 38 `go/*` routes declare the real `max-context-length`, which `/v1/models?client_version=pi` reports as the context window; the block still has no output-token field, so the output ceiling stays at the 16384 default and gateway rows carry no prices. For a price decision, read the direct `opencode-go/*` route or this file, never the gateway row.
 
 ## Model list endpoints
 
@@ -120,7 +120,7 @@ Rules that follow:
 
 - Never assign a free Console model to an alias or role without a successful local probe. `$0` is a price, not availability.
 - `free` in a model id is not a price. In the 2026-12-06 Go snapshot only `beam-contributor`, `iceman-contributor-free` and `subq-savant-1.4-free` are $0; `hy4-flash`, `muse-spark-1.2-contributor` and `muse-spark-1.3-contributor` are paid.
-- `go/beam-free` is still listed by the gateway but answers HTTP `410 ModelDeprecated` with replacement `beam-contributor`. Prefer `beam-contributor`.
+- `go/beam-free` was removed from the gateway in the same 2026-12-07 stack change (`cffa73e`) after answering HTTP `410 ModelDeprecated`; its replacement is `beam-contributor`. Prefer `beam-contributor`.
 
 ## Refreshing the snapshot
 
@@ -133,7 +133,7 @@ curl --fail-with-body --max-time 30 \
   | jq '{providers: (.providers | map_values({modelCount: (.models | length)}))}'
 ```
 
-Re-derive `opencode-api/<date>-catalog.json` only when the prices are needed as evidence; the file is a dated snapshot and is never rewritten in place.
+Re-derive `opencode-api/<date>-catalog.derived.json` only when the prices are needed as evidence: fetch the raw payload to the local, gitignored `opencode-api/<date>-catalog.json`, then reduce it to the derived fields with its sha256 in `derivedFrom` (see `opencode-api/README.md`). The derived file is a dated snapshot and is never rewritten in place.
 
 The Pi overlay is derived from that snapshot, never retyped:
 `node scripts/opencode-overlay.mjs` writes `opencode-api/<date>-models-overlay.json`, and
@@ -146,5 +146,5 @@ Evidence for every row below is in [`opencode-api/2026-12-07-probes.md`](opencod
 - **Closed, not exposed**: remaining Go allowance inside a live 5-hour window. `range=5h` and `range=1d` both return 400, there is no budgets endpoint (404), and budgets reset monthly in the UI. Record the headroom as `UNKNOWN`; only per-UTC-day spend is machine-readable.
 - **Closed, reproduced**: `tinsel-alpha-free` returns HTTP 403 `RegionError` from this host; the block is geographical and upstream.
 - **Open**: the per-model `go.monthly_usage` and `go.limited_regions` block is documented but absent from the measured response, so the plan ceiling per Go model is not machine-readable on this workspace.
-- **Open**: the gateway row limits (272K/16.4K) stay wrong until the `openai-compatibility` block declares per-model `max-context-length`; this repository records the defect and does not edit the gateway.
+- **Closed**: the gateway row context limits were fixed on 2026-12-07 (`cffa73e`): 37 of 38 `go/*` routes declare the real `max-context-length`. The output ceiling stays at the 16384 default because the block has no output-token field.
 - **Open**: free-model eligibility per harness is documented by OpenCode but not machine-checkable; every free route needs a probe.

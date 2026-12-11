@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Build the Pi models.json price overlay from the official OpenCode catalog snapshot.
-// No network: the snapshot is the only input, so every emitted number traces to a
-// `cost` row in references/opencode-api/<date>-catalog.json.
+// No network: the derived snapshot is the only input, so every emitted number traces to a
+// `cost` row in references/opencode-api/<date>-catalog.derived.json. The raw vendor
+// payload (<date>-catalog.json) stays local and gitignored (#62); the derived file
+// carries its sha256 in derivedFrom.
 
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,15 +11,15 @@ import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-// The newest official snapshot is the input, so a weekly refresh only has to drop a new
-// <date>-catalog.json into the directory. The overlay keeps the same date.
+// The newest official derived snapshot is the input, so a weekly refresh only has to drop a new
+// <date>-catalog.derived.json into the directory. The overlay keeps the same date.
 const SNAPSHOT_DIR = "references/opencode-api";
 const snapshotDate = readdirSync(join(root, SNAPSHOT_DIR))
-  .filter((name) => /^\d{4}-\d{2}-\d{2}-catalog\.json$/.test(name))
+  .filter((name) => /^\d{4}-\d{2}-\d{2}-catalog\.derived\.json$/.test(name))
   .sort()
   .at(-1)
-  .replace("-catalog.json", "");
-const SNAPSHOT = `${SNAPSHOT_DIR}/${snapshotDate}-catalog.json`;
+  .replace("-catalog.derived.json", "");
+const SNAPSHOT = `${SNAPSHOT_DIR}/${snapshotDate}-catalog.derived.json`;
 const OVERLAY = `${SNAPSHOT_DIR}/${snapshotDate}-models-overlay.json`;
 
 const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
@@ -106,6 +108,12 @@ export function checkOverlay(overlay, snapshot) {
       for (const key of Object.keys(want)) {
         if (want[key] !== got[key]) problems.push(`${provider}/${model.id}: ${key} ${got[key]} != snapshot ${want[key]}`);
       }
+    }
+    // Forward-only tracing would let an overlay that dropped snapshot models pass.
+    const present = new Set((block.models ?? []).map((model) => model.id));
+    for (const sourceId of Object.keys(expected)) {
+      const overlayId = provider === "cliproxyapi" ? `go/${sourceId}` : sourceId;
+      if (!present.has(overlayId)) problems.push(`${provider}/${overlayId}: in snapshot but missing from overlay`);
     }
   }
   return problems;

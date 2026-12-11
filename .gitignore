@@ -11,3 +11,11 @@
 # Generated diagram/graph working dirs (committed sources live in docs/)
 .archify/
 graphify-out/
+
+# Raw vendor payloads: local only, never tracked (#62 derived-only posture).
+# Tracked instead: references/gateway-sync/<date>/catalog.json + sync.json
+# (derived wrappers with derivedFrom sha256) and
+# references/opencode-api/<date>-catalog.derived.json.
+references/gateway-sync/*/gateway-models.raw.json
+references/gateway-sync/*/prices.raw.json
+references/opencode-api/*-catalog.json
