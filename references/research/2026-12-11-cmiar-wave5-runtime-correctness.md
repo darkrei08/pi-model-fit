@@ -155,4 +155,4 @@ validated/approved sets (safe interim, already documented in code).
   Rollback: restore config -> original model listed again. Both verified live.
 - Auth header name at mock: `authorization` (values never logged).
 - NOT RUN: `go/`/`goat/` prefix isolation with real Go models, tool-call round-trip, retry/credential-fallback order, live upstream.
-
+GGA rounds 1-2 additionally fixed: cached reuse sanitizes acquired flag; reset checks all maps; pin freshness uses pool entry; pool/domain freshness = AND (never sag inheritance); partial Keeper refresh -> availability partial, diagnostics-only; fit explain uses refresh:false, fit select acquires evidence (snapshot cache write only, no routing writes without --apply — comment corrected).

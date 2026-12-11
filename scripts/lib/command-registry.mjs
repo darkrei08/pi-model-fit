@@ -1138,7 +1138,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   let quotaSnapshotStale = false;
   if (!deps.quotaEvidenceByDomain) {
     try {
-      const remaining = await resolveSharedQuota(deps, { refresh: false });
+      const remaining = await resolveSharedQuota(deps);
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
       quotaByBillingPool = remaining?.byBillingPool ?? undefined;
@@ -1182,8 +1182,10 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   // --role every family's current primary is evaluated (C10), moving or
   // returning only explicitly exhausted/restored primaries through the same
   // persistQuotaMove owner (guards, cooldown, decision log). Without
-  // --apply fit select writes nothing (adapters above only read, plus the
-  // optional health snapshot file read, never a probe run).
+  // Without --apply fit select performs no routing writes: the quota
+  // adapter may acquire evidence and update the shared snapshot cache file
+  // (quota-snapshot.json), which is evidence cache, not routing state.
+  // Routing moves happen only in the --apply block below.
   let quotaMove = null;
   let quotaMoves = null;
   if (apply) {
