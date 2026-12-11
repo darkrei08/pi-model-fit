@@ -547,3 +547,192 @@ Host state re-verified read-only on 2026-12-11:
    live GGA review pass (property of the commit-hook event), live
    `report.mjs`/`weekly-refresh.mjs` runs, and `skill-parity --refresh`
    (criterion 7 unchanged from B4).
+
+## H. Appendix — residual completion (2026-12-11)
+
+Residual completion for ticket #20 on this host, after PRs #161-178
+(brief baseline: 437 tests). Host edits were limited to the global GGA
+config backup and hook installs below; nothing was committed in any
+host repository, and no tracked file in a host repository was edited.
+This appendix is the only repository change.
+
+### H1. Global profile: `*.jsx` present alongside `*.rs`
+
+- Backup first: `/root/.config/gga/config.bak-pre-jsx-20261210`
+  (`cp -a`; `cmp` against the live config: identical, 719 bytes).
+- At execution time `FILE_PATTERNS` already contained `*.jsx` next to
+  `*.rs`, so no line edit was needed or made; claiming a one-line diff
+  would be false. Verified after the backup with `gga config`
+  (ANSI-stripped):
+
+```
+  Global:  /root/.config/gga/config
+  Project: Not found
+  FILE_PATTERNS:     *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs
+```
+
+  The line in the file is
+  `FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs"`.
+
+### H2. Missing pre-commit hooks: standard-mechanism installs
+
+Method: the inventory's established mechanism is
+`/root/git/personale/pi.dev/pi-dotenv/agents/gga-pi/init-repo.sh`
+(read in full before any run; it offers no dry-run mode). It links
+`.gga` to the canonical profile, links `agents/gga-pi/`, runs
+`gga install` if the hook is absent, and rewrites the hook to the
+265-byte bridge form. Effective hook state was evaluated per root via
+`git rev-parse --path-format=absolute --git-common-dir` plus
+`hooks/pre-commit` (executable), or `core.hooksPath` where set — not
+by `.git/hooks` file presence alone (worktrees share the common dir).
+Before the repairs, the `.gga` census (H3, census A) had 5 roots
+without an effective hook and 70/75 with one.
+
+Installed (2 roots), run as `init-repo.sh <root>` without `--replace`
+(exit 0, `Initialized shared GGA profile in <root>`); before: hook
+absent; after: hook present, executable (`-rwxr-xr-x`, 265 bytes,
+bridge form calling `agents/gga-pi/run-gga.sh` else `gga run`):
+
+| Root | `.gga` (resolvable before) | Hook path after |
+|---|---|---|
+| `/root/git/personale/github-starred-portfolio` | symlink to canonical `*` profile | `/root/git/personale/github-starred-portfolio/.git/hooks/pre-commit` |
+| `/root/git/personale/realme-GT-Master-edition-RMX3363GDPR_11_F.18_2024062021490080` | symlink to canonical `*` profile | `/root/git/personale/realme-GT-Master-edition-RMX3363GDPR_11_F.18_2024062021490080/.git/hooks/pre-commit` |
+
+Mechanism collateral in those 2 roots, recorded plainly: an untracked
+`agents/gga-pi` symlink to the pi-dotenv bridge (shown as `?? agents/`
+in `git status`); no tracked file was modified and nothing was
+committed in either repository.
+
+Not installed (3 census-A roots), with evidence:
+
+| Root | Why not installed via the standard mechanism |
+|---|---|
+| `/root/git/personale/apt/cron-alloggiati-web` | `.gga` is a tracked regular file (258-byte `*.rs` variant; `git ls-files --error-unmatch .gga` succeeds). `init-repo.sh` without `--replace` exits 2 before touching any hook — `.gga profile already exists: ... (use --replace to preserve it as a .local backup)` — verified, no `agents/` created, hook still absent. `--replace` would replace the tracked `.gga` with the `*` symlink, i.e. edit a tracked file, which this ticket forbids. |
+| `/root/git/personale/apt/cron-alloggiati-web-u2` | Worktree sharing `cron-alloggiati-web`'s common dir (same hook path above) and the same tracked-`.gga` constraint in that repository; one hook install there would cover both roots but is blocked by the same reason. Its own `.gga` resolves and covers `.mjs`/`.md`/`.rs`. |
+| `/root/git/personale/apt/apt-dati-errati` | Not a repository root of its own: no `.git` entry, and `git -C <root> rev-parse --show-toplevel` is `/root/git` (the `/root/git` meta-repository). `init-repo.sh` resolves the repository root the same way, so it would act on `/root/git`, not on this root. Effective hook evaluated at `/root/git/.git/hooks/pre-commit`: absent. Flagged residual; its stock `.ts`-only `.gga` also lacks `.mjs`/`.md`/`.rs` (H3). |
+
+### H3. Effective-coverage recount AFTER repairs
+
+Recount script (bounded, run after H1/H2):
+`find /root/git /root/.herdr/worktrees -maxdepth 4 -name .gga` for
+census A and `-name .git` for census B; per root, effective
+`FILE_PATTERNS`/`EXCLUDE_PATTERNS` = last non-comment assignment in
+the resolved `.gga` (symlink target read through the link), falling
+back per missing key to the global `/root/.config/gga/config`, and to
+global entirely when `.gga` is absent/dangling; `*` covers every
+extension. Effective hook = `core.hooksPath/pre-commit` if
+`core.hooksPath` is set, else `<git-common-dir>/hooks/pre-commit`,
+must be a file and executable. Parser spot-checked against
+`gga config` in four tier-representative roots (`*` root:
+`github-starred-portfolio`; global fallback:
+`pi.dev/pi-extensible-workflows`; no-`.mjs` root:
+`ref/router-for-me/CLIProxyAPI`; no-`.md` root:
+`setup-ai/directives` worktree) — all agreed.
+
+Census A — `.gga` roots (comparable to appendix G; 75 roots, 0
+dangling symlinks):
+
+```
+mjs=73 md=71 rs=52 test_mjs=42 hook=72
+tiers:
+   38  *
+   17  *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go        (no *.rs)
+    8  *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs   (global incl. *.rs)
+    6  *.ts,*.tsx,*.js,*.mjs,*.py,*.go,*.rs,*.md
+    2  *.mjs,*.md,*.yaml,*.yml
+    2  *.sh,*.ps1,*.mjs,*.js                              (no *.md)
+    2  *.ts,*.tsx,*.js,*.jsx                              (no *.mjs/*.md/*.rs)
+```
+
+Hook count moved 70 -> 72/75 with the two installs in H2. Still
+absent in exactly the 3 blocked roots of H2.
+
+Census B — `.git`-entry roots (supplementary; 164 roots, i.e. every
+checkout/worktree top at maxdepth 4, including roots with no `.gga`
+falling back to the global tier; entries are roots, distinct
+upstream repositories are fewer):
+
+```
+mjs=163 md=161 rs=142 test_mjs=42 hook=121
+no-hook roots: 43 (full list in the recount output retained with
+the work papers; the 2 census-A blocked roots
+apt/cron-alloggiati-web{,-u2} are among them, plus 3 stale
+worktree entries whose gitdir points at an absent /tmp path and
+7 herdr worktree roots under 3 main checkouts
+(pi-companion, pi-skill-fit, proxmox-remote-operations-playbook)
+whose shared common-dir main checkout itself has no hook)
+```
+
+Counting rule for `test_mjs`: `.mjs` covered and
+`EXCLUDE_PATTERNS` contains none of `*.test.mjs`, `*.spec.mjs`,
+`*.test.*`, `*.spec.*`.
+
+Flagged roots — effective `.mjs` or `.md` coverage still absent:
+
+| Root | Missing | Effective patterns |
+|---|---|---|
+| `/root/git/personale/apt/apt-dati-errati` | `.mjs`, `.md` (and `.rs`) | `*.ts,*.tsx,*.js,*.jsx` |
+| `/root/git/ref/router-for-me/CLIProxyAPI` | `.mjs`, `.md` (and `.rs`) | `*.ts,*.tsx,*.js,*.jsx` |
+| `/root/.herdr/worktrees/setup-ai/directives` | `.md` (and `.rs`) | `*.sh,*.ps1,*.mjs,*.js` |
+| `/root/.herdr/worktrees/setup-ai/worktree-issue` | `.md` (and `.rs`) | `*.sh,*.ps1,*.mjs,*.js` |
+
+In census B the same roots minus `apt-dati-errati` (not a `.git`
+root) are the only `.mjs`/`.md` gaps: `.mjs` absent in 1/164
+(`CLIProxyAPI`), `.md` absent in 3/164 (above minus apt-dati).
+`.rs` remains absent in 23/75 census-A roots (22/164 in census B):
+the 17-root no-`*.rs` global-copy tier was not rewritten by this
+ticket (host edits were authorized only for the global config and
+hook installs).
+
+Residual hook absence beyond census A: census-B roots without an
+effective hook and without a resolvable `.gga` were not installed
+(the ticket's eligibility rule) — including the
+`pi.dev/pi-extensible-workflows` main checkout, which still has
+neither `.gga` nor hook (patterns fall back to global, so
+`.mjs`/`.md`/`.rs` are pattern-covered but never hook-fired). Full
+census-B no-hook list (43): `.herdr/worktrees/gga-upstream`,
+`pi-companion/{docs-archify-readme,fix-companion-typecheck}`,
+`pi-skill-fit/docs-archify-readme`,
+`proxmox-remote-operations-playbook/{brave-river-de40,dev,worktree-paperless-second-brain-media,worktree-reactive-thinker}`,
+`repo/pi-extensible-workflows-run-a-{725b98e10499b98f,eab701326de211b6,ec7faa09648e5354}`
+(stale gitdirs), `/root/git` (meta-repo), fork checkouts
+`Gentleman-Programming/{engram,gentle-ai,gentle-shell,gentleman-guardian-angel}`,
+`boadij/pi-herdsman`, `darkrei08/pi-tool-display`, `earendil-pi`,
+`elie222/rakazo`, `michaelmjhhhh/pi-atelier`,
+`vekexasia/pi-high-availability`, `/root/git/heeler-pr816`
+(worktree of a herdr plugin checkout), `local/pi-codex-image`,
+`personale/cv-kit`, `personale/pr-agent`,
+`personale/pr-worktrees/pi-{codex-image-pr1,high-availability-pr36}`,
+`personale/proxmox-remote-operations-playbook`, and ref checkouts
+`Gentleman-Programming/{Gentleman.Dots,gentle-ai-community-docs,gentleman-guardian-angel,gentleman-kanagawa-blur}`,
+`thonean/pi-context-hint`, `vekexasia/{dotenv,pi-extensible-workflows}`,
+plus `personale/pi.dev/{pi-companion,pi-extensible-workflows,pi-skill-fit,pi-upstream,taskview-stack}`
+and the 2 blocked census-A cron roots.
+
+### H4. Test-exclusion policy (recorded rationale)
+
+The global tier excludes `*.test.mjs`/`*.spec.mjs` deliberately:
+the CI suite (437 tests at the brief baseline, including hermetic
+unit/compat/smoke tests) gates every test file on each commit, so
+per-file AI review is reserved for shipped code and docs. Canonical
+`*-profile` repositories have no test exclusion: there, test files
+are reviewed per-file as well. Both tiers coexist by design; the
+recount above reports shipped-`.mjs` coverage and test-`.mjs`
+coverage as separate columns (`test_mjs=42` in both censuses) so the
+difference stays visible rather than absorbed into one number.
+
+### H5. Verification and NOT RUN
+
+- `gga config`: `FILE_PATTERNS: *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs` (H1).
+- Recount script/output: H3 (run after repairs; `hook=72` in census A).
+- `npm run package:check`: exit 0 (`package metadata check passed`).
+- Repository diff: only this appendix in
+  `references/research/2026-12-10-verifiability-audit.md`; no code
+  changes.
+- NOT RUN: a live GGA review pass (the commit hook event is subject
+  to the GGA outage protocol), the full `npm test` suite (docs-only
+  change; `package:check` run instead), `init-repo.sh --replace`
+  anywhere, and any live report/weekly-refresh/skill-parity run.
+  No authenticated endpoint was contacted and no health-probe was
+  run. Secrets: none read, printed, or committed; only config
+  paths, pattern lists, and counts appear above.
