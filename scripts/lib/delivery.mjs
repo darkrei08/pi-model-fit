@@ -18,15 +18,19 @@ export const CONFIDENCE = { VERIFIED: "verified", DECLARED: "declared", SENT: "s
 // sent row that satisfies the floor is still reported as `sent`.
 export const CONFIDENCE_RANK = { verified: 3, declared: 2, sent: 1, none: 0 };
 
+function sentRow(model, counts, source) {
+  if (!counts) return [];
+  const levels = Object.keys(counts).sort();
+  const idPrefix = source === "per-request" ? "keeper-usage" : "gateway-log";
+  return [{ id: `${idPrefix}:${model}`, state: SENT, source, levels, counts: Object.fromEntries(levels.map((level) => [level, counts[level]])) }];
+}
+
 // One sent row per route whose model appears in the gateway log. The log carries
 // no request id, so the row is per model and level, never per request.
 export function sentRowsFor(route, observations) {
   if (!route.startsWith("cliproxyapi/")) return [];
   const model = route.slice("cliproxyapi/".length);
-  const counts = observations.models?.[model];
-  if (!counts) return [];
-  const levels = Object.keys(counts).sort();
-  return [{ id: `gateway-log:${model}`, state: SENT, source: "gateway-log", levels, counts: Object.fromEntries(levels.map((level) => [level, counts[level]])) }];
+  return sentRow(model, observations.models?.[model], "gateway-log");
 }
 
 // One per-request sent row per route whose model appears in Keeper usage
@@ -36,10 +40,7 @@ export function sentRowsFor(route, observations) {
 export function perRequestSentRowsFor(route, observations) {
   if (!route.startsWith("cliproxyapi/")) return [];
   const model = route.slice("cliproxyapi/".length);
-  const counts = observations.perRequest?.models?.[model];
-  if (!counts) return [];
-  const levels = Object.keys(counts).sort();
-  return [{ id: `keeper-usage:${model}`, state: SENT, source: "per-request", levels, counts: Object.fromEntries(levels.map((level) => [level, counts[level]])) }];
+  return sentRow(model, observations.perRequest?.models?.[model], "per-request");
 }
 
 function perRequestExact(delivery, effort) {
@@ -64,8 +65,9 @@ export function deliveryConfidence({ needsReasoning, delivery, levels = [], effo
   return { confidence: CONFIDENCE.SENT, satisfiesFloor: false };
 }
 
-// A sent row changes only the why-not code, never the outcome: the candidate
-// still fails the delivery floor because the sent level was not verified.
+// Why a candidate fails the delivery floor: an aggregated sent row changes
+// only the code (the candidate still fails, its level unverified); a
+// per-request row at the assigned effort clears the why (decision A).
 export function deliveryWhy({ needsReasoning, delivery, effort = null }) {
   if (!needsReasoning || verifiedRows(delivery).length > 0) return null;
   if (perRequestExact(delivery, effort)) return null;
