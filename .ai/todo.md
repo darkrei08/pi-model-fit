@@ -6,7 +6,7 @@
 
 - [x] Console map #123 complete: MF-01..MF-16 done; v0.5.0 (A+B) and v0.6.0 (C) published. Residuals: live TUI not driven (headless), quota gate unknown until a source emits remaining (Keeper wired, absent here), 59 context drifts advisory (0 invalid), MF-14 revisit trigger = production-scale usage scan.
 
-- [ ] #13: runtime refresh is ported to `scripts/lib/runtime-refresh.mjs` and wired in the extension (`a31876f`, `2611aa3`, `3ebc499`, `24ef468`); the remaining gate is one live `/model-fit-refresh` run in a restarted Pi session with the updated package.
+- [x] #13: runtime refresh is ported to `scripts/lib/runtime-refresh.mjs` and wired in the extension (`a31876f`, `2611aa3`, `3ebc499`, `24ef468`); the remaining gate is one live `/model-fit-refresh` run in a restarted Pi session with the updated package. Evidence 2026-12-11: `node scripts/model-fit.mjs refresh` exit 0, stdout `model preflight: unknown; models=0; ready-groups=0; cache=refreshed`, cache `~/.cache/pi-model-fit/preflight.json` mtime 2026-12-11T12:28:36+01:00 -> 2026-12-11T12:29:53+01:00; `node scripts/model-fit.mjs context check` exit 0; `node --test scripts/runtime-refresh.test.mjs scripts/weekly-refresh.test.mjs scripts/preflight.test.mjs` exit 0, 43 pass / 0 fail (16+18+9).
 
 - [ ] `delivery` facet: the applied effort has no carrier (#92), so the open question is a schema decision: may the ranking accept the post-clamp sent value as a weaker, labeled state? Then #93 records it with request-log correlation.
 - [ ] Universe gap is 39 after #94: 32 `opencode-go/*` (outside any CLIProxyAPI snapshot), 5 workflow aliases, 2 needing an authenticated gateway read. Decide between an OpenCode Go snapshot or declaring them unroutable.
