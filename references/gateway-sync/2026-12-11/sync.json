@@ -1,0 +1,44 @@
+{
+  "syncedAt": "2026-12-11T12:26:56.180Z",
+  "gateway": {
+    "endpoint": "http://127.0.0.1:8317",
+    "status": 200,
+    "credential": "redacted"
+  },
+  "prices": {
+    "url": "https://models.dev/api.json",
+    "status": 200,
+    "matchedModels": 86,
+    "unmatchedModels": [
+      "gpt-6-chat-thinking",
+      "codex-auto-review",
+      "gemini-3.8-flash-tiered",
+      "gemini-4-hydrogen-xhigh",
+      "gemini-decision-1",
+      "go/gemini-decision-1",
+      "gpt-image-2.5",
+      "gpt-image-2.6",
+      "gpt-image-2.6-flare",
+      "gpt-image-2.6-sunburst",
+      "go/gpt-6-luna-decision",
+      "gpt-6-luna-decision",
+      "go/jev-1.14",
+      "jev-1.14"
+    ]
+  },
+  "modelCount": 100,
+  "files": [
+    "catalog.json",
+    "sync.json"
+  ],
+  "derivedFrom": {
+    "sourceUrl": "http://127.0.0.1:8317/v1/models?client_version=pi",
+    "capturedAt": "2026-12-11T12:26:56.180Z",
+    "rawSha256": "5b5d1f2c8974cef3e5a3b3023e88258954b3f2848369c3939b3ab298c0e4b7ac",
+    "prices": {
+      "sourceUrl": "https://models.dev/api.json",
+      "capturedAt": "2026-12-11T12:26:56.180Z",
+      "rawSha256": "6643fab0748ae381a23f7bbfb37e08cfde0d6eb12fc7f4b490677e7d1299f216"
+    }
+  }
+}

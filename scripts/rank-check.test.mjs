@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -80,4 +81,13 @@ test("the summary counts sent rows separately from verified ones", (t) => {
   assert.ok(sentTotal > 0, "the gateway log rows are counted");
   assert.equal(countSentRows(sent), 1);
   assert.match(output, /delivery +\d+ sent, 0 verified/);
+  // Universe line: catalog UNION dated opencode-go snapshot, context-0
+  // workflow aliases excluded. Live inventory varies by host, so the gap is
+  // bounded, not pinned: <=2 once the authenticated 2026-12-11 gateway
+  // snapshot is committed, else <=7 (see 2026-12-11-universe-gap.md).
+  const universe = output.split("\n").find((line) => line.startsWith("universe"));
+  assert.ok(universe, "universe line is present");
+  const gap = Number(/gap (\d+)/.exec(universe)[1]);
+  const refreshed = existsSync(join(ROOT, "references/gateway-sync/2026-12-11/catalog.json"));
+  assert.ok(gap <= (refreshed ? 2 : 7), `universe gap ${gap} exceeds bound`);
 });
