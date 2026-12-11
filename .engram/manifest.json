@@ -120,6 +120,14 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "146f84c8",
+      "created_by": "root",
+      "created_at": "2026-12-11T15:38:27.901820095Z",
+      "sessions": 1,
+      "memories": 0,
+      "prompts": 0
     }
   ]
 }
