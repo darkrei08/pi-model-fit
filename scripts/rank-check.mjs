@@ -19,7 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
-import { CONFIDENCE, countSentRows, deliveryConfidence, deliveryWhy, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
+import { CONFIDENCE, CONFIDENCE_RANK, countSentRows, deliveryConfidence, deliveryWhy, perRequestSentRowsFor, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
 
 // A reporting check, not a gate: even an unreadable input exits 0 after printing.
 process.on("uncaughtException", (error) => {
@@ -197,9 +197,11 @@ function evidenceFor(candidate, roleName) {
     else if (row.level < 3) out.push({ id: row.id, code: "below_threshold", detail: `level ${row.level}: ${row.levelWhy.join(", ")}` });
   }
   const capability = inScope.filter((row) => row.task === task);
-  // The probe records the requested effort, never the delivered one; the only
-  // delivery row available is the gateway log's sent value, which is not verified.
-  const delivery = sentRowsFor(candidate.route, sentObservations);
+  // The probe records the requested effort, never the delivered one. Delivery
+  // rows: aggregated gateway-log sent values (evidence only) plus per-request
+  // Keeper sent values, which satisfy the floor at the assigned effort under
+  // decision A (2026-12-11), still labeled `sent`, never verified.
+  const delivery = [...sentRowsFor(candidate.route, sentObservations), ...perRequestSentRowsFor(candidate.route, sentObservations)];
   const level = inScope.reduce((max, row) => Math.max(max, row.level), 0);
   const reasoning = policy.roles?.[roleName]?.needsReasoning === true;
   const confidence = deliveryConfidence({ needsReasoning: reasoning, delivery, levels: candidate.levels ?? [], effort: candidate.effort });
@@ -215,6 +217,7 @@ function compareKey(a, b) {
   const higher = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : y - x);
   const lower = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : x - y);
   return higher(a.level, b.level)
+    || higher(CONFIDENCE_RANK[a.evidence?.deliveryConfidence ?? CONFIDENCE.NONE], CONFIDENCE_RANK[b.evidence?.deliveryConfidence ?? CONFIDENCE.NONE])
     || higher(a.success, b.success)
     || lower(a.costPerSuccess, b.costPerSuccess)
     || lower(a.capacity.costHigh, b.capacity.costHigh)
@@ -285,7 +288,7 @@ function evaluate(roleName) {
     });
     if (!evidence.sufficient) {
       if (evidence.capability.length === 0) c.why.push({ code: "evidence_insufficient", observed: 0, required: 1 });
-      const why = deliveryWhy({ needsReasoning: role.needsReasoning, delivery: evidence.delivery });
+      const why = deliveryWhy({ needsReasoning: role.needsReasoning, delivery: evidence.delivery, effort: c.effort });
       if (why) c.why.push(why);
       c.stage = "evidence";
       counts.evidence++;
@@ -323,7 +326,7 @@ function render(name, result) {
   }
   if (result.ordered.length) {
     const c = result.ordered[0];
-    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).${c.evidence.deliveryConfidence === CONFIDENCE.DECLARED ? " Delivery is sent-declared: the gateway sent the level and the route declares it, but the backend application is unverified." : ""}`);
+    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).${c.evidence.deliveryConfidence === CONFIDENCE.DECLARED ? " Delivery is sent-declared: the gateway sent the level and the route declares it, but the backend application is unverified." : c.evidence.deliveryConfidence === CONFIDENCE.SENT ? " Delivery is sent-exact per-request: recorded Keeper requests sent the assigned level, but the backend application is unverified." : ""}`);
   }
   const groups = new Map();
   for (const c of result.excluded) {

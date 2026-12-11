@@ -4,12 +4,14 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { CONFIDENCE, countSentRows, deliveryConfidence, deliveryWhy, sentRowsFor } from "./lib/delivery.mjs";
+import { CONFIDENCE, CONFIDENCE_RANK, countSentRows, deliveryConfidence, deliveryWhy, perRequestSentRowsFor, sentRowsFor } from "./lib/delivery.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const observations = { models: { "gpt-5.6-luna": { high: 1634, low: 2 } } };
 const sent = sentRowsFor("cliproxyapi/gpt-5.6-luna", observations);
 const verified = [{ id: "bench", state: "verified" }];
+const perRequestObs = { perRequest: { models: { "gpt-5.6-luna": { high: 42, low: 1 } } } };
+const perRequest = perRequestSentRowsFor("cliproxyapi/gpt-5.6-luna", perRequestObs);
 
 test("sentRowsFor attributes a gateway log row to a cliproxyapi route only", () => {
   assert.deepEqual(sentRowsFor("opencode-go/gpt-5.6-luna", observations), []);
@@ -28,11 +30,38 @@ test("a sent row satisfies the floor only when the route declares the level", ()
   assert.equal(deliveryConfidence({ needsReasoning: true, delivery: [] }).confidence, CONFIDENCE.NONE);
 });
 
+test("perRequestSentRowsFor attributes keeper usage rows to a cliproxyapi route only", () => {
+  assert.deepEqual(perRequestSentRowsFor("opencode-go/gpt-5.6-luna", perRequestObs), []);
+  assert.deepEqual(perRequestSentRowsFor("cliproxyapi/gpt-5.6-luna", observations), []);
+  assert.equal(perRequest.length, 1);
+  assert.equal(perRequest[0].state, "sent");
+  assert.equal(perRequest[0].source, "per-request");
+  assert.deepEqual(perRequest[0].levels, ["high", "low"]);
+  assert.equal(perRequest[0].counts.high, 42);
+});
+
+test("a per-request sent row at the assigned effort satisfies the floor, labeled sent (decision A)", () => {
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: perRequest, levels: ["low"], effort: "high" }), { confidence: CONFIDENCE.SENT, satisfiesFloor: true });
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: perRequest, levels: ["low"], effort: "medium" }), { confidence: CONFIDENCE.SENT, satisfiesFloor: false });
+  // Aggregated gateway-log rows stay evidence-only however exact they look.
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: sent, levels: ["low"], effort: "high" }), { confidence: CONFIDENCE.SENT, satisfiesFloor: false });
+  // Declared still outranks per-request sent when both apply.
+  assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: [...sent, ...perRequest], levels: ["high"], effort: "high" }), { confidence: CONFIDENCE.DECLARED, satisfiesFloor: true });
+});
+
+test("confidence rank orders verified above declared above sent above none", () => {
+  assert.ok(CONFIDENCE_RANK.verified > CONFIDENCE_RANK.declared);
+  assert.ok(CONFIDENCE_RANK.declared > CONFIDENCE_RANK.sent);
+  assert.ok(CONFIDENCE_RANK.sent > CONFIDENCE_RANK.none);
+});
+
 test("a sent row changes the why-not code, a verified row clears it", () => {
   assert.equal(deliveryWhy({ needsReasoning: true, delivery: sent }).code, "delivery_sent_unverified");
   assert.equal(deliveryWhy({ needsReasoning: true, delivery: [] }).code, "needs_reasoning_unverified");
   assert.equal(deliveryWhy({ needsReasoning: true, delivery: verified }), null);
   assert.equal(deliveryWhy({ needsReasoning: false, delivery: sent }), null);
+  assert.equal(deliveryWhy({ needsReasoning: true, delivery: perRequest, effort: "high" }), null);
+  assert.equal(deliveryWhy({ needsReasoning: true, delivery: perRequest, effort: "medium" }).code, "delivery_sent_unverified");
 });
 
 test("the summary counts sent rows separately from verified ones", (t) => {
