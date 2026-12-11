@@ -129,3 +129,104 @@ role files respectively.
 7. **End-to-end verification.** One live `/model-fit-apply` run in a
    restarted session (open #13 residual) and one exhaustion drill (live 429
    or fixture) proving detector -> move -> reason record -> recovery.
+
+## Appendix: close-out re-audit (2026-12-11)
+
+Close-out date: 2026-12-11. Base audited here: `dev` at `cbef7d8` (this
+worktree HEAD). Verdict scale unchanged (MET / PARTIAL / BLOCKED).
+
+Basis and its limit, stated explicitly: the wave-2 result for ticket #19
+(commit `2c997a7`, "feat(quota): wire remaining-quota adapters and gated
+exhaustion move (#19)", on isolated branch
+`pi-extensible-workflows/d0fee7f0-df6e-4be3-b5ee-6cbe75bfdd22/aad4491ac0acc221`)
+is **not an ancestor of this base** (`git merge-base --is-ancestor 2c997a7
+HEAD` fails) and its new file `scripts/lib/quota-remaining.mjs` is absent
+from this tree. The wave-2 code was therefore read only through the commit
+object (`git show 2c997a7:...`) and the truncated wave-2 summary supplied
+with this ticket; every verdict below is grounded in file:line evidence
+from **this** tree (`cbef7d8`), with the wave-2 effect listed separately as
+unmerged. No wave-2 test was re-run here (its files do not exist in this
+tree); the summary claim "GGA pre-commit PASSED" for `2c997a7` is reported,
+not independently verified in this audit.
+
+### Live verification in this close-out (bounded, read-only)
+
+1. Env names only (values not read/printed): `CPA_USAGE_KEEPER_URL`,
+   `CPA_USAGE_KEEPER_TOKEN`, `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES` (new,
+   required by the wave-2 Keeper leg) and `OPENCODE_API_KEY` (wave-2 Go leg)
+   are **all absent** on this host (0/4 present). Neither wave-2 adapter can
+   emit evidence live here today.
+2. `node scripts/quota.mjs --no-plan --json` key audit: `remaining` present:
+   False; `exhausted` present: False (unchanged from the 2026-12-10 audit).
+3. `node scripts/model-fit.mjs fit select --role developer --billing
+   subscription` (exit 0): `status=unknown`, `quota-policy=unknown - no
+   quota evidence for domain=openai-codex` and `runtime-health=unknown - no
+   runtime-health field on row`. The selector still correctly refuses to
+   auto-select on live evidence in this tree.
+4. `npm run package:check` - exit 0 (`package metadata check passed`),
+   before this appendix was written; re-run after writing (see commit).
+5. Not run: no live Keeper call (wave-2's Keeper leg is a POST
+   `/api/v1/quota/refresh` plus polls, i.e. a state-changing trigger, which
+   the read-only-GET constraint for host endpoints forbids in this audit),
+   no `/model-fit-apply` session, no health probe.
+
+### Per-criterion close-out verdicts (this tree, `cbef7d8`)
+
+| # | Criterion | THIS-tree verdict | Evidence in this tree (file:line) | Wave-2 `2c997a7` effect (unmerged, not live-verified) |
+|---|---|---|---|---|
+| C1 | Eligibility gates before ranking; unknown never passes; no eligible row yields an explicit verdict | MET | `scripts/lib/selector.mjs:158` (`GATE_ORDER`), explicit `unknown`/`unavailable` when nothing passes (`selector.mjs:514-518`), live run in (3) above refuses to pick | Unchanged |
+| C2 | Quota-policy gate semantics (explicit exhaustion closes every billing type; fresh positive passes; opaque/stale unknown; no-entry passes only for `api`) | MET (library) | `scripts/lib/selector.mjs:269` (`quotaVerdict`), exhaustion fail before any billing branch (`selector.mjs:275-276`), freshness at `:278`, api no-entry pass at `:290`; freshness rule `quotaFresh` at `selector.mjs:260-267` | Unchanged semantics; wave-2 would finally *feed* it (see C4). The gate itself was already exact |
+| C3 | `fit-intents` quota gate detects exhaustion | PARTIAL | `scripts/lib/fit-intents.mjs:214-224`: passes iff `reusableForRouting === true`; no `remaining`/`exhausted` semantics; appended at `fit-intents.mjs:274` | **Not touched by wave-2** (`fit-intents.mjs` absent from `2c997a7`). A fresh-but-exhausted domain still passes this gate |
+| C4 | A live source literally emits `remaining`/`exhausted` per billing domain | BLOCKED | `scripts/quota.mjs:69` (`allowanceFor`) / `:111` (`buildQuotaSnapshot`) emit allowances only; `scripts/lib/command-registry.mjs:15` states live quota evidence is `{}`; `fit select` is `readOnly: true` "zero writes" (`command-registry.mjs:78`); live checks (1)-(2) above: no field, 0/4 env present | New `scripts/lib/quota-remaining.mjs` in `2c997a7`: Keeper POST `/api/v1/quota/refresh` + bounded poll `:140`, OpenCode Go `/v1/usage` `:178`, normalizers `:80`, `:112`, merged by `resolveQuotaRemainingEvidence` `:195`; wired into `composeFitSelect` in `command-registry.mjs` (wave-2 lines ~844-856). Absent env still emits nothing, and the Keeper POST needs explicit live authorization |
+| C5 | Selector ranking moves the affected per-family primary when exhausted | PARTIAL | Ranking per role exists (`selector.mjs:168` axes, `:452` `quotaPreservation`); but `fit select` writes nothing (`command-registry.mjs:15,78`) and a quota-exhausted pin still wins: only identity/listing reject a pin (`selector.mjs:495-509`, pin-wins notice at `:509`) | Wave-2 adds a composing writer: gated fresh-exhausted + a *selected* replacement + `--role` + `--apply` -> move persisted via `agent-routing` `computeDesiredAssignments` into gentle-pi `models.json` (`command-registry.mjs` wave-2 ~721-810, applyCapable at `:79`). Pin caveat remains: if the selected route is the exhausted pin, wave-2 explicitly does **no** move |
+| C6 | `/model-fit-apply` + `ha.json` failover groups move the primary to a route that answers | PARTIAL | HA apply is real/fail-closed (`scripts/lib/runtime-refresh.mjs:126,163,220-235`; extension `extensions/pi-model-fit.ts:923-937`, interactive-only `:931`), but detection is catalog listing only: `scripts/preflight.mjs:112` reachable iff listed, `:116` first reachable selected, `:172` `catalogVisibilityOnly: true` | **Not touched by wave-2**: it writes gentle-pi `models.json`, never `ha.json` group order. A quota-dead but listed HA primary still stays first/selected |
+| C7 | `agent-routing` apply propagates a moved primary to every role surface without hand-editing the matrix | PARTIAL | `scripts/agent-routing.mjs:107` (`computeDesiredAssignments`) and `:321-324` (`--apply` writes `models.json` with dated backup) propagate only hand-edited role/alias files; selector output is never an input | Wave-2: selector output *is* the input on the quota path (selected route -> `computeDesiredAssignments`, dated `models.json` backup, pin/active-profile guards reused). Still one surface (gentle-pi `models.json` for agents mapped to the role), still human `--role --apply` |
+| C8 | Exhaustion/death detected live per family | PARTIAL | Detector: `scripts/health-probe.mjs:16` dead-pattern, `:124` dead state, `:150` per-family rollup, `:3` "never writes"; but nothing feeds it to gate 8 (`selector.mjs:294-308`, live `runtime-health=unknown` in (3)) | Wave-2 feeds **quota** evidence into the quota gate, not health-probe output into `runtime-health`. Death-by-429/auth detection remains unconnected |
+| C9 | Move recorded with reason and date, never silently | PARTIAL | Ephemeral only: stdout rendering (`command-registry.mjs:639-678`), selector documents "no selector-switching history, no churn log" (`selector.mjs:144-152`); HA apply persists no reason field | Wave-2 appends dated JSONL decision records (`quota-move-decisions.jsonl` under the user reports dir) for move/blocked/return-eligible with `why`, gate results, backup path and cooldown fields (wave-2 `command-registry.mjs` ~706-810); `action: "none"` outcomes write no record. Would be MET for the move path once merged |
+| C10 | No human edits the matrix by hand; gate fires without a human trigger | BLOCKED | `fit select` writes nothing (`command-registry.mjs:78`); `/model-fit-apply` interactive-only (`extensions/pi-model-fit.ts:931`); no scheduler/timer composes detector -> selector -> writer anywhere in this tree | Wave-2 removes the *hand-edit* (selector picks the replacement) but still requires an explicit human `fit select --apply --role <role>`; `--apply` without `--role` is blocked. No automatic trigger |
+| C11 | Moved primary returns when its window recovers, without flapping | BLOCKED | "HYSTERESIS/COOLDOWN: NOT implemented" (`selector.mjs:144-152`); no recovery write-back exists | Wave-2 detects recovery only as a record: `return-eligible` appended to the JSONL, explicitly "no automatic flap" / no `models.json` write (wave-2 `command-registry.mjs:740,774`). Return is noted, never executed |
+| C12 | Quota evidence stale-safe (same-operation acquisition only) | MET (library) | `scripts/lib/cache-policy.mjs:179` quota class reusable only when acquired this operation; `selector.mjs:260-267` `quotaFresh` (explicit `reusableForRouting: false` wins); wave-2 reuses the same exported rule for its move gate | Unchanged; wave-2 adds a hermetic stale-evidence test (no move) - reported, not re-run here |
+
+Counts in **this tree** (`cbef7d8`): MET 3 (C1, C2, C12 - all library-level),
+PARTIAL 6 (C3, C5, C6, C7, C8, C9), BLOCKED 3 (C4, C10, C11) - identical to
+the 2026-12-10 audit, because wave-2 is not in this base. Projected counts
+*if* `2c997a7` were merged **and** its env were configured and live-verified
+(not done here): MET 4 (C1, C2, C9, C12), PARTIAL 8 (C3, C4, C5, C6, C7, C8,
+C10, C11), BLOCKED 0 in code - but C4 stays BLOCKED *live* while the env
+pair/indexes are absent, as they are on this host today (check (1)).
+
+### Close-out verdict
+
+**Destination NOT MET** - neither in this tree nor, on current evidence, on
+the wave-2 branch. In `cbef7d8` the loop is still open at exactly the joins
+the original audit named (no live `remaining` source, no writer consuming
+selector output, no persistent record, no trigger, no recovery). Wave-2
+`2c997a7` credibly closes the C4/C5/C7/C9 joins *in code* for one surface
+(gentle-pi `models.json`) under an explicit human `--apply --role`, with
+fresh-evidence gating and a dated JSONL record; it does not close C3
+(fit-intents), C6 (HA groups), C8's health leg, C10's automatic trigger,
+C11's actual return, or the pin-exhausted case, and it has no live proof
+on this host (0/4 adapter env present; its Keeper leg is a POST refresh,
+outside this audit's read-only constraint).
+
+### Residual blockers (exact, in dependency order)
+
+1. **Land and prove wave-2 live.** Explicitly merge `2c997a7` (plus research
+   commit `0dc5d43`) into `dev`; configure the adapter env
+   (`CPA_USAGE_KEEPER_URL` + `CPA_USAGE_KEEPER_TOKEN` +
+   `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES`, or `OPENCODE_API_KEY` for the Go
+   leg) with explicit authorization for the Keeper POST refresh; then run
+   one exhaustion drill proving detector -> selected replacement ->
+   `models.json` move -> dated record, plus its hermetic tests in-tree.
+   Until then C4 is BLOCKED live and C5/C7/C9 are unproven.
+2. **Close the remaining surfaces and trigger.** Feed quota exhaustion into
+   (a) the `fit-intents` quota gate (C3), (b) HA group order via
+   preflight/`ha.json` instead of catalog listing only (C6), (c) the
+   `runtime-health` gate from the health probe (C8); decide pin-vs-quota
+   precedence so an exhausted pin moves (C5); and give the composing
+   applier a non-hand trigger (scheduler/owner per issue #23) so C10 holds
+   without a human remembering `--apply --role` per family.
+3. **Execute recovery.** Turn wave-2's record-only `return-eligible` into
+   an actual write-back of the restored primary with the hysteresis rule
+   named at `selector.mjs:144-152` (>=3 alternations on unchanged evidence),
+   and prove move -> recovery -> no-flap end-to-end (C11).
