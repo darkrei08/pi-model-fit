@@ -116,6 +116,15 @@ export function checkOverlay(overlay, snapshot) {
       if (!present.has(overlayId)) problems.push(`${provider}/${overlayId}: in snapshot but missing from overlay`);
     }
   }
+  // A provider block absent from the overlay must fail the same way an empty
+  // one does: every snapshot model of that provider is missing from it.
+  for (const [provider, snapId] of Object.entries(routes)) {
+    if (overlay.providers?.[provider]) continue;
+    for (const sourceId of Object.keys(snapshot.providers?.[snapId]?.models ?? {})) {
+      const overlayId = provider === "cliproxyapi" ? `go/${sourceId}` : sourceId;
+      problems.push(`${provider}/${overlayId}: in snapshot but missing from overlay`);
+    }
+  }
   return problems;
 }
 

@@ -34,6 +34,12 @@ test("an overlay missing snapshot models fails the trace check", () => {
   assert.ok(problems.some((problem) => problem.includes("missing from overlay")));
 });
 
+test("an overlay with no provider blocks at all fails the trace check", () => {
+  const problems = checkOverlay({ providers: {} }, snapshot);
+  assert.ok(problems.length > 0, "provider-less overlay must not pass");
+  assert.ok(problems.some((problem) => problem.includes("missing from overlay")));
+});
+
 test("a free model is decided by the cost row, never by its name", () => {
   const overlay = buildOverlay(snapshot);
   const free = overlay.providers["opencode-go"].models

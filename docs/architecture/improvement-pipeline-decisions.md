@@ -72,13 +72,12 @@ configuration, or installed-package change is made or authorized here.
 | D32 | Public snapshots / evidence site | Publish only derived aggregates (per-route context, price, evidence badge); raw vendor snapshots stay local. This is the operator decision relayed in the #40 brief on 2026-12-10 for issue #62. | The repo is public and republishes full vendor payloads; traceability does not require redistributing raw snapshots. Already-committed dated snapshots are historical evidence; remediation of the published tree belongs to #62/#61 implementation, not to this map. | [issue #62](https://github.com/darkrei08/pi-model-fit/issues/62); `references/opencode-api/`; `references/gateway-sync/` (directories cited for scope, not as a new publication) | adopted |
 | D33 | Weekly refresh | A failed or partial weekly refresh must reach the operator; journal-only visibility is rejected. This surfacing principle is the operator decision relayed in the #40 brief on 2026-12-10 for issue #65; the exact mechanism (issue, report line plus exit code, or Herdr notification) is still to be recorded on #65 before any implementation. | Automation that commits evidence silently also fails silently without an explicit surface. | [issue #65](https://github.com/darkrei08/pi-model-fit/issues/65); `scripts/weekly-refresh.mjs` | adopted |
 | D34 | Weekly refresh / evidence site | The weekly refresh is all-or-nothing: any step failure commits nothing, exits non-zero, and the previously committed evidence stands; a partial snapshot is never the published state. | A half-refreshed evidence set is worse than a stale complete one. | `scripts/weekly-refresh.mjs` | adopted |
-| D35 | Bootstrap evidence | The canonical bootstrap evidence record (identity fields across Pi session, Herdr workspace/tab/pane, worktree, branch, marker, and workflow run, plus deduplication semantics) is deferred to the #56 cluster with its human-owner decision on #59. No contract is invented here. | One execution may present more than once; without the agreed record identity, deduplication has nothing to key on. | [issue #59](https://github.com/darkrei08/pi-model-fit/issues/59); [issue #56](https://github.com/darkrei08/pi-model-fit/issues/56) | deferred |
+| D35 | Bootstrap evidence | The canonical bootstrap evidence record is adopted: one JSON record per bootstrap run, deduplicated by `runId` at the capture layer (first record wins, repeats only increment `duplicatesSuppressed`); the `BOOTSTRAP_<id>` marker stays a human-readable pointer. Full schema and correction plan in `references/research/2026-12-10-bootstrap-evidence-plan.md`; decision `docs/adr/0007-bootstrap-evidence-record.md`. Herdr-side emitter/capture implementation is the remaining execution step, owned per #58 (this repo defines, Herdr executes). | One execution must not present as two: without one record identity, deduplication and truthful counters have nothing to key on. | `docs/adr/0007-bootstrap-evidence-record.md`; `.ai/decisions/0007-bootstrap-evidence-record.md`; `references/research/2026-12-10-bootstrap-evidence-plan.md`; [issue #59](https://github.com/darkrei08/pi-model-fit/issues/59); [issue #56](https://github.com/darkrei08/pi-model-fit/issues/56) | adopted |
 
 ## Adopted, deferred, rejected: summary
 
-- Adopted: D01-D16, D18-D25, D27-D34 (32 decisions).
-- Deferred: D17 (incremental telemetry parsing, revisit trigger recorded),
-  D35 (bootstrap record, owned by #56/#59).
+- Adopted: D01-D16, D18-D25, D27-D35 (33 decisions).
+- Deferred: D17 (incremental telemetry parsing, revisit trigger recorded).
 - Rejected as defaults: D26 (Agent Reach as a default layer). Also
   rejected, per the rationale columns: a Go/Rust rewrite now (D13), a second
   telemetry collector or daemon (D16), an MCP server or HTTP service for the
@@ -87,7 +86,7 @@ configuration, or installed-package change is made or authorized here.
   (D33), ai-memory-kit as a Pi extension (D30), and Engram replacing `.ai/`
   Markdown (D29/D30).
 
-Counting note: the three lists above partition D01-D35 (32 + 2 + 1 = 35).
+Counting note: the three lists above partition D01-D35 (33 + 1 + 1 = 35).
 D26 is the only row whose status is `rejected`; the other rejections are
 the refused alternatives inside adopted rows.
 
@@ -100,7 +99,7 @@ re-decide any of them.
 | --- | --- | --- | --- |
 | [#19 routing that survives quota exhaustion](https://github.com/darkrei08/pi-model-fit/issues/19) | OPEN (`wayfinder:map`) | The automatic quota gate: recovery signal, per-family primaries, recorded move reasons. Canonical primaries stay unchanged until the gate exists. | D15 (selector) and D32 (snapshot posture, per the #62 triage comment) are inputs; the gate itself is not decided here. |
 | [#20 verifiability and review harness](https://github.com/darkrei08/pi-model-fit/issues/20) | OPEN (`wayfinder:map`) | One widened global GGA profile covering `.mjs`/`.md` with a working provider, proven by a real review; dated evidence behind every recommendation. | D20 (advisory thresholds in one home) and D22 (testable memory arbitration) are inputs; review policy is not decided here. |
-| [#56 authoritative bootstrap evidence for Herdr worktrees](https://github.com/darkrei08/pi-model-fit/issues/56) | OPEN (`wayfinder:map`); child #57 resolved (telemetry provenance research), #59 open | Duplicate marker/block origins, canonical run identity and deduplication, authoritative counters. #59 is a HITL decision for the human owner. | D35 defers the bootstrap record here; nothing in this map answers #59 for the operator. |
+| [#56 authoritative bootstrap evidence for Herdr worktrees](https://github.com/darkrei08/pi-model-fit/issues/56) | OPEN (`wayfinder:map`); child #57 resolved (telemetry provenance research), #59/#58 decision recorded in ADR 0007 | Duplicate presentation origin located (#60: operator printf, assistant reprint, TUI rendering); canonical record, dedupe semantics and correction plan are decided in ADR 0007 + `references/research/2026-12-10-bootstrap-evidence-plan.md`. Still open: Herdr-side emitter/capture implementation and its verification rerun. | D35 adopts the bootstrap record from ADR 0007; this map no longer defers it. |
 | [#61 self-updating evidence site with an observable agent stack](https://github.com/darkrei08/pi-model-fit/issues/61) | OPEN (`wayfinder:map`); #63 (keyless independent-benchmark ingest research) and #64 (live Beacon capture verification) recorded in its index | How the site presents independent benchmarks beside local ranking, and the ToS posture endgame. | D32 and D33/D34 are inputs this map records for #61; the site and its ingest design are decided there, not here. |
 
 Related tickets whose posture this map records but does not close: #62

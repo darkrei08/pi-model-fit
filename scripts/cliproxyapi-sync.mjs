@@ -95,7 +95,8 @@ async function fetchJson(url, token) {
   if (token) headers.authorization = `Bearer ${token}`;
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-  return { payload: await response.json(), status: response.status };
+  const rawText = await response.text();
+  return { payload: JSON.parse(rawText), status: response.status, rawText };
 }
 
 export async function sync({
@@ -111,11 +112,11 @@ export async function sync({
   const day = now.toISOString().slice(0, 10);
   const outputDir = outDir ?? join(DEFAULT_ROOT, "references", "gateway-sync", day);
 
-  const { payload: gatewayPayload, status: gatewayStatus } = await fetchImpl(endpoint, config.apiKey);
+  const { payload: gatewayPayload, status: gatewayStatus, rawText: gatewayWireText } = await fetchImpl(endpoint, config.apiKey);
   if (!Array.isArray(gatewayPayload?.models)) throw new Error("gateway response has no models array");
   const models = gatewayPayload.models.map(normalizeGatewayModel).filter(Boolean);
 
-  const { payload: pricePayload, status: priceStatus } = await fetchImpl(pricesUrl, null);
+  const { payload: pricePayload, status: priceStatus, rawText: pricesWireText } = await fetchImpl(pricesUrl, null);
   const { rows: priceRows, unmatched } = selectPriceRows(models, buildPriceIndex(pricePayload));
 
   const catalog = models.map((model) => {
@@ -123,10 +124,11 @@ export async function sync({
     return { ...model, ...resolveMaxOutput(model, match), preferredPriceProvider: match?.preferredProvider ?? null, prices: match?.matches.slice(0, 3) ?? [] };
   });
 
-  const gatewayRawText = JSON.stringify(gatewayPayload, null, 2) + "\n";
-  // prices.raw.json is the full fetched models.dev payload as received, so its
-  // sha256 identifies the vendor response; the selected rows live in catalog rows.
-  const pricesRawText = JSON.stringify(pricePayload, null, 2) + "\n";
+  // Raw files and their sha256 identify the vendor response bytes as received:
+  // the live fetch returns the wire text verbatim. An injected fetcher without
+  // rawText (tests) falls back to the re-serialized payload, hashed as saved.
+  const gatewayRawText = gatewayWireText ?? JSON.stringify(gatewayPayload, null, 2) + "\n";
+  const pricesRawText = pricesWireText ?? JSON.stringify(pricePayload, null, 2) + "\n";
   const derivedFrom = {
     sourceUrl: endpoint,
     capturedAt: now.toISOString(),
