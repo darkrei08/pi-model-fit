@@ -177,3 +177,117 @@ test "$(git -C /root/git/ref/vekexasia/dotenv branch --show-current)" = master &
 No runtime npm upgrade is justified by this refresh: both npm packages are already at their
 upstream `latest` (6.4.0 and 0.2.1). Step 3 concerns only the reference clones, and only the
 `dotenv` upstream actually moved since filing.
+
+## Appendix — Ticket #33 rollout execution (2026-12-11)
+
+Date: 2026-12-11T00:37Z-00:39Z (probes). Execution of #33 steps 1-5 as scoped in the
+rollout brief. Repo change is this appendix only; host actions were limited to
+`git fetch` / `git pull --ff-only` on the named clones below. No push, merge, tag,
+stash, reset, clean, or service start was performed. `references/research/2026-12-10-rollout-inventory.md`
+was not present at baseline `cbef7d8`; wave-1 inventory values were taken from the brief
+and re-verified live before acting.
+
+### Step 1 - reference clones: fetch, fast-forward check, pull
+
+Rule applied per clone: pull `--ff-only` only if clean tree AND behind `origin` AND
+`HEAD` is an ancestor of `origin/<branch>`; otherwise skip with reason.
+
+| Clone | Branch | HEAD before | Dirty | After fetch: ahead/behind, ff? | Action | HEAD after |
+|---|---|---|---|---|---|---|
+| `/root/git/ref/vekexasia/pi-extensible-workflows` | `main` | `c382741494d8bf54af043dc7441f76b716a33723` | 0 | 0/3, yes (`origin/main` `a8c3e7384031316e14fa38a633d78a607023e9b5`) | DONE `git pull --ff-only origin main`, exit 0, 28 files ff | `a8c3e7384031316e14fa38a633d78a607023e9b5` |
+| `/root/git/ref/vekexasia/dotenv` | `master` | `503b0df7319c5936f7a5b6b830b098670c6971c0` | 0 | 0/2, yes (`origin/master` `a7f9785f26a4f2c62a560be2f8d68f0bde171e34`) | DONE `git pull --ff-only origin master`, exit 0, 50 files ff | `a7f9785f26a4f2c62a560be2f8d68f0bde171e34` |
+| `/root/git/personale/pi.dev/pi-extensible-workflows` | `dev` | `6aff2637337da1987df4a57ea1a834200bac2a82` | 0 | 0/5, yes (`origin/dev` `c2178e54dce9ff3d54f5fbae9dbc1fa0cbc1db1a`) | DONE `git pull --ff-only origin dev`, exit 0, 10 files ff | `c2178e54dce9ff3d54f5fbae9dbc1fa0cbc1db1a` |
+| `/root/git/fork/vekexasia/pi-extensible-workflows` | `feat/herdr-inline-prompt` | `46144c7ad907cd9275f406b936639b293dd5986b` | 0 | 0/0, yes (tracking = HEAD) | SKIPPED - not behind, nothing to pull (`git fetch origin` only) | `46144c7ad907cd9275f406b936639b293dd5986b` |
+| `/root/git/fork/vekexasia/pi-ext-roles` | `main` | `ee7d7a9e56cdf816c0bc3d431e1bc5087d306ee8` | 2 (` M odd/pi-ecosystem-capability-audit/audit.md`, `?? odd/tasks/role-mcp-scoping.md`) | 0/10, yes (`origin/main` `f9de33232ac5f0e22791d9871c56b9b67fc16e93`) | SKIPPED - dirty tree (2 entries); never stash/reset/clean per brief, operator decides | `ee7d7a9e56cdf816c0bc3d431e1bc5087d306ee8` (unchanged) |
+
+Post-pull `git status --short --branch` re-check: the three pulled clones are clean and
+even with their tracking branches; the fork workflows clone is clean and even; the fork
+pi-ext-roles clone is unchanged with the same 2 dirty entries, still behind 10.
+Note: no `/root/git/ref/vekexasia/pi-ext-roles` clone exists; the pi-ext-roles clone in
+the wave-1 inventory is the fork path above.
+
+### Step 2 - npm installs: skipped, already at latest (rechecked)
+
+Bounded recheck, no speculation:
+
+- `npm view pi-extensible-workflows version dist-tags` -> `6.4.0`, `latest: 6.4.0`.
+- `npm view @piewf/pi-ext-roles version dist-tags` -> `0.2.1`, `latest: 0.2.1`.
+- `npm --prefix /root/.pi/agent/npm ls pi-extensible-workflows @piewf/pi-ext-roles --depth=0`
+  -> `pi-extensible-workflows@6.4.0`, `@piewf/pi-ext-roles@0.2.1`; `pi list` (read-only)
+  confirms both installed under `/root/.pi/agent/npm/node_modules/`.
+
+Installed equals npm `latest` for both packages, so no `pi install npm:<pkg>@<version>`
+update was run. SKIPPED with reason: no newer npm version exists.
+
+### Step 3 - doctor re-run (bounded 240s)
+
+Command: `timeout 240 node scripts/model-fit.mjs doctor --json`, started
+2026-12-11T00:38:47Z, exit 0 (well inside the 240s bound, as in wave 1). Verdict,
+verbatim:
+
+> Verdict: partial research is possible (down: cdp); fallback: Firecrawl API -> Firecrawl MCP -> Crawl4AI -> BrowserOS/Playwright/Bladebro interactive browsing; interactive browser comparison is available.
+
+Verdict fields: `status=partial`, `states={crawl: up, cdp: down, browser: up}`.
+Delta vs wave 1 (2026-12-10T23:26Z): none in verdict or per-layer state. All 22 layers
+unchanged (`firecrawl-mcp`/`browseros-neo` up with handshake, `crawl4ai` up/unproven,
+`lightpanda-cdp` down ECONNREFUSED, `playwright-chromium` down/unavailable,
+`scrape01` up/usable, all containers up except lightpanda/playwright-chromium absent);
+the only textual change is `container-cpa-usage-keeper` uptime 27h -> 28h. No
+credential-shaped values were present in the doctor output.
+
+### Step 4 - CDP diagnose only (no service started)
+
+Doctor config (`scripts/doctor.mjs`): `lightpanda-cdp` = TCP `127.0.0.1:9222`,
+`container-lightpanda` = docker container `data-research-stack-lightpanda-1`,
+`playwright-chromium` = HTTP `http://127.0.0.1:3000/health` in `../pi-data-search`.
+No systemd unit is named for CDP in doctor config; nothing was started.
+
+- Binaries: `lightpanda` not found (`command -v` empty; absent from
+  `/root/.local/bin`, `/usr/bin`, `/usr/local/bin`); `chromium` present at `/usr/bin/chromium`.
+- Containers: no lightpanda or playwright-chromium container in any state
+  (`docker ps -a` filtered: none); unrelated `data-research-stack-firecrawl-playwright-1`
+  is up 3 days but is not the doctor target.
+- Listen state: `9222` and `3000` not listening (`ss -ltn`); TCP connect to
+  `127.0.0.1:9222` refused (exit 1); `curl http://127.0.0.1:3000/health` -> HTTP 000,
+  curl exit 7.
+- Systemd: no `cdp|lightpanda|playwright|chromium` unit listed; `lightpanda` unit
+  `not-found` / `inactive`. The enabled-but-down exception therefore does not apply;
+  reported here instead of starting anything.
+
+### Step 5 - Context7 (one bounded query_docs call)
+
+DONE, exactly one fresh `query_docs` call (no resolve call; library `/earendil-works/pi`
+already proven in wave 1). Query: "How do Pi packages declare pi.extensions in
+package.json and how is an npm Pi package installed with pi install?" Result head:
+returned documented `package.json` manifest examples (`pi.extensions` entry points,
+`pi-package` keyword) and `pi install npm:...` guidance sourced from Pi's
+`packages.md`/`extensions.md`/`cli.md` (github.com/earendil-works/pi) - end-to-end
+functional execution, as in wave 1. Snippets not reproduced.
+
+### Checkbox mapping for #33 steps 1-5
+
+- [x] 1. Preserve/inspect before syncing - DONE for the 5 inventory clones: HEADs, dirty
+  counts, fetch, ahead/behind and ff-ancestor check recorded above before any pull.
+- [ ] 2. Review breaking changes and rollback - SKIPPED in this rollout scope: the brief
+  authorized only pulls of clean/behind/ff clones, dist-tag recheck, doctor, CDP diagnose
+  and one Context7 call. Breaking-change review against local config and rollback
+  rehearsal remain operator work; release-metadata notes are in the body above.
+- [x] 3. Fast-forward only after clean trees - DONE where eligible: 3 pulls `--ff-only`,
+  exit 0 each; fork workflows skipped (not behind), fork pi-ext-roles skipped (dirty 2).
+  No runtime npm upgrade (step 2 above: both already at latest).
+- [x] 4. Diagnose limited MCP/CDP services - DONE bounded: CDP diagnosed above
+  (binary/container/listen/systemd), no service started, no secret read or printed.
+- [x] 5. Verify end-to-end and record evidence - PARTIAL by brief scope: doctor re-run
+  and one Context7 `query_docs` DONE and recorded; Firecrawl ordinary search, Codegraph
+  project query, Engram `mem_doctor` and BrowserOS read-only check NOT RUN here.
+
+### NOT RUN in this appendix
+
+- Step 2 breaking-change/rollback review against local config (operator).
+- Any npm install/update (none justified: installed = latest).
+- Starting Lightpanda/CDP, Playwright or any systemd/docker service.
+- Ordinary Firecrawl search, Codegraph indexing/query, Engram `mem_doctor`,
+  BrowserOS account check; Crawl4AI/Playwright capability probes (doctor still
+  leaves them unproven/unavailable).
+- Push, merge, tag, stash, reset or clean on any clone; config edits (none needed,
+  so no backups taken).
