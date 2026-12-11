@@ -55,7 +55,7 @@ test("registry covers the proposed tree with one canonical spelling each", () =>
   assert.deepEqual(COMMANDS.map((c) => c.name), expected);
   assert.equal(new Set(COMMANDS.map((c) => c.name)).size, expected.length);
   for (const c of COMMANDS) assert.ok(c.description.length > 0 && Array.isArray(c.aliases), c.name);
-  assert.deepEqual(COMMANDS.filter((c) => c.applyCapable).map((c) => c.name), ["routes apply", "context apply"]);
+  assert.deepEqual(COMMANDS.filter((c) => c.applyCapable).map((c) => c.name), ["fit select", "routes apply", "context apply"]);
 });
 
 test("resolveCommand prefers the longest (two-word) match", () => {
