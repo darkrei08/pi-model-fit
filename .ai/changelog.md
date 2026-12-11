@@ -3,6 +3,10 @@
 > Notable changes and refactors, newest first. Memory, not a release changelog:
 > capture why and what to know next time.
 
+## 2026-12-11 - v0.6.1 (quota routing completed live, tickets #19/#20/#33 closed)
+
+Post-0.6.0 hardening merged to dev: Keeper quota adapter (cookie-login leg with embed > password > Bearer precedence, embed-session transport, `X-CPA-Usage-Keeper-Request: fetch` intent header on every Keeper POST), selector quota gate with guarded `--apply` move and executed return, HA ordering by fresh quota evidence, health-probe artifact now carrying per-route verdicts for gate 8, weekly-refresh quota-move step (strict env opt-in). Live drill 2026-12-11: Keeper quota present (openai-codex windows), health families alive, `fit select` selected with real evidence, guarded apply no-op with no exhausted credential. Verifiability (#20): global GGA profile covers *.mjs/*.md/*.rs, hooks 78/78 census-A roots, frozen-input report replay. Suite: 464 tests.
+
 ## 2026-12-10 - Derived-only vendor snapshots (#62): raw payloads leave the public repo
 
 Operator decision: publish derived aggregates only; raw vendor payloads stay local and gitignored. Removed from tracking: `references/opencode-api/2026-12-06-catalog.json`, 7x `gateway-sync/<date>/gateway-models.raw.json`, 7x `prices.raw.json` (15 files, ~9 MB). Their local copies remain on this host under the new `.gitignore` patterns.
