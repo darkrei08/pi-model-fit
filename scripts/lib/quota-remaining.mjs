@@ -30,6 +30,7 @@
 import { KEEPER_ENV } from "./telemetry-sources.mjs";
 
 export const KEEPER_QUOTA_INDEXES_ENV = "CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES";
+export const KEEPER_EMBED_SESSION_ENV = "CPA_USAGE_KEEPER_EMBED_SESSION";
 export const OPENCODE_GO_KEY_ENV = "OPENCODE_API_KEY";
 export const OPENCODE_GO_USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 
@@ -140,11 +141,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs = 5000, pollMs = 250, maxPolls = 20 } = {}) {
   const baseUrl = str(env?.[KEEPER_ENV.url]);
   const token = str(env?.[KEEPER_ENV.token]);
+  // Embed transport (#19 final item): current Keeper accepts header auth
+  // only as embed mode, never Bearer for standard sessions. A non-empty
+  // embed session replaces the Bearer header (never both) and satisfies
+  // the credential gate in place of the token; absent/empty = Bearer leg.
+  const embedSession = str(env?.[KEEPER_EMBED_SESSION_ENV]);
   const indexes = authIndexes ?? String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!baseUrl || !token || !indexes.length) {
+  if (!baseUrl || (!token && !embedSession) || !indexes.length) {
     return { availability: "absent", evidence: {}, reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token} + ${KEEPER_QUOTA_INDEXES_ENV}` };
   }
-  const headers = { accept: "application/json", authorization: `Bearer ${token}` };
+  const headers = embedSession
+    ? { accept: "application/json", "x-cpa-usage-keeper-embed": "cpamc", "x-cpa-usage-keeper-embed-session": embedSession }
+    : { accept: "application/json", authorization: `Bearer ${token}` };
   try {
     const post = await boundedFetch(fetchImpl, new URL("/api/v1/quota/refresh", baseUrl).toString(), {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ auth_indexes: indexes }),
