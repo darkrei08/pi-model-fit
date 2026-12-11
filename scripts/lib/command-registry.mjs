@@ -266,10 +266,11 @@ export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
 // acquisition path for status, fit select and fit explain. deps seams:
 // getQuotaEvidenceSnapshot (tests) > resolveQuotaRemainingEvidence (legacy
 // tests, wrapped as the snapshot resolveImpl) > default snapshot.
-async function resolveSharedQuota(deps) {
+async function resolveSharedQuota(deps, { refresh } = {}) {
   const getSnap = deps.getQuotaEvidenceSnapshot ?? defaultGetQuotaSnapshot;
-  if (deps.getQuotaEvidenceSnapshot) return getSnap({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}) });
-  return getSnap({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), resolveImpl: deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining });
+  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}) };
+  if (deps.getQuotaEvidenceSnapshot) return getSnap(extra);
+  return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining });
 }
 
 async function spawnStatusDelegateJson(deps, writeErr, script, view) {
@@ -292,11 +293,12 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
     if (view === "quota") {
       const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "quota.mjs", view);
       if (!doc) return code;
-      // Wave-3 C: status --view quota now carries shared remaining-quota
-      // evidence (same snapshot fit select/explain consume), not only the
-      // published-allowance quota.mjs document.
+      // Wave-3 C + GGA defect 3: status is read-only; reuse the cached
+      // snapshot with refresh:false, never force a live Keeper refresh
+      // (Keeper POST mutates its observation state). Cold cache reports
+      // availability "cold" with no fetch.
       let quotaRemaining = null;
-      try { quotaRemaining = await resolveSharedQuota(deps); } catch { quotaRemaining = null; }
+      try { quotaRemaining = await resolveSharedQuota(deps, { refresh: false }); } catch { quotaRemaining = null; }
       if (json) writeOut(`${JSON.stringify({ ...doc, quotaRemaining: quotaRemaining ? { evidence: quotaRemaining.evidence ?? {}, byBillingPool: quotaRemaining.byBillingPool ?? {}, sources: quotaRemaining.sources ?? {}, acquiredAt: quotaRemaining.acquiredAt ?? null, fromCache: quotaRemaining.fromCache ?? null } : null }, null, 2)}\n`);
       else {
         writeOut(`status quota: capturedAt=${doc.capturedAt ?? "unknown"} domains=${Object.keys(doc.domains ?? {}).length} roles=${(doc.roles ?? []).length}\n`);
@@ -339,7 +341,7 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
         indexedIds: new Set(ids),
         pricedIds: new Set(ids.filter((_, i) => rawRows[i].price && !/^[—-]$/.test(String(rawRows[i].price).trim()) && String(rawRows[i].price).toUpperCase() !== "UNKNOWN")),
         benchmarkedIds: new Set(ids.filter((_, i) => /[0-9]/.test(String(rawRows[i].tps ?? "")) || /[0-9]/.test(String(rawRows[i].coding ?? "")))),
-        capableIds: new Set(ids.filter((_, i) => rawRows[i].contextWindow != null || rawRows[i].context != null)),
+        capableIds: new Set(ids.filter((_, i) => (rawRows[i].contextWindow != null || rawRows[i].context != null) && !/FAIL/i.test(String(rawRows[i].floor ?? "")))),
         validatedIds: new Set(),
         approvedIds: new Set(),
         confirmedRemovedIds: new Set(),
@@ -660,11 +662,13 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   // (tests) or resolved here exactly as fit select does; absent env emits
   // nothing and explainFit keeps its legacy provenance verdict.
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   if (quotaEvidenceByDomain === undefined) {
     try {
       const remaining = await resolveSharedQuota(deps);
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
     } catch { quotaEvidenceByDomain = undefined; }
   }
   const result = explainFit({
@@ -677,6 +681,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     benchmarks: deps.benchmarks,
     contextWindows,
     ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true } : {}),
+    ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
   if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);

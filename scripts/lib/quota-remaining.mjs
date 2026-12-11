@@ -75,17 +75,27 @@ function windowExhausted(w) {
   const usedPercent = num(w?.usedPercent);
   return usedPercent !== null && usedPercent >= 100;
 }
-// One normalized window (wave-3 B fix): native unit is preserved, never
-// collapsed across units. `percent`/`remainingFraction`/`usedPercent` are
-// percent-scale; an explicit `remaining` with a `limit` is amount-scale
-// unless the source also emits a percent field. reset_at/resetsAt and the
-// observation timestamp ride along; nothing is discarded.
+// One normalized window (wave-3 B fix + GGA review): native unit is
+// preserved, never collapsed across units. Percent-scale remaining is
+// derived ONLY from percent fields (percent/usedPercent/remainingFraction);
+// an explicit `remaining` with a `limit` is amount-scale and stays in
+// `remaining`, never promoted into `remainingPercent`.
+function windowPercentRemaining(w) {
+  const fraction = num(w?.remainingFraction);
+  if (fraction !== null) return fraction * 100;
+  const percent = num(w?.percent);
+  if (percent !== null) return 100 - percent;
+  const usedPercent = num(w?.usedPercent);
+  if (usedPercent !== null) return 100 - usedPercent;
+  return null;
+}
 function normalizeWindow(w, i, provenance) {
   const rem = windowRemaining(w);
+  const pct = windowPercentRemaining(w);
   const limit = num(w?.limit);
-  const hasPercentField = num(w?.percent) !== null || num(w?.usedPercent) !== null || num(w?.remainingFraction) !== null;
+  const hasPercentField = pct !== null;
   const unit = hasPercentField ? "percent" : "amount";
-  const remainingPercent = unit === "percent" && rem !== null && rem >= 0 && rem <= 100 ? rem : null;
+  const remainingPercent = pct !== null && pct >= 0 && pct <= 100 ? pct : null;
   return {
     key: str(w?.key) ?? `window-${i}`,
     unit,
@@ -362,8 +372,8 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
 // Normal model selection does NOT force a synchronous upstream refresh:
 // callers pass { refresh: false } to reuse the cached snapshot, and a cold
 // cache with refresh disabled returns { availability: "cold" } with no fetch.
-let quotaSnapshotCache = null; // { snapshot, expiresAtMs }
-let quotaSnapshotInFlight = null;
+let quotaSnapshotCache = null; // { snapshot, expiresAtMs, sig }
+let quotaSnapshotInFlight = null; // { sig, promise } - keyed by env signature (GGA defect 2)
 export const QUOTA_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 export function resetQuotaEvidenceCacheForTests() { quotaSnapshotCache = null; quotaSnapshotInFlight = null; }
 function snapshotExpiredByReset(snapshot, nowMs) {
@@ -391,12 +401,13 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
   const usable = cached && nowMs < cached.expiresAtMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
   if (usable) return { ...cached.snapshot, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
   if (!refresh) return cached ? { ...cached.snapshot, fromCache: true, stale: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
-  if (quotaSnapshotInFlight) return quotaSnapshotInFlight;
+  if (quotaSnapshotInFlight?.sig === sig) return quotaSnapshotInFlight.promise;
   const run = (async () => {
     const resolve = resolveImpl ?? resolveQuotaRemainingEvidence;
+    let timer = null;
     const raced = Promise.race([
-      resolve({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, usageUrl }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("quota snapshot deadline exceeded")), Math.max(1, deadlineMs))),
+      resolve({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, usageUrl }).finally(() => { if (timer) clearTimeout(timer); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("quota snapshot deadline exceeded")), Math.max(1, deadlineMs)); timer.unref?.(); }),
     ]);
     try {
       const r = await raced;
@@ -406,9 +417,9 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
     } catch (error) {
       if (cached) return { ...cached.snapshot, fromCache: true, stale: true, refreshError: String(error?.message ?? error).split("\n")[0] };
       return { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "unreachable", reason: String(error?.message ?? error).split("\n")[0], fromCache: false };
-    } finally { quotaSnapshotInFlight = null; }
+    } finally { if (quotaSnapshotInFlight?.promise === run) quotaSnapshotInFlight = null; }
   })();
-  quotaSnapshotInFlight = run;
+  quotaSnapshotInFlight = { sig, promise: run };
   return run;
 }
 
