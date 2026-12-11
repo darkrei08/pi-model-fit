@@ -378,6 +378,40 @@
       "source": "antigravity",
       "localAccountCount": 8,
       "billingBoundary": "gateway-managed projectId per account; a tripped daily or weekly cap blocks the whole account, not one model"
+    },
+    "command-code": {
+      "kind": "dollar-metered",
+      "plans": {
+        "goat": {
+          "includedMonthlyUsd": 100,
+          "windowsUsd": {
+            "5h": 20,
+            "week": 50,
+            "month": 100
+          },
+          "providerApiIncluded": true
+        },
+        "go": {
+          "includedMonthlyUsd": 0,
+          "providerApiIncluded": false,
+          "note": "Provider API requires extra credits on Go; excluded under zero-spend"
+        }
+      },
+      "windows": {
+        "5h": 0.2,
+        "week": 0.5,
+        "month": 1
+      },
+      "windowsSource": "commandcode-usage-limits-doc",
+      "evidenceRefreshedAt": "2026-12-11",
+      "localAccountCount": 0,
+      "billingBoundary": "Command Code GOAT included allowance only; Go plan Provider API is extra-credit metered and excluded",
+      "models": {},
+      "note": "Official docs 2026-12-11: GOAT includes Provider API up to $100/mo credit value ($20 rolling 5h, $50 rolling 7d); Go does not (extra credits required). Per-model allowances not published; monthlyUsd stays null until verified per-model.",
+      "sources": [
+        "https://commandcode.ai/docs/resources/usage-limits",
+        "https://commandcode.ai/docs/provider"
+      ]
     }
   },
   "previousCapturedAt": "2026-10-31",

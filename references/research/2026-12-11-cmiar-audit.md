@@ -24,8 +24,10 @@ Authoritative repo record: `.ai/problems.md` section "Gateway routing failures"
 (`cliproxyapi-corrections-2026-12-11`): CLIProxyAPI routing failures have three distinct
 classes — (1) protocol mismatch: Command Code Claude models are Messages-only
 (census: 115 rows, 12 messages-only `claude-*`, 4 chat+resp+messages) exposed
-through a chat-only block; gateway does not translate (`POST /v1/messages` ->
-503 `auth_unavailable`); (2) decision models (`jev-1.14`, `*-decision`) live on
+through a chat-only block; a `POST /v1/messages` probe returned 503
+`auth_unavailable` (providers=openai-compatible), which proves only that no
+Messages-capable auth was selected for that path — it does NOT prove the
+gateway cannot translate protocols; (2) decision models (`jev-1.14`, `*-decision`) live on
 `systemone`, never chat; (3) OpenCode Go monthly quota exhaustion (429
 `GoUsageLimitError`, resets ~16d23h at probe time). Fix direction recorded
 there: `api-keys.claude` block for Messages, remove the 12 from the goat chat
@@ -64,15 +66,14 @@ PARTIALLY_IMPLEMENTED / DUPLICATED / MISSING / BLOCKED / NOT_APPLICABLE.
 | 23 | Command Code entitlement (§10) | MISSING | No `commandcode` domain in quota/plan data; `/alpha/*` and `/provider/v1/models` candidates unverified; direct host calls get Cloudflare 403 (1010) per #3676. Needs authorized probe plan, no spend. |
 | 24 | Wayfinder governance (§25) | IMPLEMENTED_AND_VERIFIED (prior maps) | Maps #123 (MF-01..16, closed), #91/#96 effort maps closed. CMIAR epic itself: filed with this PR (see §Next). |
 
-Coverage estimate (from the 24 rows above, counting
-IMPLEMENTED_AND_VERIFIED=1, PARTIAL/UNVERIFIED=0.5, MISSING/BLOCKED=0):
-7 full + 10 half + 0 dup + 2 zero (##22 blocked-external counts 0 here,
-##23 missing) + remaining partials… computed plainly:
-full = rows 1,3,4,13,14,21,24 (7); half = 2,5,7,8,9,10,11,12,15,16,17,18,19,20
-(14); zero = 6,22,23 (3). Coverage = (7 + 7) / 24 ≈ 58%. The claimed "~80%"
-is not supported by evidence: the gaps are lifecycle (#6), Command Code
-entitlement (#23), live quota remaining (env-gated), and scheduler
-optimization depth — not missing basics.
+Coverage (24 rows; verified rows 1,3,4,13,14,21,24 = 7; partial rows
+2,5,7,8,9,10,11,12,15,16,17,18,19,20 = 14; missing/blocked rows 6,22,23 = 3):
+- Fully verified coverage: 7/24 = 29.2%.
+- Weighted coverage (verified=1, partial=0.5, missing/blocked=0):
+  (7 + 14*0.5)/24 = 14/24 = 58.3%.
+The claimed "~80%" is not supported by either measure: the gaps are
+lifecycle (#6), Command Code entitlement (#23), live quota remaining
+(env-gated), and scheduler optimization depth — not missing basics.
 
 ## Duplication audit
 
@@ -85,7 +86,9 @@ Historical duplicate `odd/<slug>/tasks` was deleted 2026-12-07 and guarded by
 ## Root causes (routing failures)
 
 From #3676, verified live 2026-12-11 (see above): (1) Messages-only Claude
-models in a chat block — gateway does not translate to Anthropic Messages;
+models in a chat block — the 503 `auth_unavailable` probe shows no
+Messages-capable auth was selected (translation capability itself is
+unverified; see Track E canary plan);
 (2) decision models on chat endpoints — they require `systemone`;
 (3) OpenCode Go monthly quota exhausted — 429 even on correct routes.
 None is a pi-model-fit selection bug; #1/#2 are gateway config, #3 is quota

@@ -123,18 +123,30 @@ export function groupHint(tokens = []) {
   return members.length ? `model-fit ${group}: choose one of ${members.join(", ")}` : null;
 }
 
-export function formatHelp() {
+export const PRIMARY_COMMANDS = ["status", "refresh", "fit", "doctor", "bench", "report"];
+
+export function formatHelp({ advanced = false } = {}) {
   const lines = [
     "model-fit - evaluate models, routes, context budgets and workflow-role fit",
     "",
     "Usage: model-fit <command> [options]",
     "       model-fit --help | --version",
     "",
-    "Commands:",
+    "Primary commands:",
   ];
-  for (const c of COMMANDS) {
+  const lineFor = (c) => {
     const suffix = c.kind === "deferred" ? " (deferred)" : c.applyCapable ? " (writes only with --apply)" : "";
-    lines.push(`  ${c.name.padEnd(18)} ${c.description}${suffix}`);
+    return `  ${c.name.padEnd(18)} ${c.description}${suffix}`;
+  };
+  for (const name of PRIMARY_COMMANDS) {
+    const c = COMMANDS.find((x) => x.name === name || x.aliases.includes(name));
+    if (c) lines.push(lineFor(c));
+  }
+  if (advanced) {
+    lines.push("", "Advanced commands:");
+    for (const c of COMMANDS) if (!PRIMARY_COMMANDS.includes(c.name) && !c.aliases.some((a) => PRIMARY_COMMANDS.includes(a))) lines.push(lineFor(c));
+  } else {
+    lines.push("", "Advanced commands: model-fit --help advanced (all legacy commands keep identical behavior, flags and exit codes).");
   }
   lines.push("", "Registry flags: --help, --version, --json (passed through to delegates), --apply (only on apply commands).", "Unknown commands exit 2. Delegates keep their own flags, output and exit codes.");
   return `${lines.join("\n")}\n`;
@@ -209,7 +221,7 @@ export function completions(shell) {
 }
 
 // Flags whose following token is a value, never a positional (for compose handlers).
-const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--billing", "--min-context", "--min-output", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
+const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--billing", "--min-context", "--min-output", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input", "--view", "--diff"]);
 export function positionals(args = []) {
   const out = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -259,8 +271,12 @@ async function spawnStatusDelegateJson(deps, writeErr, script, view) {
 }
 
 async function composeStatus({ args, json, deps, writeOut, writeErr }) {
-  const view = flagValue(args, "--view") ?? null;
-  if (view !== null) {
+  const viewEq = args.find((a) => a.startsWith("--view="));
+  const at = args.indexOf("--view");
+  const view = viewEq ? viewEq.slice("--view=".length) : (at >= 0 ? args[at + 1] : undefined);
+  const hasView = viewEq !== undefined || at >= 0;
+  if (hasView) {
+    if (typeof view !== "string" || view === "" || view.startsWith("--")) { writeErr(`model-fit status: --view requires a value (expected one of: ${STATUS_VIEWS.join(", ")})\n`); return 2; }
     if (!STATUS_VIEWS.includes(view)) { writeErr(`model-fit status: unknown --view ${view} (expected one of: ${STATUS_VIEWS.join(", ")})\n`); return 2; }
     if (view === "quota") {
       const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "quota.mjs", view);
@@ -426,7 +442,13 @@ async function composeCacheStatus({ json, deps, writeOut }) {
   return fresh ? 0 : 1;
 }
 
-async function composeReportLatest({ json, deps, writeOut, writeErr }) {
+async function composeReportLatest({ args = [], json, deps, writeOut, writeErr }) {
+  // Unknown positionals/flags never silently succeed (PR #191 review #1):
+  // `report bogus` and `report --diff models` exit 2 until implemented.
+  const unknownPos = positionals(args);
+  if (unknownPos.length) { writeErr(`model-fit report: unknown subcommand ${unknownPos[0]} (expected: report | report latest)\n`); return 2; }
+  const unsupported = args.find((a) => a.startsWith("--") && !["--json", "--apply"].includes(a.split("=")[0]));
+  if (unsupported) { writeErr(`model-fit report: unsupported flag ${unsupported.split("=")[0]} (not implemented; use report | report latest)\n`); return 2; }
   // Explicit deps pin the search dirs for tests; otherwise the user reports
   // dir (state-paths) is searched first and the legacy package reports/ is a
   // read-only fallback. Nothing here ever writes.
