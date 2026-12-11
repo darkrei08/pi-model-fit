@@ -313,3 +313,145 @@ nothing and reports the guard reason.
 NOT RUN for this wave: any live Keeper/Go call (no env provisioned, values
 never read), `scripts/health-probe.mjs` live (spends real inference),
 `/model-fit-apply` session, HA group reorder (C6 seam only, above).
+
+## Appendix: ticket #19 final completion (2026-12-11, wave-4)
+
+Scope: PART A deep research + PART B code-completable residuals (C6, C8,
+C10) on top of wave-3. No health probe was run live, no Keeper/Go
+credentialed call was made, and no host config was written. Baseline
+before this wave: `dev`, 448 tests passing.
+
+### PART A research findings
+
+Keeper (real repo https://github.com/Willxup/cpa-usage-keeper ; local fork
+checkout `/root/git/fork/Willxup/cpa-usage-keeper`, cross-checked against
+the live scrape of that repo, HEAD `b835dc5`):
+
+- Quota routes (`internal/api/quota.go`, registered on the admin-only
+  group in `internal/api/router.go`): `GET /api/v1/quota/history/:auth_index`,
+  `POST /api/v1/quota/cache`, `POST /api/v1/quota/refresh`, 
+  `GET /api/v1/quota/refresh/:auth_index`, `GET /api/v1/quota/inspection`,
+  `GET|PUT /api/v1/quota/auto-refresh/settings`,
+  `GET /api/v1/quota/reset-credits/:auth_index`,
+  `GET /api/v1/quota/claude-reset-grants/:auth_index`.
+- Auth model: quota routes sit in `adminProtected`
+  (`roleMiddleware(RoleAdmin)`); the API-key-viewer group serves only
+  key-overview/activity/analysis, never quota. Standard sessions are
+  cookie-transported (`cpa_usage_keeper_session` cookie,
+  `internal/api/auth.go`); the only header transport is the embed session
+  (`X-CPA-Usage-Keeper-Embed: cpamc` + `X-CPA-Usage-Keeper-Embed-Session`).
+  **Transport caveat for this repo's adapter:** `lib/quota-remaining.mjs`
+  sends `Authorization: Bearer <CPA_USAGE_KEEPER_TOKEN>`, which the current
+  Keeper does not accept for standard sessions (cookie standard / embed
+  header only). Provisioning the env names below is necessary but, until
+  the adapter presents a standard session cookie (or an embed session),
+  the Keeper leg will still 401. Recorded here; changing the transport is
+  a separate credentialed-verification step, not done blind in this wave.
+- Any unauthenticated/local-network-trust GET returning quota remaining:
+  **none**. `GET /healthz` and (debug builds only) `GET /api/v1/ping` are
+  the only public API paths; `/api/v1/version`, `/api/v1/quota/inspection`,
+  `/api/v1/quota/history/x`, `/api/v1/quota/refresh/x` all returned 401
+  `authentication required` in the bounded live probes below.
+- Auth-index discovery endpoint: **none** found. Credential management
+  routes are `PATCH /credentials/status` and `DELETE /credentials` only
+  (`internal/api/credentials.go`); there is no GET listing auth indexes.
+  The operator must supply `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES` explicitly.
+- Rate limits: only the login limiter applies to the API surface
+  (per-source 5 failed attempts / 1 min window, global 60/min,
+  `internal/auth/login_limiter.go`; 4 KiB body + 15 s read deadline on
+  unauthenticated login POSTs, `internal/api/request_limits.go`). No
+  per-route quota-GET rate limit exists in source; the bounded poll in
+  `fetchKeeperQuotaEvidence` (5 s timeout, <=20 polls) is this repo's own.
+
+CLIProxyAPI (https://github.com/router-for-me/CLIProxyAPI ; official docs
+https://help.router-for.me/management/api and
+https://help.router-for.me/management/apiv8.html ; local checkout
+`/root/git/ref/router-for-me/CLIProxyAPI`):
+
+- `/v0/management` is near-deprecation per the docs; Management API v8 is
+  the successor. **All** management requests, localhost included, require
+  a valid management key (`Authorization: Bearer <key>` or
+  `X-Management-Key`); remote use additionally needs
+  `remote-management.allow-remote: true`. Five consecutive auth failures
+  per client IP trigger a ~30 minute ban. No local-network trust bypass.
+- Quota surface in core: passive header signals via
+  `GET /v8/management/credentials` (`quota`/`model_quotas`: `observed_at`
+  + undocumented signal strings, only for claude/codex/devin providers via
+  `ProviderSupportsQuotaObservation`); plugin quota
+  `POST /v0/management/quota/fetch` and
+  `GET /v0/management/plugins/:id/quota?auth_index=...` /
+  `GET /v0/management/quota/providers` are plugin-provided (0 providers
+  registered on this host in the 2026-12-08 audit) and the fetch is a
+  POST touching upstream. `GET /v0/management/usage-queue` pops records
+  (destructive; rejected as a read path previously). No normalized,
+  unauthenticated remaining source exists in core.
+
+Bounded live read-only probes this wave (GET only, 3 s timeout, status +
+shape only, no credential sent; Keeper endpoint from `scripts/doctor.mjs`
+layer `cpa-usage-keeper` = `http://127.0.0.1:8080`):
+
+| Probe | Result |
+|---|---|
+| Keeper `GET /healthz`, `GET /api/v1/ping` | 200 (status JSON only) |
+| Keeper `/api/v1/version`, `/quota/inspection`, `/quota/history/x`, `/quota/refresh/x` | 401 `authentication required` |
+| Keeper `GET /credentials` | 404 (no such GET route) |
+| Gateway `GET /healthz` (127.0.0.1:8317) | 200 |
+| Gateway `GET /v1/models`, `/v0/management/quota/providers`, `/v0/management/credentials`, `/v8/management/credentials` | 401 (missing/invalid key) |
+
+Env presence by NAME only (values never read/printed):
+`CPA_USAGE_KEEPER_URL` absent, `CPA_USAGE_KEEPER_TOKEN` absent,
+`CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES` absent, `OPENCODE_API_KEY` absent,
+`PI_MODEL_FIT_HEALTH_SNAPSHOT` absent, `PI_MODEL_FIT_WEEKLY_QUOTA_MOVE`
+absent.
+
+**PART C verdict: live readable source found = N.** No unauthenticated or
+already-configured remaining source exists on this host (evidence class:
+live-probed 401s + source-verified auth model). No additional adapter leg
+was wired and no live selector evaluation against a real source was run.
+The operator must add, by NAME only: `CPA_USAGE_KEEPER_URL`,
+`CPA_USAGE_KEEPER_TOKEN`, `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES` (Keeper
+leg, plus the cookie/embed transport fix noted above), or
+`OPENCODE_API_KEY` (OpenCode Go `/v1/usage` leg).
+
+### Per-criterion after-state (this wave)
+
+| # | Criterion | After-state |
+|---|---|---|
+| C6 | HA feed from quota evidence | MET (code); BLOCKED-live without adapter env. `buildFailoverMatrix` (preflight owner; `runtime-refresh.mjs` consumes its order unchanged via `applyMatrixToConfig`) accepts optional `quotaEvidenceByDomain` + `quotaFreshThisOperation`: entries whose billing domain (mirrored `attributeDomain`, cycle-documented) is explicitly fresh-exhausted stable-partition after all non-exhausted entries, before `selected` is picked; a fresh-exhausted entry is never selected (an all-exhausted group reports `blocked`, fail-closed). Absent/stale/positive evidence is byte-identical to before. Caller gating: `runPreflight` passes evidence only when explicitly supplied; the preflight CLI `--refresh` path resolves the quota-remaining adapters only when an adapter env leg is present by name (never on the cacheOnly session-start path, so the Keeper POST refresh cannot fire at startup). Same-operation guard: a quota-ordered snapshot is stamped `quotaOrdering` and the file cache never reuses it, so ordering cannot be applied later from stale quota evidence. |
+| C8 | Health-probe artifact feeds gate 8 | MET (code); probe execution stays opt-in. `health-probe.mjs` gains `--out PATH` (default `healthSnapshotPath()` in `lib/state-paths.mjs`: cache dir `health-snapshot.json`, `PI_MODEL_FIT_HEALTH_SNAPSHOT` override) writing only `{schemaVersion, generatedAt, families:{<family>:{verdict: alive|dead|unknown, detail: counts-only}}}` (0600, atomic-enough single write, parent created); no nonce, route evidence, upstream output, or token usage persists. The selector seam (`deriveRuntimeHealth`) now also accepts the artifact `verdict` shape and enforces freshness from cache-policy: file snapshots are consumed only when `assessFreshness` (live-availability class, 15 min TTL) says reusable at `deps.now`; stale/future/timestamp-less file snapshots yield no ctx evidence (gate 8 falls back to row markers, `unknown` on live rows). Accuracy bound: a family-wide alive verdict is not applied to unprobed routes (alive passes only per-route evidence); a family dead verdict fails the family closed. Deps-injected snapshot objects without `generatedAt` keep the hermetic seam. |
+| C10 | Automatic trigger without a human `--apply` per family | MET (code); firing needs the explicit env opt-in. `weekly-refresh` gains a `quota-move` step after `usage` (before `ingest`): env-gated by `PI_MODEL_FIT_WEEKLY_QUOTA_MOVE`; unset = recorded `unknown` no-op line, never a refresh failure; set = spawns the existing owner `node scripts/model-fit.mjs fit select --apply --json` (guarded move + dated decision records) and records move/return/blocked/unknown. Spawn chosen over in-process reuse because weekly steps are subprocess commands and the composing handler is not exported (2-line justification also at the seam in `lib/weekly-refresh-outcome.mjs`). A missing/throwing step function degrades to the same recorded unknown; gate steps and site build are unaffected. |
+
+C3/C5/C9/C11 after-state unchanged from the wave-3 appendix (MET in code,
+BLOCKED-live without adapter env). C1/C2/C12 unchanged (MET library).
+
+### Live-activation runbook (final form, no secret values anywhere)
+
+1. Provision env var NAMES in the operator environment (values never pasted
+   into this repo, tickets, or logs): `CPA_USAGE_KEEPER_URL`,
+   `CPA_USAGE_KEEPER_TOKEN`, `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES`
+   (comma-separated; no discovery endpoint exists, take indexes from the
+   Keeper dashboard/gateway credential inventory), or `OPENCODE_API_KEY`
+   for the Go leg. NOTE the Keeper transport caveat above: current Keeper
+   standard sessions are cookie-only, so the Bearer-sending adapter needs
+   a session-cookie (or embed-session) transport update, verified against
+   the live Keeper, before the Keeper leg can return evidence.
+2. Capture a health snapshot when a live check is wanted (spends real
+   inference; explicit operator act, never automatic):
+   `node scripts/health-probe.mjs --out <path>` (default path per
+   `healthSnapshotPath`), then set `PI_MODEL_FIT_HEALTH_SNAPSHOT=<path>`.
+   Gate 8 consumes it only within 15 minutes of `generatedAt`.
+3. Enable the weekly trigger: `PI_MODEL_FIT_WEEKLY_QUOTA_MOVE=1` in the
+   weekly-refresh environment. The quota-move step then runs
+   `fit select --apply` after the usage step; moves land only through the
+   existing fresh-evidence gate with dated backups and decision records.
+4. Verify with the honest-unknown smoke (no env): 
+   `node scripts/model-fit.mjs fit select --role developer --billing subscription`
+   must print `status=unknown`, `quota-policy=unknown`, `runtime-health=unknown`.
+   With env provisioned, one bounded live drill is: run the same command
+   with `--apply` during a known exhaustion window and check the dated
+   `quota-move-decisions.jsonl` record plus the `models.json` backup.
+
+NOT RUN this wave: `scripts/health-probe.mjs` live (explicitly forbidden;
+burns inference), any authenticated Keeper/Go call (no env provisioned;
+Keeper refresh is a POST and was not sent), any live HA apply
+(`/model-fit-apply` session), and the weekly-refresh end-to-end run.

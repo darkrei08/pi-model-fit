@@ -7,11 +7,14 @@ import test from "node:test";
 import {
   ISSUE_LABEL,
   ISSUE_TITLE,
+  QUOTA_MOVE_ENV,
   appendOutcomeSection,
   classifyOutcome,
   errorHeadOf,
+  evaluateQuotaMove,
   formatOutcomeSection,
   parseOutcomeEnv,
+  quotaMoveStepOutcome,
   runRefreshSteps,
   surfaceOutcome,
 } from "./lib/weekly-refresh-outcome.mjs";
@@ -137,7 +140,7 @@ function fakeSteps(failures = {}) {
   const ran = [];
   const reportOutcomes = [];
   const stepFns = {};
-  for (const name of ["sync", "overlay", "usage", "ingest", "report", "site"]) {
+  for (const name of ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]) {
     stepFns[name] = (outcome) => {
       ran.push(name);
       if (name === "report") reportOutcomes.push(outcome);
@@ -172,9 +175,64 @@ test("a green run reaches the site step with an ok report outcome", () => {
   const { stepFns, ran, reportOutcomes } = fakeSteps();
   const result = runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "ok");
-  assert.deepEqual(ran, ["sync", "overlay", "usage", "ingest", "report", "site"]);
+  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]);
+  assert.equal(result.quotaMoveOutcome.outcome, "unknown");
   assert.equal(reportOutcomes[0].status, "ok");
   assert.equal(result.needsOutcomeAppend, false);
+});
+
+test("quota-move without env is a recorded unknown/no-op and never runs or fails (#19 C10)", () => {
+  let calls = 0;
+  const evaluated = evaluateQuotaMove({ env: {}, run: () => { calls += 1; return "{}"; } });
+  assert.equal(calls, 0);
+  assert.equal(evaluated.outcome, "unknown");
+  assert.equal(evaluated.ran, false);
+  assert.match(evaluated.detail, new RegExp(QUOTA_MOVE_ENV));
+  // Explicit-disable spellings must never enable automatic writes.
+  for (const off of ["0", "false", "no", "off", ""]) {
+    const disabled = evaluateQuotaMove({ env: { [QUOTA_MOVE_ENV]: off }, run: () => { calls += 1; return "{}"; } });
+    assert.equal(disabled.ran, false, `env value ${JSON.stringify(off)} must not run`);
+  }
+  assert.equal(calls, 0);
+  const enabled = evaluateQuotaMove({ env: { [QUOTA_MOVE_ENV]: "true" }, run: () => { calls += 1; return JSON.stringify({ status: "unknown" }); } });
+  assert.equal(calls, 1);
+  assert.equal(enabled.ran, true);
+  // A throwing step function still cannot fail the refresh.
+  const { stepFns, ran } = fakeSteps({ "quota-move": new Error("fit select exploded") });
+  const result = runRefreshSteps(stepFns);
+  assert.equal(result.outcome.status, "ok");
+  assert.equal(result.quotaMoveOutcome.outcome, "unknown");
+  assert.match(result.quotaMoveOutcome.detail, /fit select exploded/);
+  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]);
+});
+
+test("quota-move with env evaluates through the runner and records move/blocked without failing", () => {
+  const env = { [QUOTA_MOVE_ENV]: "1" };
+  const moved = evaluateQuotaMove({ env, run: () => JSON.stringify({ status: "selected", quotaMove: { action: "move", role: "developer", family: "opencode-go" } }) });
+  assert.equal(moved.outcome, "move");
+  assert.equal(moved.ran, true);
+  const absent = evaluateQuotaMove({ env, run: () => JSON.stringify({ status: "unknown", quotaRemainingSources: { keeper: { availability: "absent" }, "opencode-go-usage": { availability: "absent" } } }) });
+  assert.equal(absent.outcome, "unknown");
+  assert.match(absent.detail, /absent/);
+  const blockedError = Object.assign(new Error("exit 1"), { stdout: JSON.stringify({ quotaMove: { action: "blocked", role: "developer", family: "opencode-go" } }) });
+  const blocked = evaluateQuotaMove({ env, run: () => { throw blockedError; } });
+  assert.equal(blocked.outcome, "blocked");
+  // No-role apply with a move AND a blocked sibling: blocked wins the record.
+  const mixedError = Object.assign(new Error("exit 1"), { stdout: JSON.stringify({ quotaMove: { action: "move", role: "developer", family: "opencode-go" }, quotaMoves: [{ action: "move", role: "developer", family: "opencode-go" }, { action: "blocked", role: "scout", family: "anthropic" }] }) });
+  const mixed = evaluateQuotaMove({ env, run: () => { throw mixedError; } });
+  assert.equal(mixed.outcome, "blocked");
+  assert.match(mixed.detail, /scout/);
+});
+
+test("quota-move dry run never evaluates or moves routing, even with the opt-in env (#19 C10)", () => {
+  let calls = 0;
+  const dry = quotaMoveStepOutcome({ dryRun: true, env: { [QUOTA_MOVE_ENV]: "1" }, run: () => { calls += 1; return "{}"; } });
+  assert.equal(calls, 0);
+  assert.equal(dry.ran, false);
+  assert.match(dry.detail, /dry-run/);
+  const live = quotaMoveStepOutcome({ dryRun: false, env: { [QUOTA_MOVE_ENV]: "1" }, run: () => { calls += 1; return JSON.stringify({ status: "unknown" }); } });
+  assert.equal(calls, 1);
+  assert.equal(live.outcome, "unknown");
 });
 
 test("site failure re-runs the report with the failure outcome", () => {

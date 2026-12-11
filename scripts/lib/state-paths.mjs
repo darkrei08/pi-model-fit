@@ -29,6 +29,15 @@ export function legacyReportsDir({ packageRoot } = {}) {
   return join(packageRoot ?? process.cwd(), "reports");
 }
 
+// Health-probe artifact (#19 C8): the probe writes its per-family snapshot
+// here by default; readers point PI_MODEL_FIT_HEALTH_SNAPSHOT at it (or at
+// an operator-chosen --out path). An absolute env override wins, resolved.
+export function healthSnapshotPath({ env = process.env, homeDir = homedir(), platform } = {}) {
+  const override = env.PI_MODEL_FIT_HEALTH_SNAPSHOT;
+  if (override) return isAbsolute(override) ? override : resolve(override);
+  return join(cacheDir({ env, homeDir, platform }), "health-snapshot.json");
+}
+
 // Search order for readers: user reports dir first, legacy package reports/ second.
 export function reportSearchDirs(options = {}) {
   return [reportsDir(options), legacyReportsDir(options)];

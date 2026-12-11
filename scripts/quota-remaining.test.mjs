@@ -408,6 +408,39 @@ test("fit select: health snapshot ctx evidence feeds gate 8, dead family fails (
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("fit select: fresh artifact verdict feeds gate 8; stale artifact snapshot stays unknown (#19 C8)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-health-fresh-"));
+  try {
+    const snapshotPath = join(dir, "health-snapshot.json");
+    const now = Date.parse("2026-12-10T00:10:00.000Z");
+    const evidence = { "opencode-go": { remaining: 55, acquiredInThisOperation: true }, ...freshCodex };
+    // Fresh artifact shape {families:{verdict}} within the 15-min TTL: dead fails.
+    writeFileSync(snapshotPath, JSON.stringify({ schemaVersion: 1, generatedAt: "2026-12-10T00:00:00.000Z", families: { "opencode-go": { verdict: "dead" }, "openai-codex": { verdict: "alive" } }, routes: [{ route: "openai-codex/gpt-x", verdict: "alive" }] }));
+    let c = collector();
+    let code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: evidence, healthProbeSnapshotPath: snapshotPath, now }) },
+    });
+    assert.equal(code, 0);
+    let parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.candidates.find((x) => x.route === "cliproxyapi/go/deepseek-v4.1-flash").gates.find((g) => g.gate === "runtime-health").status, "fail");
+    assert.equal(parsed.candidates.find((x) => x.route === "openai-codex/gpt-x").gates.find((g) => g.gate === "runtime-health").status, "pass");
+    // Stale artifact (generatedAt 1h before now, TTL 15min): ctx evidence
+    // dropped, so the dead verdicts do NOT fail the gate (rows fall back to
+    // their own health=ok marker and pass; never fail on stale evidence).
+    writeFileSync(snapshotPath, JSON.stringify({ schemaVersion: 1, generatedAt: "2026-12-09T23:10:00.000Z", families: { "opencode-go": { verdict: "dead" }, "openai-codex": { verdict: "dead" } } }));
+    c = collector();
+    code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: evidence, healthProbeSnapshotPath: snapshotPath, now }) },
+    });
+    assert.equal(code, 0);
+    parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.candidates.find((x) => x.route === "cliproxyapi/go/deepseek-v4.1-flash").gates.find((g) => g.gate === "runtime-health").status, "pass");
+    assert.equal(parsed.candidates.find((x) => x.route === "openai-codex/gpt-x").gates.find((g) => g.gate === "runtime-health").status, "pass");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("fit select --apply: return targets the last move record's from-route even when saved routing pins the replacement (#19 C11)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
   try {
@@ -430,6 +463,51 @@ test("fit select --apply: return targets the last move record's from-route even 
     assert.equal(parsed.quotaMove.from, "openai-codex/gpt-x");
     assert.equal(parsed.quotaMove.to, "cliproxyapi/go/deepseek-v4.1-flash");
     assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "cliproxyapi/go/deepseek-v4.1-flash");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: recovery is blocked when the former primary fails another gate (#19 C11 all-gates)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`);
+    const recordsPath = join(dir, "reports", "quota-move-decisions.jsonl");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "reports"), { recursive: true });
+    writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { pins: { developer: "openai-codex/gpt-x" }, quotaEvidenceByDomain: restored, healthProbeSnapshot: { families: { "opencode-go": { state: "dead" } }, routes: [] } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "none");
+    assert.match(parsed.quotaMove.reason, /all eligibility gates/);
+    assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "openai-codex/gpt-x");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: decision-record append failure rolls the routing change back (#19 C9 transaction)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    const before = `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }, null, 2)}\n`;
+    writeFileSync(modelsPath, before);
+    // Records parent path is a regular file: the append must fail after the
+    // atomic publish, and the move must be rolled back from the backup.
+    writeFileSync(join(dir, "reports"), "not a directory\n");
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 1);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "blocked");
+    assert.match(parsed.quotaMove.reason, /rolled back/);
+    assert.equal(readFileSync(modelsPath, "utf8"), before);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

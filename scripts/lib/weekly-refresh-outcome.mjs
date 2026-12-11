@@ -10,7 +10,7 @@ export const ISSUE_TITLE = "Weekly refresh failed";
 export const ISSUE_LABEL = "weekly-refresh-failed";
 // Canonical triage label (docs/agents/triage-labels.md) so the auto-filed failure enters triage.
 const TRIAGE_LABEL = "needs-triage";
-export const GATE_STEPS = ["sync", "overlay", "usage", "ingest", "report"];
+export const GATE_STEPS = ["sync", "overlay", "usage", "quota-move", "ingest", "report"];
 export const STEP_ORDER = [...GATE_STEPS, "site"];
 
 const STATUSES = new Set(["ok", "failed", "partial"]);
@@ -150,6 +150,54 @@ export function surfaceOutcome(outcome, { runner = defaultGhRunner, ghBin = proc
   }
 }
 
+// #19 C10 quota-move evaluation: env-gated, never fails the refresh.
+// Spawn (not in-process reuse): weekly steps are subprocess commands and
+// fit select's composing handler is not exported; spawning the existing
+// owner `model-fit fit select --apply` reuses its guarded move + decision
+// records without forking selector/apply logic into the refresh.
+export const QUOTA_MOVE_ENV = "PI_MODEL_FIT_WEEKLY_QUOTA_MOVE";
+
+// Strict opt-in: only explicit truthy values enable automatic writes;
+// "0"/"false"/"" (an operator disabling) must never trigger --apply.
+const quotaMoveEnabled = (value) => ["1", "true", "yes", "on"].includes(String(value ?? "").trim().toLowerCase());
+
+export function evaluateQuotaMove({ env = process.env, run } = {}) {
+  if (!quotaMoveEnabled(env?.[QUOTA_MOVE_ENV])) {
+    return { outcome: "unknown", ran: false, detail: `env ${QUOTA_MOVE_ENV} unset; no quota source evaluated (no-op)` };
+  }
+  try {
+    const output = typeof run === "function" ? run() : "";
+    let parsed = null;
+    try { parsed = JSON.parse(String(output ?? "")); } catch { parsed = null; }
+    const move = parsed?.quotaMove ?? null;
+    const sourcesClear = parsed?.quotaRemainingSources && Object.values(parsed.quotaRemainingSources).every((s) => s?.availability === "absent");
+    if (move && (move.action === "move" || move.action === "return" || move.action === "blocked")) {
+      return { outcome: move.action, ran: true, detail: `action=${move.action} role=${move.role ?? "unknown"} family=${move.family ?? "unknown"}` };
+    }
+    return { outcome: "unknown", ran: true, detail: sourcesClear ? "no quota evidence from any adapter leg (absent); selector verdict recorded by fit select" : `fit select status=${parsed?.status ?? "unknown"}; no move evaluated` };
+  } catch (error) {
+    // fit select exits 1 on a blocked move while still printing its JSON;
+    // an absent source exits 0 unknown. Either way: recorded, never fatal.
+    let parsed = null;
+    try { parsed = JSON.parse(String(error?.stdout ?? "")); } catch { parsed = null; }
+    // No-role apply: quotaMove is the first move/return, but a blocked
+    // sibling still exits 1; the blocked outcome must win the record.
+    const blockedMove = (Array.isArray(parsed?.quotaMoves) ? parsed.quotaMoves.find((m) => m?.action === "blocked") : null)
+      ?? (parsed?.quotaMove?.action === "blocked" ? parsed.quotaMove : null);
+    if (blockedMove) {
+      return { outcome: "blocked", ran: true, detail: `action=blocked role=${blockedMove.role ?? "unknown"} family=${blockedMove.family ?? "unknown"}` };
+    }
+    return { outcome: "unknown", ran: true, detail: `quota-move evaluation unavailable: ${errorHeadOf(error)}` };
+  }
+}
+
+// Step entry point used by weekly-refresh.mjs: a dry run NEVER evaluates
+// quota moves (fit select --apply can write routing), whatever the env.
+export function quotaMoveStepOutcome({ dryRun = false, env = process.env, run } = {}) {
+  if (dryRun) return { outcome: "unknown", ran: false, detail: "dry-run: quota-move evaluation skipped (no routing change)" };
+  return evaluateQuotaMove({ env, run });
+}
+
 // Runs the refresh steps in order, stopping at the first failure. The site
 // (scratch build) step runs only when every gate step is green. On failure
 // before a usable report, or when the site step fails after one, the report
@@ -160,6 +208,7 @@ export function runRefreshSteps(stepFns) {
   const completed = [];
   let reportEmbedded = false;
   let outcome = null;
+  let quotaMoveOutcome = null;
 
   const invoke = (name, arg) => {
     ran.push(name);
@@ -167,6 +216,22 @@ export function runRefreshSteps(stepFns) {
   };
 
   for (const name of STEP_ORDER) {
+    if (name === "quota-move") {
+      // Non-gating (#19 C10): absent env/source or any evaluation error is
+      // a recorded unknown/no-op, never a refresh failure. A missing step
+      // function (older callers/tests) counts as that same no-op.
+      if (typeof stepFns[name] !== "function") {
+        quotaMoveOutcome = { outcome: "unknown", ran: false, detail: "no quota-move step configured (no-op)" };
+      } else {
+        try {
+          quotaMoveOutcome = invoke(name) ?? { outcome: "unknown", ran: true, detail: "quota-move step returned no outcome" };
+        } catch (error) {
+          quotaMoveOutcome = { outcome: "unknown", ran: true, detail: `quota-move evaluation unavailable: ${errorHeadOf(error)}` };
+        }
+      }
+      completed.push(name);
+      continue;
+    }
     if (name === "site") {
       if (!GATE_STEPS.every((step) => completed.includes(step))) {
         outcome ??= classifyOutcome(completed, "site", new Error("gate steps incomplete"));
@@ -209,5 +274,5 @@ export function runRefreshSteps(stepFns) {
     }
   }
 
-  return { outcome, ran, completed, needsOutcomeAppend: outcome.status !== "ok" && !reportEmbedded };
+  return { outcome, ran, completed, needsOutcomeAppend: outcome.status !== "ok" && !reportEmbedded, quotaMoveOutcome };
 }
