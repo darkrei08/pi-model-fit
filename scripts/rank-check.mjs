@@ -15,7 +15,7 @@
 // per-task PASS/FAIL. The catalog of the same date supplies the declared effort
 // ladders; a live route's runtime context and max output win over the catalog.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
@@ -38,6 +38,19 @@ function newestGatewaySnapshot() {
   return readdirSync(base).filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort().at(-1);
 }
 const GATEWAY_SNAPSHOT = newestGatewaySnapshot();
+
+// Newest dated OpenCode Go snapshot, same resolver pattern. Its routes join
+// the universe set only (never the candidate catalog), so snapshot adoption
+// alone cannot change assignments.
+function newestOpencodeGoSnapshot() {
+  const base = join(ROOT, "references/opencode-go-sync");
+  if (!existsSync(base)) return null;
+  return readdirSync(base).filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort().at(-1) ?? null;
+}
+const OPENCODE_GO_SNAPSHOT = newestOpencodeGoSnapshot();
+const opencodeGoRoutes = OPENCODE_GO_SNAPSHOT
+  ? new Set(JSON.parse(readFileSync(join(ROOT, "references/opencode-go-sync", OPENCODE_GO_SNAPSHOT, "catalog.json"), "utf8")).rows.map((row) => row.route))
+  : new Set();
 
 // Task class of each policy role, from matching-types.md: the probe task that is
 // decisive for the closest rubric type.
@@ -359,8 +372,14 @@ const argv = process.argv.slice(2);
 const wanted = argv.flatMap((arg, i) => (arg === "--role" ? [argv[i + 1]] : []));
 const roles = Object.keys(policy.roles).sort().filter((role) => wanted.length === 0 || wanted.includes(role));
 const probeUnrecognized = summary.filter((row) => !LADDER.includes(row.effort)).length;
-const universeGap = [...live].filter((route) => !catalog.has(route)).length;
-console.log(`universe  catalog ${catalog.size}, listed ${live.size}, gap ${universeGap} (listed routes with no catalog row)`);
+// Universe = candidate catalog UNION newest OpenCode Go snapshot. Workflow
+// aliases are pseudo-models, not routes: liveMeta carries their context as
+// "0" (contextWindow in other consumers), so they leave the universe here.
+// The candidate `live` set below is unchanged, so assignments cannot move.
+const universeRoutes = new Set([...catalog.keys(), ...opencodeGoRoutes]);
+const modelLive = [...live].filter((route) => parseCount(liveMeta[route]?.contextWindow ?? liveMeta[route]?.context) !== 0);
+const universeGap = modelLive.filter((route) => !universeRoutes.has(route)).length;
+console.log(`universe  catalog ${universeRoutes.size}, listed ${modelLive.length}, gap ${universeGap} (listed routes with no catalog or snapshot row; context-0 workflow aliases excluded)`);
 console.log(`evidence census  probe ${summary.length} rows: all level 4 (route and effort pinned); ${probeUnrecognized} use an effort outside the fixed ladder and cannot be assigned. Official ${officialRows.length} rows: all level 2 (no route, and effort unknown or not the only pin).`);
 const results = roles.map((role) => [role, evaluate(role)]);
 for (const [role, result] of results) console.log(render(role, result));
