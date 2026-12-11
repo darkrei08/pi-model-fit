@@ -267,6 +267,12 @@ function billingVerdict(row, ctx, requirements, domain) {
 // itself lives in cache-policy.mjs (quotaEntryFresh), the freshness owner.
 export const quotaFresh = quotaEntryFresh;
 
+
+function poolEntryFor(map, poolId, domain) {
+  if (!map || typeof map !== "object") return undefined;
+  if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
+  return map[poolId];
+}
 function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation, quotaByBillingPool = undefined) {
   // Wave-3 A/D: when the row names a billing pool and per-pool evidence is
   // supplied, only that pool's entry may authorize the route — quota from
@@ -275,8 +281,9 @@ function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThi
   let entry = domain !== null ? quotaEvidenceByDomain?.[domain] : undefined;
   let where = `domain=${domain ?? "unknown"}`;
   if (poolId && quotaByBillingPool && typeof quotaByBillingPool === "object") {
-    entry = quotaByBillingPool[poolId];
+    entry = poolEntryFor(quotaByBillingPool, poolId, domain);
     where = `billingPool=${poolId} domain=${domain ?? "unknown"}`;
+    if (entry && typeof entry === "object" && entry.domain && domain && entry.domain !== domain) return unknown(`no quota evidence for ${where}; pool evidence domain=${entry.domain} does not match route domain, other-domain quota never authorizes this route`);
     if (!entry || typeof entry !== "object") return unknown(`no quota evidence for ${where}; pool quota unknown, domain evidence from other pools never authorizes this route`);
   } else if (entry && typeof entry === "object" && entry.multiPool === true && !poolId) {
     if (entry.exhausted === true || entry.remaining === 0) {
@@ -298,9 +305,12 @@ function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThi
     }
     if (hasRemaining) return unknown(`quota remaining=${remaining} on ${where} is not a usable headroom value; quota unknown`);
     // Opaque: entry exists, source emitted no remaining/exhausted field.
-    return fresh
-      ? pass(`quota on ${where} re-probed this operation and emitted no exhaustion (opaque source, no remaining field); freshness passes per the MF-10 quota-evidence rule`)
-      : unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted) and was not re-probed this operation; quota unknown`);
+    // W5 E: freshness alone never authorizes strict subscription inference;
+    // only an explicit authoritative-admission/entitlement marker does.
+    if (entry.entitlementVerified === true || entry.admissionVerified === true) {
+      return fresh ? pass(`quota on ${where} opaque with explicit authoritative admission evidence, fresh for this operation`) : unknown(`quota on ${where} opaque with admission evidence but evidence is stale/not acquired this operation; quota unknown`);
+    }
+    return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
   }
   if (billing === "api") return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
   return unknown(`no quota evidence for ${where} (no entry emitted by its source); quota unknown`);
@@ -474,7 +484,7 @@ export function selectRoute({
     // fallback. Deterministic either way; no weighted score introduced.
     const poolId = c.row?.billingPool ?? c.row?.billing_pool ?? null;
     if (poolId && quotaByBillingPool && typeof quotaByBillingPool === "object") {
-      const pr = quotaByBillingPool[poolId]?.remaining;
+      const pr = poolEntryFor(quotaByBillingPool, poolId, c.domain)?.remaining;
       return typeof pr === "number" && Number.isFinite(pr) ? pr : null;
     }
     const r = quotaByDomain[c.domain]?.remaining;
@@ -536,7 +546,8 @@ export function selectRoute({
     // pin; stale/unknown quota keeps current pin precedence. Freshness reuses
     // cache-policy quotaEntryFresh, never a forked rule here.
     const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
-    const quotaEntry = quotaByDomain[pinCandidate.domain];
+    const pinPoolId = pinCandidate.row?.billingPool ?? pinCandidate.row?.billing_pool ?? null;
+    const quotaEntry = pinPoolId ? poolEntryFor(quotaByBillingPool, pinPoolId, pinCandidate.domain) : quotaByDomain[pinCandidate.domain];
     const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
     // Financial safety (wave-3 D, complete): under strict subscription-only
     // execution (billing=subscription or intent subscription-only) a pin may

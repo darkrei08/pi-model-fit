@@ -663,12 +663,14 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   // nothing and explainFit keeps its legacy provenance verdict.
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
   let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
+  let quotaSnapshotStaleExplain = false;
   if (quotaEvidenceByDomain === undefined) {
     try {
-      const remaining = await resolveSharedQuota(deps);
+      const remaining = await resolveSharedQuota(deps, { refresh: false });
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
       quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
+      quotaSnapshotStaleExplain = remaining?.stale === true;
     } catch { quotaEvidenceByDomain = undefined; }
   }
   const result = explainFit({
@@ -680,7 +682,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     plans,
     benchmarks: deps.benchmarks,
     contextWindows,
-    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true } : {}),
+    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStaleExplain } : {}),
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
@@ -1133,12 +1135,14 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   let quotaEvidenceByDomain = mappedQuota;
   let quotaRemainingSources = null;
   let quotaByBillingPool = undefined;
+  let quotaSnapshotStale = false;
   if (!deps.quotaEvidenceByDomain) {
     try {
-      const remaining = await resolveSharedQuota(deps);
+      const remaining = await resolveSharedQuota(deps, { refresh: false });
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
       quotaByBillingPool = remaining?.byBillingPool ?? undefined;
+      quotaSnapshotStale = remaining?.stale === true; // cold snapshot contributes no evidence; mappedQuota (spawned this operation) keeps its own freshness
     } catch { quotaEvidenceByDomain = mappedQuota; }
   }
   const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth(deps);
@@ -1159,7 +1163,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     // emitted remaining field is same-operation fresh (capturedAt still
     // passes through untouched). Live quota emits no remaining field,
     // so the mapped evidence is {} and the gate stays unknown.
-    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true,
+    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStale,
     contextWindows,
     capabilitiesByRoute,
     benchmarks: deps.benchmarks,

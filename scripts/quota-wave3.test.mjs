@@ -30,12 +30,12 @@ test("A: domain view is order-independent; per-credential and per-pool preserved
   const agg = aggregateQuotaEntries(entries);
   assert.equal(agg.byCredential.a.remaining, 15);
   assert.equal(agg.byCredential.b.remaining, 80);
-  assert.equal(agg.byBillingPool.c.exhausted, true);
+  assert.equal(agg.byBillingPool["openai-codex\u0000c"].exhausted, true);
 });
 
 test("A: credentials sharing one billing pool are not double-counted", () => {
   const agg = aggregateQuotaEntries([norm("a", 40, { pool: "sub-1" }), norm("b", 40, { pool: "sub-1" }), norm("c", 90, { pool: "sub-2" })]);
-  assert.equal(agg.byBillingPool["sub-1"].credentialCount, 2);
+  assert.equal(agg.byBillingPool["openai-codex\u0000sub-1"].credentialCount, 2);
   assert.equal(agg.evidence["openai-codex"].multiPool, true);
   assert.equal(agg.evidence["openai-codex"].remaining, 40);
 });
@@ -59,7 +59,7 @@ test("A: fetch preserves all credentials regardless of poll order", async () => 
   assert.equal(r1.evidence["openai-codex"].exhausted, true);
   assert.equal(r2.evidence["openai-codex"].exhausted, true);
   assert.deepEqual(Object.keys(r1.byCredential).sort(), ["a", "b", "c"]);
-  assert.deepEqual(Object.keys(r2.byBillingPool).sort(), ["a", "b", "c"]);
+  assert.deepEqual(Object.keys(r2.byBillingPool).sort(), ["openai-codex\u0000a", "openai-codex\u0000b", "openai-codex\u0000c"]);
 });
 
 test("B: OpenCode Go incomplete window set rejected; full set preserves resets", () => {

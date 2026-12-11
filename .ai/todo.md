@@ -36,3 +36,5 @@
 ## Out of scope
 
 - Runtime compaction is not this repository's work. The trigger, the reserve and the WebSocket reset are executed by the Pi runtime and the CLIProxyAPI provider extension; `references/context-budget.md` documents them to size a recommendation, and no task here triggers, schedules or verifies a compaction.
+
+- [ ] CMIAR Wave 5 (2026-12-11): W5-01 fixed on `fix/cmiar-wave5-quota-snapshot-correctness` (shared snapshot file, stale sanitization, hash identity, any-reset, domain-qualified pools, strict opaque, AbortSignal deadline; 514/514). W5-03 mock canary: duplicate `/v1/v1` confirmed on real `v8.1.8-sent1` (dbe641f28); use `/provider` base. W5-04 UNKNOWN_MODEL traced (snapshot root-only + enabledModels-filtered getAvailable), upstream vekexasia/pi-extensible-workflows#411. W5-02 BLOCKED: Keeper env all ABSENT in Pi shell; provision one Keeper config securely, then `fit select` (no --apply). W5-05/W5-06 NOT RUN. Evidence: `references/research/2026-12-11-cmiar-wave5-runtime-correctness.md`.
