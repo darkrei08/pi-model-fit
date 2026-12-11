@@ -36,3 +36,10 @@
 - **Cause:** upstream catalog churn and an inconsistent response envelope.
 - **Fix:** the overlay reads the dated snapshot, never the live response, and every consumer accepts both shapes.
 - **Learned:** never report a live catalog count as stable across dates, and never key a parser to one wrapper shape.
+
+## Gateway routing failures: protocol mismatch, decision models, Go quota (CMIAR-02)
+
+- **Symptom:** Command Code Claude models fail on chat routes (403/503), decision models fail on chat, and correct Go routes fail with 429 monthly `GoUsageLimitError`.
+- **Cause:** Three distinct classes, verified live 2026-12-11 (source evidence: Engram #3676, `cliproxyapi-corrections-2026-12-11`; this `.ai/` entry is the authoritative repo record): (1) the 12 `claude-*` Command Code models answer Anthropic Messages only (`supported_endpoints` census: 115 rows, 12 messages-only) and are exposed through a chat-only block; a `POST /v1/messages` probe returned 503 `auth_unavailable` (providers=openai-compatible), which proves only that no Messages-capable auth was selected for that path — translation capability itself is unverified until executor URL joining and auth are checked (Track E canary plan). (2) Decision models (`jev-1.14`, `*-decision`) live on `systemone`, never chat completions. (3) `go/*` routes hit the OpenCode Go monthly quota (429), independent of protocol correctness.
+- **Fix:** Gateway-stack domain, operator-authorized only: add an `api-keys.claude` block (base `https://api.commandcode.ai/provider/v1`) for the 12 Claude models and remove them from the goat chat block; keep decision models off chat catalogs; set distinct prefixes (`go/`, `goat/`) with `force-model-prefix` or alias pools only for economically equivalent routes. Never merge different-protocol models into one alias.
+- **Learned:** Do not infer missing translation capability from `auth_unavailable` alone — that error means no Messages-capable auth was selected for the path. Quota exhaustion (429) makes even correct routes fail until reset; do not conflate it with protocol mismatch.

@@ -9,10 +9,15 @@ import { COMMANDS, SHELLS } from "./lib/command-registry.mjs";
 const bin = join(import.meta.dirname, "model-fit.mjs");
 const run = (args) => spawnSync(process.execPath, [bin, ...args], { encoding: "utf8", timeout: 60_000 });
 
-test("--help lists the whole command tree and exits 0", () => {
+test("--help lists the six primary commands; --help advanced lists the whole tree", () => {
   const r = run(["--help"]);
   assert.equal(r.status, 0);
-  for (const c of COMMANDS) assert.ok(r.stdout.includes(c.name), c.name);
+  for (const name of ["status", "refresh", "fit", "doctor", "bench", "report"]) assert.ok(r.stdout.includes(name), name);
+  assert.match(r.stdout, /Primary commands:/);
+  assert.doesNotMatch(r.stdout, /^  quota\s/m);
+  const all = run(["--help", "advanced"]);
+  assert.equal(all.status, 0);
+  for (const c of COMMANDS) assert.ok(all.stdout.includes(c.name), c.name);
 });
 
 test("--version reads the version from package.json", () => {
@@ -72,4 +77,31 @@ test("doctor --no-network delegates for real and emits parseable JSON", () => {
   const parsed = JSON.parse(r.stdout);
   assert.ok(Array.isArray(parsed.results));
   assert.ok(parsed.verdict);
+});
+
+test("report tails: bare/latest succeed, bogus and --diff exit 2 (PR #191 review #1)", () => {
+  for (const args of [["report"], ["report", "latest"]]) {
+    const r = run(args);
+    assert.equal(r.status, 0, args.join(" "));
+  }
+  const bogus = run(["report", "bogus"]);
+  assert.equal(bogus.status, 2);
+  assert.equal(bogus.stdout, "");
+  assert.match(bogus.stderr, /unknown subcommand bogus/);
+  const diff = run(["report", "--diff", "models"]);
+  assert.equal(diff.status, 2);
+  assert.equal(diff.stdout, "");
+  assert.match(diff.stderr, /unsupported flag --diff/);
+});
+
+test("status --view value validation at the entrypoint (PR #191 review #2)", () => {
+  for (const args of [["status", "--view"], ["status", "--view="], ["status", "--view", "nope"]]) {
+    const r = run(args);
+    assert.equal(r.status, 2, args.join(" "));
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /--view/);
+  }
+  const ok = run(["status", "--view", "quota", "--json"]);
+  assert.equal(ok.status, 0);
+  assert.equal(JSON.parse(ok.stdout).capturedAt !== undefined, true);
 });

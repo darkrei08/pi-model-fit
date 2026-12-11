@@ -515,10 +515,24 @@ export function selectRoute({
     const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
     const quotaEntry = quotaByDomain[pinCandidate.domain];
     const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
+    // Financial/privacy/protocol safety (Track B): under billing=subscription
+    // a pin may reorder preferences but never override a FAIL (billing-domain,
+    // entitlement, capabilities) nor an UNKNOWN quota/billing verdict —
+    // unknown eligibility fails closed and the pin is rejected, not emitted.
+    const safetyBlocker = billing === "subscription"
+      ? ["billing-domain", "entitlement", "capabilities"].map((n) => pinCandidate.gates.find((g) => g.gate === n)).find((g) => g?.status === "fail")
+        ?? (quotaGate?.status === "unknown" ? quotaGate : null)
+        ?? (pinCandidate.gates.find((g) => g.gate === "billing-domain")?.status === "unknown" ? pinCandidate.gates.find((g) => g.gate === "billing-domain") : null)
+      : null;
     if (blocker) {
       status = "unknown";
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: blocker.gate, reason: `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails ${blocker.gate}; safety beats pin for identity/listing, the pin is reported not selected`;
+    } else if (safetyBlocker) {
+      pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: safetyBlocker.gate, reason: `${safetyBlocker.gate}: ${safetyBlocker.status} \u2014 ${safetyBlocker.evidence}` };
+      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails financial safety under billing=subscription (${safetyBlocker.gate}: ${safetyBlocker.status}); safety beats pin, the pin is rejected and selection proceeds from eligible rows`;
+      if (eligible.length) { status = "selected"; selectedCandidate = eligible[0]; }
+      else status = "unknown";
     } else if (quotaExhaustedFresh) {
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: "quota-policy", reason: `quota-policy: fail \u2014 ${quotaGate.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but its quota is explicitly exhausted on fresh evidence (quota-exhausted); the pin is rejected and selection proceeds from eligible rows`;

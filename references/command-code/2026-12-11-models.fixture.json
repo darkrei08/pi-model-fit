@@ -1,0 +1,11 @@
+{
+  "provenance": {
+    "source": "sanitized fixture from official Command Code provider docs (https://commandcode.ai/docs/provider), census 2026-12-11 via Engram #3676",
+    "note": "Fixture only: no live authenticated call was made. Direct host calls return Cloudflare 403 (1010) per #3676; do not bypass."
+  },
+  "models": [
+    { "id": "claude-sonnet-5-5", "supported_endpoints": ["messages"] },
+    { "id": "gpt-6-luna", "supported_endpoints": ["chat/completions", "responses"] },
+    { "id": "typesafe/jev-1.14.0", "supported_endpoints": ["systemone"] }
+  ]
+}

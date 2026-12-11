@@ -335,13 +335,22 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (hit) { selected = hit; break; }
     pinMissing ??= { role: r, route };
   }
-  if (selected?.pinned) {
+  // Financial safety (Track B): under subscription-only a pin never overrides
+  // a failing subscription-plan/quota-evidence gate nor unknown quota;
+  // subscriptionGate/quotaGate already fail closed on unknown/absent plans.
+  const safetyBlocked = intent === "subscription-only" && selected?.pinned && selected.gates.some((g) => (g.gate === "subscription-plan" || g.gate === "quota-evidence") && g.status !== "pass");
+  if (selected?.pinned && !safetyBlocked) {
     selectedByPin = !selected.passes;
     pinNotice = selectedByPin
       ? `explicit pin overrides intent: role ${selected.role} is pinned to ${selected.route}; it fails intent ${intent} (${selected.primaryReason}) but the pin wins and the route is reported selected-by-pin, not replaced`
       : `explicit pin: role ${selected.role} is pinned to ${selected.route} and also passes intent ${intent}`;
   } else if (pinMissing && (role != null || pinRoles.length)) {
     pinNotice = `pin for role ${pinMissing.role} names ${pinMissing.route}, which is not present in matrix rows; it is not emitted and intent ${intent} selection proceeds from rows only`;
+  }
+  if (safetyBlocked) {
+    const bad = selected.gates.find((g) => (g.gate === "subscription-plan" || g.gate === "quota-evidence") && g.status !== "pass");
+    pinNotice = `pin for role ${selected.role} names ${selected.route} but fails financial safety under subscription-only (${bad.gate}: ${bad.status}); safety beats pin, the pin is rejected and selection proceeds from rows`;
+    selected = null;
   }
   if (!selected) selected = candidates.find((c) => c.passes) ?? null;
   const passing = candidates.filter((c) => c.passes && c !== selected);

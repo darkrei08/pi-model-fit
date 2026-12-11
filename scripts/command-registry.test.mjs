@@ -68,11 +68,14 @@ test("resolveCommand prefers the longest (two-word) match", () => {
   assert.match(groupHint(["models"]), /models list/);
 });
 
-test("help lists every command and marks deferred ones", () => {
-  const help = formatHelp();
+test("help lists every command in advanced mode and marks deferred ones; default shows six primaries only", () => {
+  const help = formatHelp({ advanced: true });
   for (const c of COMMANDS) assert.ok(help.includes(c.name), c.name);
   assert.match(help, /restore.*\(deferred\)/);
   assert.match(help, /routes apply.*writes only with --apply/);
+  const primaryOnly = formatHelp();
+  assert.doesNotMatch(primaryOnly, /^  quota\s/m);
+  assert.match(primaryOnly, /Primary commands:/);
 });
 
 test("completions for every shell are generated from the registry", () => {
@@ -202,6 +205,70 @@ test("models compare returns both rows as one JSON document", async () => {
   const parsed = JSON.parse(c.out.join(""));
   assert.equal(parsed.a.context, "1M");
   assert.equal(parsed.b.context, "2M");
+});
+
+test("bare report resolves to report latest (CMIAR-13 primary six)", async () => {
+  assert.equal(resolveCommand(["report"]).command.name, "report latest");
+  assert.equal(resolveCommand(["report"]).consumed, 1);
+  assert.equal(resolveCommand(["report", "latest"]).command.name, "report latest");
+  assert.equal(resolveCommand(["report", "latest"]).consumed, 2);
+  // Resolver still maps the bare alias; the handler rejects unknown tails (exit 2 below).
+  assert.equal(resolveCommand(["report", "bogus"]).command.name, "report latest");
+  assert.match(groupHint(["report"]), /report latest/);
+  const dir = mkdtempSync(join(tmpdir(), "mf-report-tail-"));
+  try {
+    writeFileSync(join(dir, "2026-01-01.md"), "ok\n");
+    for (const [args, needle] of [[["bogus"], /unknown subcommand bogus/], [["--diff", "models"], /unsupported flag --diff/], [["--diff=models"], /unsupported flag --diff/]]) {
+      const c = collector();
+      assert.equal(await runCommand({ command: byName("report latest"), args, deps: { ...c.deps, reportsDir: dir } }), 2, args.join(" "));
+      assert.match(c.err.join(""), needle);
+      assert.equal(c.out.join(""), "");
+    }
+    const ok = collector();
+    assert.equal(await runCommand({ command: byName("report latest"), args: [], deps: { ...ok.deps, reportsDir: dir } }), 0);
+    assert.equal(ok.out.join(""), "ok\n");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("status --view quota/routes/candidates/usage compose over existing delegates; unknown view exits 2", async () => {
+  const docs = {
+    "quota.mjs": { capturedAt: "2026-12-11", domains: { "openai-codex": { plan: "plus", kind: "opaque", accounts: 2, chokepoint: false } }, roles: [{ role: "developer", domain: "openai-codex", model: "gpt-x", allowance: { kind: "opaque", monthlyUsd: null } }] },
+    "agent-routing.mjs": { routingMode: "saved", unmapped: [], rows: [{ agent: "a1", role: "developer", status: "match", projected: { model: "gpt-x:high" }, gentle: { model: "gpt-x:high" } }] },
+    "matrix.mjs": { capturedAt: "2026-12-11", speedCapturedAt: null, evidence: "e", rows: [{ role: "developer", route: "cliproxyapi/gpt-x", effort: "high", domain: "openai-codex", plan: "plus" }] },
+    "usage.mjs": { days: 30, entries: 42, routes: [{}], domains: { "openai-codex": {} }, planFit: [{ domain: "openai-codex", plan: "plus", kind: "opaque", cell5h: "1M tok / opaque", cellWeek: "2M tok / opaque" }] },
+  };
+  const execImpl = (_file, argv) => {
+    const script = argv.find((a) => docs[a.split("/").at(-1)] !== undefined)?.split("/").at(-1);
+    assert.ok(script, `unexpected delegate ${argv.join(" ")}`);
+    return { stdout: JSON.stringify(docs[script]) };
+  };
+  for (const view of ["quota", "routes", "candidates", "usage"]) {
+    const c = collector();
+    assert.equal(await runCommand({ command: byName("status"), args: ["--view", view], json: true, deps: { ...c.deps, execImpl } }), 0, view);
+    const doc = JSON.parse(c.out.join(""));
+    if (view === "quota") assert.equal(doc.capturedAt, "2026-12-11");
+    if (view === "candidates") assert.equal(doc.rows[0].route, "cliproxyapi/gpt-x");
+    if (view === "usage") assert.equal(doc.entries, 42);
+  }
+  const bad = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "nope"], deps: { ...bad.deps, execImpl } }), 2);
+  assert.match(bad.err.join(""), /unknown --view nope/);
+  for (const args of [["--view"], ["--view="], ["--view", "--json"]]) {
+    const c = collector();
+    assert.equal(await runCommand({ command: byName("status"), args, deps: { ...c.deps, execImpl } }), 2, args.join(" "));
+    assert.match(c.err.join(""), /--view requires a value/);
+    assert.equal(c.out.join(""), "");
+  }
+  // Text mode renders the view header; delegate failure propagates its exit code.
+  const txt = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "quota"], deps: { ...txt.deps, execImpl } }), 0);
+  assert.match(txt.out.join(""), /status quota: capturedAt=2026-12-11/);
+  const failing = (f, a) => { const e = new Error("boom"); e.status = 3; throw e; };
+  const dc = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "quota"], deps: { ...dc.deps, execImpl: failing } }), 3);
+  assert.match(dc.err.join(""), /delegate quota\.mjs failed/);
+  const noSnapshot = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...noSnapshot.deps, getSnapshot: fakeSnapshot } }), 0);
 });
 
 test("status composes inventory counts and the preflight summary", async () => {
