@@ -291,3 +291,63 @@ functional execution, as in wave 1. Snippets not reproduced.
   leaves them unproven/unavailable).
 - Push, merge, tag, stash, reset or clean on any clone; config edits (none needed,
   so no backups taken).
+## APPENDIX — #33 close-out audit, 2026-12-11
+
+Date: 2026-12-11 (fresh probes 2026-12-11T01:06Z–01:07Z)
+Ticket: `darkrei08/pi-model-fit#33` — "Audit: vekexasia extension updates and MCP server health"
+Scope: close-out mapping of issue #33's 5 checkboxes against the rollout appendix above,
+plus fresh bounded read-only probes. No fetch, switch, pull, install, config edit or
+secret read was performed in this audit; no host state was changed.
+
+### Fresh probe evidence (2026-12-11)
+
+- Reference clones (HEAD / branch / dirty count only; no `fetch`, so ahead/behind is vs the
+  cached remote-tracking ref):
+  - `pi-extensible-workflows`: `/root/git/ref/vekexasia/pi-extensible-workflows`,
+    branch `main`, HEAD `a8c3e73`, dirty count 0, 0 ahead / 0 behind vs cached `origin/main`.
+  - `dotenv`: `/root/git/ref/vekexasia/dotenv`, branch `master`, HEAD `a7f9785`,
+    dirty count 0, 0 ahead / 0 behind vs cached `origin/master`.
+  - `pi-ext-roles` at the issue's path `/root/git/ref/vekexasia/pi-ext-roles`: **absent**.
+    The roles-like clone found by search is `/root/git/fork/vekexasia/pi-ext-roles`
+    (remotes: fork `origin`, `upstream` = `vekexasia/pi-ext-roles`): branch `main`,
+    HEAD `ee7d7a9`, **dirty count 2** (1 modified, 1 untracked), 10 behind vs cached
+    fork `origin/main`. This is not the issue's reference path and is not treated as it.
+- Upstream (read-only `gh api` + `npm view`): `pi-extensible-workflows` HEAD `a8c3e73`
+  (2026-11-16), tag `v6.4.0`, npm latest `6.4.0`; `pi-ext-roles` HEAD `a7ab192`
+  (2026-10-15), tag `v0.2.1`, npm latest `0.2.1`; `dotenv` HEAD `a7f9785` (2026-12-10),
+  no tags. Installed (`npm --prefix /root/.pi/agent/npm ls --depth=0`):
+  `pi-extensible-workflows@6.4.0`, `@piewf/pi-ext-roles@0.2.1` — both equal npm latest.
+- Doctor: `timeout 240 node scripts/model-fit.mjs doctor --json` exit 0, verdict
+  `partial` — "partial research is possible (down: cdp)"; states
+  `{crawl: up, cdp: down, browser: up}`. Layer states otherwise match the 2026-12-10 run
+  above (`firecrawl-mcp`/`browseros-neo` MCP HTTP 200 handshake answered, `crawl4ai` up /
+  capability `unproven`, `scrape01` up / `usable`, `lightpanda-cdp` down `ECONNREFUSED`
+  with `container-lightpanda` not present in `docker ps`, `playwright-chromium` down /
+  `unavailable` with its container likewise absent). No credential-shaped values appeared.
+- Step-4 curls (reachability only): `http://127.0.0.1:3010/mcp` HTTP 405;
+  `http://127.0.0.1:9010/mcp` HTTP 406. `codegraph --help` answered (57 lines);
+  `.codegraph/` absent in this worktree.
+
+### Checkbox mapping (DONE = checkbox fully executed as written)
+
+| # | Checkbox | Verdict | Evidence / already-done sub-evidence | Skipped remainder and reason |
+|---|---|---|---|---|
+| 1 | Preserve state and inspect changes before syncing (incl. `fetch`, `log HEAD..origin/<branch>`, `diff --stat`, `npm ls`); stop on dirty/divergent; record pre-update HEADs outside the task | **SKIPPED** | Bounded substitute DONE 2026-12-11: HEAD/branch/dirty counts above; workflows and dotenv ref clones clean (0) at upstream HEAD; `npm ls` re-run (6.4.0 / 0.2.1). The full step-1 script was NOT RUN in the base rollout (quoted above, not executed). | Full script (fetch + ahead/behind + diffstat, HEADs preserved outside the task) not executed — this audit is read-only and performs no fetch. Blocker: issue-path `pi-ext-roles` clone absent; the fork clone found instead is **dirty (2 entries)**, which trips step 1's own stop condition. |
+| 2 | Review breaking changes and rollback before updating (fetched diffs vs local config, package/lock/changelog consistency, documented migrations, tested restore) | **SKIPPED** | Release-metadata review DONE in the base file: 6.4.0 startup-notice removal + `changelog-state.json` no longer read/written, `worktreeSetup` side effects, Pi 1.5.2/minimatch 11; 6.3.0 TUI migration; pi-ext-roles 0.2.1 has no Release object and no `CHANGELOG.md` at HEAD; dotenv movement is the two commits `d22683b`, `a7f9785`. | Fetched-diff review against local config, lockfile-level consistency beyond version equality, and any tested restore/rollback procedure: NOT RUN. No rollback evidence exists to close this checkbox. |
+| 3 | Fast-forward only after clean trees and intended branches (`pull --ff-only` on the three clones; no runtime npm upgrade) | **SKIPPED** | No-op outcome for two clones as of 2026-12-11: workflows ref HEAD `a8c3e73` and dotenv ref HEAD `a7f9785` already equal the `gh api` upstream HEADs, clean, on `main`/`master`. Installed runtime already at npm latest (above), so no npm upgrade is justified. | No `switch`/`pull --ff-only` executed (read-only audit; not authorized here). Blocked for roles: issue path absent and the fork clone is dirty (2) and 10 behind cached fork `origin/main` — fast-forwarding it would violate the step's fail-closed precondition. Operator must preserve the dirty fork changes and resolve which clone is the intended reference clone. |
+| 4 | Diagnose limited MCP services (curl 3010/9010, `codegraph --help`, `test -d .codegraph`; inspect Firecrawl credential/entitlement privately; restore Alexandria only if required; test ordinary search; select indexing command from installed help) | **SKIPPED** | Diagnostic sub-evidence DONE, fresh and in base: curls HTTP 405 (3010) / 406 (9010) on 2026-12-11; doctor MCP handshakes HTTP 200 for both endpoints; `codegraph --help` answered; `.codegraph` absent. | Private Firecrawl credential/entitlement inspection, Alexandria restore decision, ordinary-search test, and indexing-command selection/creation: NOT RUN. Infra reason: `cdp` state is down (`lightpanda-cdp` `ECONNREFUSED`, container absent; Playwright Chromium down/unavailable, container absent), so CDP-dependent checks cannot pass today; doctor proves handshake only, not functional search. |
+| 5 | Verify end-to-end and record evidence (bounded Context7 `query_docs`, ordinary Firecrawl search, post-index Codegraph query, Engram `mem_doctor`, read-only BrowserOS check; reconcile servers, timestamps/latencies; validate migrated workflows/roles, builds, rollback) | **SKIPPED** | Context7 sub-item DONE 2026-12-10 (base file): resolved `/earendil-works/pi`, one `query_docs` call succeeded end-to-end. Fresh partial evidence 2026-12-11: doctor exit 0 with the layer table above; curl reachability recorded with codes. | Remainder NOT RUN: ordinary Firecrawl search (doctor capability `not-checked`), Codegraph project query (`.codegraph` absent; indexing syntax never selected from help), Engram `mem_doctor` rerun, BrowserOS read-only check beyond handshake/curl, discovery reconciliation, and migrated workflow/role + build + rollback validation. Reasons: `.codegraph` absent and `cdp` infra down block the Codegraph/CDP parts; the rest were outside this audit's bounded read-only scope. `crawl4ai` capability also remains `unproven` (token env name unset in doctor environment; no value read). |
+
+### Close-out verdict (2026-12-11)
+
+Not all steps are done. Checkbox verdicts: 1 SKIPPED, 2 SKIPPED, 3 SKIPPED, 4 SKIPPED,
+5 SKIPPED — each with the completed sub-evidence listed in the table (bounded clone
+inspection, release-metadata review, doctor + curl diagnostics, Context7 call).
+Exact blockers: (a) dirty clone — `/root/git/fork/vekexasia/pi-ext-roles` has 2 dirty
+entries and the issue-path reference clone is absent, tripping steps 1/3 stop conditions;
+(b) cdp infra down — Lightpanda and Playwright containers absent, `ECONNREFUSED`, CDP
+capability unprovable; (c) `.codegraph/` absent, so no post-index Codegraph query.
+Runtime installs need no upgrade (6.4.0 / 0.2.1 already equal npm latest and upstream tags).
+#33 stays OPEN as operator rollout: preserve the dirty fork changes, run full step 1
+(fetch included), review steps 2–3 against local config with a tested restore, resolve the
+intended roles clone path, and complete step 5's remainder before closing.
