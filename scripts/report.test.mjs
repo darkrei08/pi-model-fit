@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -306,5 +306,131 @@ test("report writes the default report inside the user reports dir, not the pack
     assert.equal(packageOriginal ? readFileSync(packageExpected).equals(packageOriginal) : !existsSync(packageExpected), true, "the package reports/ directory must stay untouched");
   } finally {
     rmSync(reportsDir, { recursive: true, force: true });
+  }
+});
+
+test("report freezes live inputs and --from-evidence replays byte-identically offline", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-replay-"));
+  const agentDir = join(dir, "agent");
+  const rolesDir = join(agentDir, "pi-ext-roles", "roles");
+  const binDir = join(dir, "bin");
+  const reportsDir = join(dir, "reports");
+  const output = join(reportsDir, "original.md");
+  const replayOutput = join(reportsDir, "replay.md");
+  try {
+    mkdirSync(rolesDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    mkdirSync(reportsDir, { recursive: true });
+    writeFileSync(join(rolesDir, "reviewer.md"), "---\nmodel: cliproxyapi/gpt-6-sol\n---\n");
+    writeFileSync(join(rolesDir, "developer.md"), "---\nmodel: cliproxyapi/go/deepseek-v4.1-flash\n---\n");
+    writeFileSync(join(agentDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: { "reviewer-model": "cliproxyapi/gpt-6-sol" } }));
+    writeFileSync(join(agentDir, ".gga"), 'PROVIDER="kilo:reviewer-model"\n');
+    writeFileSync(join(agentDir, "pi-ha-role-groups.json"), JSON.stringify({ roleGroups: { reviewer: "review", developer: "development" } }));
+    const haPath = join(dir, "ha.json");
+    writeFileSync(haPath, JSON.stringify({
+      groups: {
+        review: { entries: [{ id: "cliproxyapi/gpt-6-sol" }] },
+        development: { entries: [{ id: "cliproxyapi/go/deepseek-v4.1-flash" }] },
+      },
+    }));
+    writeFileSync(join(binDir, "pi"), [
+      "#!/usr/bin/env bash",
+      "cat <<'OUT'",
+      "provider model context max-out thinking images",
+      "cliproxyapi gpt-6-sol 1000000 64000 yes no",
+      "cliproxyapi go/deepseek-v4.1-flash 1000000 64000 yes no",
+      "OUT",
+    ].join("\n"));
+    chmodSync(join(binDir, "pi"), 0o755);
+    writeFileSync(join(binDir, "kilo"), [
+      "#!/usr/bin/env bash",
+      "[ \"$1\" = \"--list-models\" ] || exit 2",
+      "cat <<'OUT'",
+      "provider model context max-out thinking images",
+      "cliproxyapi gpt-6-sol 1000000 64000 yes no",
+      "OUT",
+    ].join("\n"));
+    chmodSync(join(binDir, "kilo"), 0o755);
+    const liveEnv = {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH}`,
+      PI_CODING_AGENT_DIR: agentDir,
+      PI_MODEL_PREFLIGHT_HA_CONFIG: haPath,
+      PI_MODEL_PREFLIGHT_CACHE: join(dir, "preflight.json"),
+      PI_MODEL_FIT_REPORTS_DIR: reportsDir,
+      GGA_PROVIDER: "",
+    };
+    const live = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--out", output], {
+      encoding: "utf8", timeout: 180_000, env: liveEnv,
+    });
+    assert.equal(live.status, 0, live.stderr || live.stdout);
+    const inputsDir = join(reportsDir, `inputs-${new Date().toISOString().slice(0, 10)}`);
+    for (const name of ["metadata.json", "snapshot.json", "catalogs.json", "preflight-cache.json"]) {
+      assert.equal(existsSync(join(inputsDir, name)), true, `frozen input ${name} must exist`);
+    }
+    const original = readFileSync(output);
+    // Sabotage every live input: empty PATH bin, empty pi dir, no preflight
+    // cache, different GGA override. Replay must still match byte-for-byte,
+    // which proves no live probe, fetch, or bridge call fed the report.
+    const emptyBin = join(dir, "empty-bin");
+    const emptyAgent = join(dir, "empty-agent");
+    mkdirSync(emptyBin, { recursive: true });
+    mkdirSync(emptyAgent, { recursive: true });
+    const replay = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--from-evidence", inputsDir, "--out", replayOutput], {
+      encoding: "utf8", timeout: 180_000,
+      env: {
+        ...process.env,
+        PATH: emptyBin,
+        PI_CODING_AGENT_DIR: emptyAgent,
+        PI_MODEL_PREFLIGHT_HA_CONFIG: join(dir, "missing-ha.json"),
+        PI_MODEL_PREFLIGHT_CACHE: join(dir, "missing-preflight.json"),
+        PI_MODEL_FIT_REPORTS_DIR: reportsDir,
+        GGA_PROVIDER: "kilo:bogus/model",
+      },
+    });
+    assert.equal(replay.status, 0, replay.stderr || replay.stdout);
+    assert.equal(readFileSync(replayOutput).equals(original), true, "frozen replay must be byte-identical to the snapshot-fed original");
+    // A second live run the same day must not overwrite the first snapshot.
+    const secondOutput = join(reportsDir, "second.md");
+    const second = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--out", secondOutput], {
+      encoding: "utf8", timeout: 180_000, env: liveEnv,
+    });
+    assert.equal(second.status, 0, second.stderr || second.stdout);
+    const inputsDirs = readdirSync(reportsDir).filter((name) => name.startsWith("inputs-")).sort();
+    assert.ok(inputsDirs.length >= 2, `second same-day run must freeze beside the first, got: ${inputsDirs.join(", ")}`);
+    assert.equal(existsSync(join(inputsDir, "snapshot.json")), true, "first frozen snapshot must survive the second run");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("report --from-evidence fails closed when the evidence dir is missing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-model-fit-noevidence-"));
+  const output = join(dir, "report.md");
+  try {
+    const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--from-evidence", join(dir, "inputs-2099-01-01"), "--out", output], {
+      encoding: "utf8", timeout: 180_000,
+    });
+    assert.notEqual(result.status, 0, "missing evidence must fail closed");
+    assert.match(result.stderr, /--from-evidence.*missing metadata\.json.*cannot replay offline/);
+    assert.equal(existsSync(output), false);
+    const incompleteDir = join(dir, "inputs-incomplete");
+    mkdirSync(incompleteDir, { recursive: true });
+    writeFileSync(join(incompleteDir, "metadata.json"), JSON.stringify({ dateStr: "2099-01-01" }));
+    writeFileSync(join(incompleteDir, "snapshot.json"), "{}");
+    writeFileSync(join(incompleteDir, "catalogs.json"), "{}");
+    const incomplete = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--from-evidence", incompleteDir, "--out", output], {
+      encoding: "utf8", timeout: 180_000,
+    });
+    assert.notEqual(incomplete.status, 0, "incomplete evidence must fail closed");
+    assert.match(incomplete.stderr, /metadata\.json lacks dateStr\/timestamp\/nodeVersion/);
+    assert.equal(existsSync(output), false);
+    const bare = spawnSync(process.execPath, [join(repoRoot, "scripts", "report.mjs"), "--from-evidence"], {
+      encoding: "utf8", timeout: 180_000,
+    });
+    assert.notEqual(bare.status, 0, "--from-evidence without a directory must fail closed, not run live");
+    assert.match(bare.stderr, /--from-evidence.*missing evidence directory argument/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

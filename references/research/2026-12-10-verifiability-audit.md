@@ -264,3 +264,132 @@ The refresh itself was **not run** in this docs-only audit.
    committed report is the record and the site is the reproducible artifact.
 5. Reconcile the `*.rs` discrepancy (A2): either the live hook output came
    from an unexamined profile — name it — or correct the recorded list.
+
+## F. Appendix — wave 2 implementation evidence (2026-12-11)
+
+Wave 1 inventory file (`2026-12-10-verifiability-inventory.md`) was absent from
+the `cbef7d8` base, so the census was re-derived on this host with the same
+command shape: `find /root/git /root/.herdr/worktrees -maxdepth 4 -name .gga`
+gave 74 entries (38 files + 36 symlinks), 27 of them dangling, plus
+`/root/.gga` dangling — 28 repairs in total. Baseline test count: 421.
+
+### F1. Host GGA config: `*.rs` added (LEG A1)
+
+- Backup: `/root/.config/gga/config.bak-pre-rs-20261210` (`cp -p`, mode 644
+  preserved, `cmp` identical to the pre-edit file).
+- Exactly one line changed; no other setting touched:
+
+```diff
+-FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go"
++FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs"
+```
+
+- Verified after the edit: `gga config` shows
+  `FILE_PATTERNS: *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs`
+  (`TIMEOUT: 900s`, provider unchanged). This closes criterion 2 of section C
+  for the global profile only; the per-repo `*` profile already covered `.rs`
+  wherever its link resolved.
+
+### F2. Dangling `.gga` symlink repairs (LEG A2)
+
+Every dangling link pointed at a removed `dotenv` tree
+(`../dotenv/...`, `../../pi.dev/dotenv/...`, `/root/git/personale/dotenv/.gga`).
+The canonical profile is
+`/root/git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga`
+(`FILE_PATTERNS="*"`, exists). Each link was repointed to that target with a
+relative path computed from the link's own directory — the same style as the
+already-working `pi-product-engineering` link
+(`../pi-dotenv/agents/gga-pi/profiles/reviewer.gga`); `/root/.gga` kept its
+previous absolute style. Before/after `ls -la` + `readlink` + `test -e`
+evidence was recorded per link during the repair (28/28 `RESOLVES` after).
+No link was removed: a valid target existed for every one. Only the link
+itself was touched in each checkout; the repairs are uncommitted
+working-tree changes in those repositories (including the `pi-model-fit`
+main checkout) for their owners to commit — this ticket commits nothing
+outside its own worktree.
+
+| Link | New target | Pre-commit hook in common dir |
+|---|---|---|
+| `/root/.herdr/worktrees/apt-basilicata-osservatorio-automation/docs-archify-readme/.gga` | `../../../../git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/.herdr/worktrees/pi-ext-roles/archify-readme/.gga` | `../../../../git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/.herdr/worktrees/setup-ai/graphify-windows/.gga` | `../../../../git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/.herdr/worktrees/setup-ai/worktree-dev/.gga` | `../../../../git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/fork/Willxup/cpa-usage-keeper/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/fork/micio86dev/Engineering-Excellence/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/fork/microsoft/SkillOpt/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/fork/vekexasia/pi-ext-roles/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/fork/vekexasia/pi-extensible-workflows/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-automation/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-backend-lerd/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-backend/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-frontend-echarts/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-frontend-readme/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio-frontend/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/apt-basilicata-osservatorio/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/apt/cron-albo-pretorio/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/cliproxy/cliproxy-stack/.gga` | `../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/data-research-stack/.gga` | `../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/github-starred-portfolio/.gga` | `../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | ABSENT |
+| `/root/git/personale/media-distillation-toolkit/.gga` | `../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/pi.dev/pi-data-search/.gga` | `../pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/pi.dev/pi-herdr-orchestration/.gga` | `../pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/pi.dev/pi-model-fit/.gga` | `../pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/polform/.gga` | `../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/git/personale/realme-GT-Master-edition-RMX3363GDPR_11_F.18_2024062021490080/.gga` | `../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | ABSENT |
+| `/root/git/ref/HKUDS/CLI-Anything/.gga` | `../../../personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | PRESENT |
+| `/root/.gga` | `/root/git/personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` | n/a (not a repo) |
+
+After: the same census recounts 36/36 symlinks resolving, 0 dangling, and
+`/root/.gga` resolves. The two `ABSENT` hooks
+(`github-starred-portfolio`, `realme-GT-Master-edition-...`) are noted, not
+fixed: installing hooks was outside LEG A.
+
+### F3. Frozen-input replay for `report.mjs` (LEG B)
+
+- A live run now freezes everything it consumed into
+  `<userReportsDir>/inputs-<date>/` (mode 0700/0600; holds local paths and
+  provider names, never credential values; freezing fails closed — the
+  report is refused before its target is touched if the snapshot cannot be
+  written; a second live run on the same day lands in a timestamped sibling
+  `inputs-<date>-<HHMMSS>` instead of overwriting the first snapshot):
+  `metadata.json` (date, timestamp, node version),
+  `snapshot.json` (raw inventory, preflight payload, plan detection, bridge
+  listing, GGA provider override/metadata, role-group map, merged history,
+  threshold policy, source/parameter/provider registries, weekly-refresh
+  outcome), `catalogs.json` (the fetched public catalog payloads), and
+  `preflight-cache.json` (verbatim copy of the preflight cache file when
+  present). The weekly-refresh path gets this for free because it runs
+  `report.mjs`; the inputs land in the host user reports dir, not in the
+  repository, so the weekly evidence commit is unchanged.
+- `node scripts/report.mjs --from-evidence <inputs-dir>` regenerates the
+  report offline from those files only: no `pi --list-models` probe, no
+  catalog fetch, no plan endpoint, no bridge `--list-models`, injected clock
+  and node version from `metadata.json`. A missing or incomplete evidence
+  dir fails closed (exit 1, `missing metadata.json ... cannot replay
+  offline`) before anything is written. Default live behavior is unchanged
+  apart from the additional snapshot write.
+- Size note: `catalogs.json` dominates (about 19 MB on this host today,
+  mostly the LiteLLM payload). It is host-local evidence under the user
+  reports dir, never committed by weekly-refresh.
+
+### F4. Verification (this worktree, baseline `cbef7d8`)
+
+- `npm test`: 423 pass, 0 fail (421 baseline + 2 new replay tests in
+  `scripts/report.test.mjs`: frozen replay byte-identical to the
+  snapshot-fed original with every live input sabotaged — empty PATH bin,
+  empty pi dir, missing preflight cache, different `GGA_PROVIDER` — and
+  missing-evidence fail-closed). One earlier full-file run hit a 180 s
+  spawn timeout in the pre-existing live default-report test under host
+  load; isolated rerun passed in 7.8 s and the full suite then passed.
+- `npm run package:check`: exit 0 (`package metadata check passed`).
+- `gga config`: `*.rs` present in `FILE_PATTERNS` (F1).
+- Symlink census recount: 36/36 resolving, 0 dangling, `/root/.gga` resolves (F2).
+
+NOT RUN: a live GGA review pass on this change (property of the commit
+hook event at commit time, subject to the outage protocol); a live
+`scripts/weekly-refresh.mjs` run; replay of a real host inputs dir (proof
+above is the hermetic fixture test); GitHub Pages deployment. Residuals
+unchanged by wave 2: `*.test.mjs` exclusion and the `.json`/`.yml` pattern
+gap in the global profile (section A4/E2), and hook absence in
+`pi-extensible-workflows` main checkout (E3, outside LEG A; its fork
+checkout's link and hook are recorded in the F2 table).
