@@ -736,3 +736,225 @@ difference stays visible rather than absorbed into one number.
   No authenticated endpoint was contacted and no health-probe was
   run. Secrets: none read, printed, or committed; only config
   paths, pattern lists, and counts appear above.
+
+## I. Appendix — final host completion (2026-12-11)
+
+Final completion wave for ticket #20 (brief baseline: `dev`, 448 tests).
+The operator authorized completing tracked `.gga` edits in his own
+repos/clones this wave: backups first, verify after each step, no
+commits in host repositories (working-tree edits below are left for
+their owners), except the upstream ref clone skip in I3. This appendix
+is the only repository change. Host census had drifted slightly since
+appendix H (census A 75 -> 76 entries before this wave, one new
+`cron-alloggiati-web/docs-archify-readme` herdr worktree sharing the
+cron common dir); before/after counts below use this wave's own
+pre-repair recount as the baseline, with appendix H quoted for
+comparison where it differs.
+
+### I1. Hookless census-A roots: installs and one skip
+
+Mechanism (as in H2): `init-repo.sh` from pi-dotenv, read in full.
+Backups first per root (`cp -a <root>/.gga
+<root>/.gga.bak-pre-final-20261210`). `--replace` used only where a
+blocker was proven (see apt-dati-errati bridge below).
+
+| Root | Tree state before | Action | Verified after |
+|---|---|---|---|
+| `/root/git/personale/apt/apt-dati-errati` | Not a repo root: `git rev-parse --show-toplevel` = `/root/git` (meta-repo, `.gitignore` `/*/`; status clean). No `/root/git/.gga`, no hook in `/root/git/.git/hooks` | DONE at toplevel `/root/git`: nested `.gga` backed up to `.bak-pre-final-20261210`; first installer run (no `--replace`, arg = apt-dati-errati) created resolving `/root/git/.gga` symlink then exited 2 at the bridge link — `/root/git/agents/gga-pi` was a pre-existing DANGLING symlink to the removed `../personale/pi.dev/dotenv/agents/gga-pi`. Second run with `--replace` (blocker proven by the exit-2 evidence) backed that link up to `agents/gga-pi.local`, relinked it to `../personale/pi.dev/pi-dotenv/agents/gga-pi`, installed the hook. Exit 0 | Hook `/root/git/.git/hooks/pre-commit` executable (`-rwxr-xr-x`, 265 bytes, bridge form); `/root/git/.gga -> personale/pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` resolves; `gga config` in `/root/git`: `Project: .gga`, `FILE_PATTERNS: *`. Meta-repo status after: only `?? .gga` (agents/ is ignored) |
+| `/root/git/personale/apt/cron-alloggiati-web` | DIRTY in tracked files beyond `.gga` (`M backend, cli, contracts/{errors.md,openapi.json,validate.py}, contracts/schemas/job-state.schema.json, docs/.../13-vector-search.md, frontend, infra, worker`, plus one untracked wayfinder doc) | SKIPPED as installer target (ticket rule: dirty tracked tree beyond `.gga`) | Its `.gga` file was not touched; hook now present anyway via the shared common dir (next row). Status after unchanged (same dirty list) |
+| `/root/git/personale/apt/cron-alloggiati-web-u2` | Clean; worktree sharing `cron-alloggiati-web`'s common dir; tracked `.gga` file resolving, patterns already cover `.mjs`/`.md`/`.rs` | DONE: backup sibling made, then `init-repo.sh --replace` (inventory/H2 prove the tracked file `.gga` is the blocker for the installer). Installer backed the displaced file up to `.gga.local` itself | `.gga -> ../../pi.dev/pi-dotenv/agents/gga-pi/profiles/reviewer.gga` resolves; hook `/root/git/personale/apt/cron-alloggiati-web/.git/hooks/pre-commit` executable (265 bytes) — covers the main checkout and the `docs-archify-readme` herdr worktree (same common dir) too; `gga config` in `-u2`: `*`. Status after: ` T .gga`, `?? .gga.bak-pre-final-20261210`, `?? .gga.local`, `?? agents/` |
+
+### I2. `pi-extensible-workflows` main checkout
+
+| Root | Tree state before | Action | Verified after |
+|---|---|---|---|
+| `/root/git/personale/pi.dev/pi-extensible-workflows` | Clean; no `.gga`, no hook (E3 residual) | DONE: `init-repo.sh <root>` (no `--replace` needed; nothing to back up) — created `.gga` symlink in the same relative style as the repaired siblings, untracked `agents/gga-pi` bridge symlink, and the hook via `gga install` + bridge rewrite. Exit 0 | `.gga -> ../pi-dotenv/agents/gga-pi/profiles/reviewer.gga` resolves; hook executable (265 bytes); `gga config`: `Project: .gga`, `FILE_PATTERNS: *`, canonical excludes. Status after: `?? .gga`, `?? agents/` |
+
+### I3. Local `.gga` files lacking `*.rs`: widen by appending `*.rs`
+
+Rule applied per file: backup `cp -a .gga .gga.bak-pre-rs-20261210`
+first, edit only where `git status --porcelain -- .gga` was empty,
+preserve format/quoting exactly (only the last non-comment quoted
+`FILE_PATTERNS="..."` line gains `,*.rs`; a diff check against the
+backup confirmed exactly one line changed per file). No commits made
+in any of these repositories; each edited file shows `M .gga` in its
+worktree status for its owner. 22/23 files done:
+
+- DONE `*.rs` appended (17 global-copy files in herdr
+  `pi-herdr-orchestration` worktrees): `archify-readme`, `dev`,
+  `docs-archify-readme`, `eahg-01`, `eahg-02`, `eahg-05`,
+  `release-1.10.0`, `ticket-241-args-guard`, `ticket-242-review-scope`,
+  `ticket-243-execution-graph-observability`, `ticket-244-repo-memory`,
+  `ticket-245-supervision-attach`, `ticket-246-live-visibility`,
+  `ticket-247-run-history`, `ticket-260-test-changed`,
+  `ticket-261-withworktree-capability`, `worktree-dev` — each
+  `*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go` ->
+  `*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs`
+  (all under `/root/.herdr/worktrees/pi-herdr-orchestration/`).
+- DONE `*.rs` appended (2 YAML/Node files, same herdr tree):
+  `master-orchestration-reconciliation`, `worktree-calm-cloud-51c9` —
+  `*.mjs,*.md,*.yaml,*.yml` -> `*.mjs,*.md,*.yaml,*.yml,*.rs`.
+- DONE `*.rs` appended: `/root/git/personale/apt/apt-dati-errati`
+  (nested ignored file; `*.ts,*.tsx,*.js,*.jsx` ->
+  `*.ts,*.tsx,*.js,*.jsx,*.rs`; status for the file empty before and
+  after because the meta-repo ignores it — see I5 residual).
+- SKIPPED: `/root/git/ref/router-for-me/CLIProxyAPI` — upstream
+  ref clone (read-only reference): no hook/profile edit, by ticket
+  rule. Also independently ineligible: its `.gga` is untracked
+  (`?? .gga`), so the clean-for-file rule fails too. Its effective
+  patterns stay `*.ts,*.tsx,*.js,*.jsx` (I5).
+
+### I4. setup-ai worktrees missing `.md`: widened (`*.md`, `*.rs`)
+
+Both effective profiles are local tracked files, clean for `.gga`
+before the edit, so the I3 rules apply (backup
+`.gga.bak-pre-rs-20261210` per file, quoted line only):
+
+| Root | Before | After | Status after |
+|---|---|---|---|
+| `/root/.herdr/worktrees/setup-ai/directives` | `*.sh,*.ps1,*.mjs,*.js` | `*.sh,*.ps1,*.mjs,*.js,*.md,*.rs` | `M .gga` |
+| `/root/.herdr/worktrees/setup-ai/worktree-issue` | `*.sh,*.ps1,*.mjs,*.js` | `*.sh,*.ps1,*.mjs,*.js,*.md,*.rs` | `M .gga` |
+
+Spot-check after (`gga config` in `setup-ai/directives`):
+`FILE_PATTERNS: *.sh,*.ps1,*.mjs,*.js,*.md,*.rs`,
+`EXCLUDE_PATTERNS: logs/*,*.log,*.jsonl` (unchanged).
+
+### I5. Effective-coverage recount after repairs (census A+B)
+
+Same methodology as H3 (last non-comment assignment in the resolved
+`.gga`, per-key fallback to the global config, `*` covers all,
+hook = executable `pre-commit` in the git common dir or
+`core.hooksPath`). Recount script used for both the before and
+after runs (`/tmp/recount.py` on this host; logic quoted here so
+the numbers are reproducible):
+
+```python
+# census A: find /root/git /root/.herdr/worktrees -maxdepth 4 -name .gga
+# census B: find ... -maxdepth 4 -name .git (roots; .gga read if present)
+# per root: effective FILE_PATTERNS/EXCLUDE_PATTERNS = last non-comment
+# assignment in resolved .gga, fallback per missing key to global
+# /root/.config/gga/config; absent/dangling .gga -> global entirely.
+# covers(ext): '*' in patterns or '*.ext' in patterns.
+# test_mjs: .mjs covered and EXCLUDE_PATTERNS contains none of
+#   *.test.mjs, *.spec.mjs, *.test.*, *.spec.*
+# hook: core.hooksPath/pre-commit if set, else
+#   <git-common-dir>/hooks/pre-commit, file + executable.
+```
+
+Before -> after (this wave's pre-repair recount -> post-repair):
+
+| Census | n before -> after | mjs | md | rs | test_mjs | hook |
+|---|---|---|---|---|---|---|
+| A (`.gga` roots) | 76 -> 78 | 74 -> 76 | 72 -> 76 | 53 -> 77 | 42 -> 45 | 72 -> 78 |
+| B (`.git` roots) | 166 -> 168 | 165 -> 167 | 163 -> 167 | 144 -> 167 | 42 -> 45 | 122 -> 129 |
+
+Denominator notes: census A +2 entries are the `.gga` files this wave
+created at real repo roots (`/root/git/.gga`,
+`pi.dev/pi-extensible-workflows/.gga`, both `*` tier with hook);
+`-u2` converted file->symlink without changing the count. Census B
+drift (+2) is host worktree churn during the wave (new herdr
+worktree roots appearing between recounts), not edits made here.
+Post-repair census-A tiers:
+
+```
+mjs=76 md=76 rs=77 test_mjs=45 hook=78   (n=78, 0 dangling, 39/39 links resolve)
+   41  *
+   25  *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs
+    6  *.ts,*.tsx,*.js,*.mjs,*.py,*.go,*.rs,*.md
+    2  *.mjs,*.md,*.yaml,*.yml,*.rs
+    2  *.sh,*.ps1,*.mjs,*.js,*.md,*.rs
+    1  *.ts,*.tsx,*.js,*.jsx,*.rs          (apt-dati-errati nested file)
+    1  *.ts,*.tsx,*.js,*.jsx               (CLIProxyAPI, skipped upstream)
+```
+
+Census B post-repair: `mjs=167 md=167 rs=167 test_mjs=45 hook=129`
+(n=168); `.mjs`/`.md`/`.rs` gap in census B is only CLIProxyAPI.
+Parser agreed with `gga config` in spot-checked roots after the
+repairs (`pi-extensible-workflows` main, `cron-alloggiati-web{-u2}`,
+`/root/git`, `apt-dati-errati` nested, `setup-ai/directives`,
+`pi-herdr-orchestration/dev`). Symlink resolution count:
+`find ... -maxdepth 4 -name .gga -type l` = 39 links, 0 dangling;
+`/root/.gga` resolves. The H4 test-exclusion policy is unchanged:
+test `.mjs` review remains tier-dependent by design (`test_mjs`
+45/78 in census A, 45/168 in census B — moved only because `-u2`
+and the two new roots joined the no-test-exclusion `*` tier).
+
+### I6. Residual roots (final) and destination verdict
+
+Census-A pattern residuals (file-read, 2/78):
+
+1. `/root/git/personale/apt/apt-dati-errati/.gga` — nested ignored
+   file inside the `/root/git` meta-repo, `*.ts,*.tsx,*.js,*.jsx,*.rs`
+   after I3: still lacks `.mjs`/`.md` when GGA runs with that
+   directory as cwd (nearest `.gga` wins; `gga config` there shows
+   the nested list). The actual repo toplevel `/root/git` now has
+   the canonical `*` profile + hook (I1), so commits at the toplevel
+   are covered; the nested file is not a repo root and the
+   installer cannot target it. Fixing it means replacing/widening
+   that nested file beyond this wave's `*.rs` rule — operator call.
+2. `/root/git/ref/router-for-me/CLIProxyAPI/.gga` — upstream ref
+   clone, deliberately untouched (I3): lacks `.mjs`/`.md`/`.rs`.
+
+Census-A hook residuals: none (78/78 executable).
+
+Census-B hook residuals (39/168 roots, outside this wave's scope:
+roots without a resolvable `.gga` that were not census-A hookless
+targets): `.herdr/worktrees/gga-upstream`,
+`pi-companion/{docs-archify-readme,fix-companion-typecheck}`,
+`pi-skill-fit/docs-archify-readme`,
+`proxmox-remote-operations-playbook/{brave-river-de40,dev,worktree-paperless-second-brain-media,worktree-reactive-thinker}`,
+`repo/pi-extensible-workflows-run-a-{725b98e10499b98f,eab701326de211b6,ec7faa09648e5354}`
+(stale gitdirs), fork checkouts
+`Gentleman-Programming/{engram,gentle-ai,gentle-shell,gentleman-guardian-angel}`,
+`boadij/pi-herdsman`, `darkrei08/pi-tool-display`, `earendil-pi`,
+`elie222/rakazo`, `michaelmjhhhh/pi-atelier`,
+`vekexasia/pi-high-availability`, `/root/git/heeler-pr816`,
+`local/pi-codex-image`, `personale/cv-kit`, `personale/pr-agent`,
+`personale/pr-worktrees/pi-{codex-image-pr1,high-availability-pr36}`,
+`personale/proxmox-remote-operations-playbook`, ref checkouts
+`Gentleman-Programming/{Gentleman.Dots,gentle-ai-community-docs,gentleman-guardian-angel,gentleman-kanagawa-blur}`,
+`thonean/pi-context-hint`, `vekexasia/{dotenv,pi-extensible-workflows}`,
+and `personale/pi.dev/{pi-companion,pi-skill-fit,pi-upstream,taskview-stack}`.
+
+Destination verdict recommendation: **not met** as written
+("covers `.mjs` and `.md` in every repository"). Within this wave's
+authorized scope every action completed except the two named
+census-A file residuals above (one deliberate upstream skip, one
+non-root nested file whose repo toplevel is repaired). Census-wide
+the remaining gaps are exactly: CLIProxyAPI (patterns, upstream
+skip), apt-dati-errati nested `.gga` (patterns, non-root), and the
+39 census-B hookless roots listed above (pattern-covered by the
+global tier where applicable, but never hook-fired). Reviewing
+test files per-file also remains tier-dependent under the recorded
+H4 policy. Repositories outside the maxdepth-4 census under
+`/root/git` and `/root/.herdr/worktrees` remain uninventoried, as
+in G/H.
+
+### I7. Verification and NOT RUN
+
+- `gga config` spot-checks after repairs: I1/I2 tables and I4
+  (global tier unchanged: `*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs`).
+- Symlink resolution: 39/39 census-A links resolve, 0 dangling;
+  `/root/.gga` resolves.
+- Hook executables spot-checked: `/root/git/.git/hooks/pre-commit`,
+  `cron-alloggiati-web/.git/hooks/pre-commit`,
+  `pi-extensible-workflows/.git/hooks/pre-commit` — all `-rwxr-xr-x`,
+  265 bytes, bridge form.
+- Recount script/output: I5 (script logic + before/after tables;
+  run twice post-repair with identical counts).
+- `npm run package:check` in this worktree: exit 0
+  (`package metadata check passed`).
+- Host working-tree edits left uncommitted for owners: 21 tracked
+  `.gga` widenings (`M .gga` in 19 herdr `pi-herdr-orchestration`
+  worktrees + 2 setup-ai worktrees), `-u2` ` T .gga` + backups +
+  `?? agents/`, `pi-extensible-workflows` `?? .gga` + `?? agents/`,
+  `/root/git` `?? .gga`; apt-dati nested widening is ignored by the
+  meta-repo. Backups: `.gga.bak-pre-final-20261210` (cron-u2,
+  apt-dati nested), `.gga.bak-pre-rs-20261210` (22 widened files),
+  plus installer `.gga.local` / `agents/gga-pi.local` preserves.
+- NOT RUN: a live GGA review pass (commit-hook event, GGA outage
+  protocol applies), the full `npm test` suite (docs-only change;
+  `package:check` run instead), any commit/push/merge/tag, and any
+  live report/weekly-refresh/skill-parity or authenticated-endpoint
+  run. No health-probe was run. Secrets: none read, printed, or
+  committed; only paths, pattern lists, and counts appear above.
