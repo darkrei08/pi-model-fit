@@ -56,8 +56,9 @@ import { collectSessionObservations as defaultCollectSessionObservations } from 
 import { fetchKeeperObservations as defaultFetchKeeper } from "./telemetry-sources.mjs";
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 import { explainFit, INTENTS } from "./fit-intents.mjs";
+import { deriveLifecycle, lifecycleCounts } from "./lifecycle.mjs";
 import { selectRoute, quotaFresh, BILLING_TYPES } from "./selector.mjs";
-import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining } from "./quota-remaining.mjs";
+import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining, getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
 import { computeDesiredAssignments, effectiveSavedRouting, parseRoute, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
 
@@ -261,6 +262,17 @@ const modelLines = (label, row) => [
 
 export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
 
+// Shared quota snapshot (wave-3 C): one TTL/single-flight/deadline-bounded
+// acquisition path for status, fit select and fit explain. deps seams:
+// getQuotaEvidenceSnapshot (tests) > resolveQuotaRemainingEvidence (legacy
+// tests, wrapped as the snapshot resolveImpl) > default snapshot.
+async function resolveSharedQuota(deps, { refresh } = {}) {
+  const getSnap = deps.getQuotaEvidenceSnapshot ?? defaultGetQuotaSnapshot;
+  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}) };
+  if (deps.getQuotaEvidenceSnapshot) return getSnap(extra);
+  return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining });
+}
+
 async function spawnStatusDelegateJson(deps, writeErr, script, view) {
   const { doc, code, error } = spawnDelegateJson(deps, script, ["--json"]);
   if (!doc) {
@@ -281,11 +293,20 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
     if (view === "quota") {
       const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "quota.mjs", view);
       if (!doc) return code;
-      if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+      // Wave-3 C + GGA defect 3: status is read-only; reuse the cached
+      // snapshot with refresh:false, never force a live Keeper refresh
+      // (Keeper POST mutates its observation state). Cold cache reports
+      // availability "cold" with no fetch.
+      let quotaRemaining = null;
+      try { quotaRemaining = await resolveSharedQuota(deps, { refresh: false }); } catch { quotaRemaining = null; }
+      if (json) writeOut(`${JSON.stringify({ ...doc, quotaRemaining: quotaRemaining ? { evidence: quotaRemaining.evidence ?? {}, byBillingPool: quotaRemaining.byBillingPool ?? {}, sources: quotaRemaining.sources ?? {}, acquiredAt: quotaRemaining.acquiredAt ?? null, fromCache: quotaRemaining.fromCache ?? null } : null }, null, 2)}\n`);
       else {
         writeOut(`status quota: capturedAt=${doc.capturedAt ?? "unknown"} domains=${Object.keys(doc.domains ?? {}).length} roles=${(doc.roles ?? []).length}\n`);
         for (const [domain, d] of Object.entries(doc.domains ?? {})) writeOut(`  ${domain} plan=${d.plan ?? "unknown"} kind=${d.kind ?? "unknown"} accounts=${d.accounts ?? "unknown"} chokepoint=${d.chokepoint ?? "unknown"}\n`);
         for (const r of (doc.roles ?? []).slice(0, 21)) writeOut(`  ${r.role} domain=${r.domain ?? "unknown"} model=${r.model ?? "unknown"} allowance=${r.allowance?.kind ?? "unknown"} monthlyUsd=${r.allowance?.monthlyUsd ?? "unknown"}\n`);
+        const rem = quotaRemaining?.evidence ?? {};
+        for (const [domain, e] of Object.entries(rem)) writeOut(`  remaining ${domain} remaining=${e.remaining ?? "unknown"} exhausted=${e.exhausted ?? "unknown"} source=${e.source ?? "unknown"}${e.multiPool ? ` pools=${(e.billingPools ?? []).join(",")}` : ""}\n`);
+        if (!Object.keys(rem).length) writeOut(`  remaining: none (no remaining-quota evidence; sources=${JSON.stringify(quotaRemaining?.sources ?? {})})\n`);
       }
       return 0;
     }
@@ -305,11 +326,31 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
     if (view === "candidates") {
       const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "matrix.mjs", view);
       if (!doc) return code;
-      if (json) writeOut(`${JSON.stringify({ view, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, evidence: doc.evidence ?? null, rows: doc.rows ?? [] }, null, 2)}\n`);
+      // Wave-3 Track 4: lifecycle derived over the SAME matrix rows (no
+      // second catalog). Evidence sets come from row fields: indexed =
+      // route present, priced = non-placeholder price, benchmarked =
+      // measured tps/coding, capable = context declared and floor not
+      // FAIL. validated/approved stay empty here (no replay evidence in
+      // matrix rows), so rows cap at candidate until a refresh records
+      // replay evidence — assignment alone never validates.
+      const rawRows = doc.rows ?? [];
+      const ids = rawRows.map((r, i) => String(r.route ?? `row-${i}`));
+      const lifecycle = deriveLifecycle({
+        previous: rawRows.map((r, i) => ({ id: ids[i] })),
+        current: rawRows.map((r, i) => ({ id: ids[i], assigned: false, routed: false })),
+        indexedIds: new Set(ids),
+        pricedIds: new Set(ids.filter((_, i) => rawRows[i].price && !/^[—-]$/.test(String(rawRows[i].price).trim()) && String(rawRows[i].price).toUpperCase() !== "UNKNOWN")),
+        benchmarkedIds: new Set(ids.filter((_, i) => /[0-9]/.test(String(rawRows[i].tps ?? "")) || /[0-9]/.test(String(rawRows[i].coding ?? "")))),
+        capableIds: new Set(ids.filter((_, i) => (rawRows[i].contextWindow != null || rawRows[i].context != null) && !/FAIL/i.test(String(rawRows[i].floor ?? "")))),
+        validatedIds: new Set(),
+        approvedIds: new Set(),
+        confirmedRemovedIds: new Set(),
+      });
+      const rows = rawRows.map((r, i) => ({ ...r, lifecycle: lifecycle[ids[i]] ?? "unknown" }));
+      if (json) writeOut(`${JSON.stringify({ view, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, evidence: doc.evidence ?? null, lifecycleCounts: lifecycleCounts(lifecycle), rows }, null, 2)}\n`);
       else {
-        const rows = doc.rows ?? [];
-        writeOut(`status candidates: rows=${rows.length} capturedAt=${doc.capturedAt ?? "unknown"}\n`);
-        for (const r of rows.slice(0, 21)) writeOut(`  ${r.role ?? "unknown"} route=${r.route ?? "unknown"} effort=${r.effort ?? "unknown"} domain=${r.domain ?? "unknown"} plan=${r.plan ?? "unknown"}\n`);
+        writeOut(`status candidates: rows=${rows.length} capturedAt=${doc.capturedAt ?? "unknown"} lifecycle=${JSON.stringify(lifecycleCounts(lifecycle))}\n`);
+        for (const r of rows.slice(0, 21)) writeOut(`  ${r.role ?? "unknown"} route=${r.route ?? "unknown"} effort=${r.effort ?? "unknown"} domain=${r.domain ?? "unknown"} plan=${r.plan ?? "unknown"} lifecycle=${r.lifecycle}\n`);
       }
       return 0;
     }
@@ -621,12 +662,13 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   // (tests) or resolved here exactly as fit select does; absent env emits
   // nothing and explainFit keeps its legacy provenance verdict.
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   if (quotaEvidenceByDomain === undefined) {
     try {
-      const resolveRemaining = deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining;
-      const remaining = await resolveRemaining({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) });
+      const remaining = await resolveSharedQuota(deps);
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
     } catch { quotaEvidenceByDomain = undefined; }
   }
   const result = explainFit({
@@ -639,6 +681,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     benchmarks: deps.benchmarks,
     contextWindows,
     ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true } : {}),
+    ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
   if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);
@@ -1089,12 +1132,13 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   const mappedQuota = mapQuotaEvidence(quota.doc, deps);
   let quotaEvidenceByDomain = mappedQuota;
   let quotaRemainingSources = null;
+  let quotaByBillingPool = undefined;
   if (!deps.quotaEvidenceByDomain) {
-    const resolveRemaining = deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining;
     try {
-      const remaining = await resolveRemaining({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) });
+      const remaining = await resolveSharedQuota(deps);
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
+      quotaByBillingPool = remaining?.byBillingPool ?? undefined;
     } catch { quotaEvidenceByDomain = mappedQuota; }
   }
   const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth(deps);
@@ -1121,6 +1165,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     benchmarks: deps.benchmarks,
     ...(runtimeHealthByDomain !== undefined ? { runtimeHealthByDomain } : {}),
     ...(runtimeHealthByRoute !== undefined ? { runtimeHealthByRoute } : {}),
+    ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now: deps.now,
   });
   let result;
@@ -1161,7 +1206,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     }
     if (quotaMove) result = { ...result, quotaMove, ...(quotaMoves ? { quotaMoves } : {}) };
   }
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null }, null, 2)}\n`);
   else writeOut(formatFitSelect(result));
   // Selection completed (selected, pinned, unavailable and unknown are all
   // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,
