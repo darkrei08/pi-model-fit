@@ -1,8 +1,37 @@
 # pi-model-fit
 
 Agent skill that evaluates AI models across native providers and CLIProxyAPI, analyzes context budgets and compaction thresholds under vekexasia engineering practices, and recommends optimal models and reasoning efforts for Pi workflow roles, aliases, and Guardian Angel (GGA) code reviews.
+<!-- badges: only verifiable ones; keep the tests count in sync with `npm test` output -->
+[![npm version](https://img.shields.io/npm/v/pi-model-fit?style=flat-square)](https://www.npmjs.com/package/pi-model-fit)
+[![GitHub release](https://img.shields.io/github/v/release/darkrei08/pi-model-fit?style=flat-square)](https://github.com/darkrei08/pi-model-fit/releases)
+[![publish workflow](https://img.shields.io/github/actions/workflow/status/darkrei08/pi-model-fit/publish.yml?label=publish&style=flat-square)](https://github.com/darkrei08/pi-model-fit/actions/workflows/publish.yml)
+[![tests](https://img.shields.io/badge/tests-403%20passing-brightgreen?style=flat-square)](https://github.com/darkrei08/pi-model-fit/tree/dev/scripts)
+[![Node](https://img.shields.io/badge/node-%3E%3D22-blue?style=flat-square)](https://nodejs.org/)
+[![License](https://img.shields.io/github/license/darkrei08/pi-model-fit?style=flat-square)](https://github.com/darkrei08/pi-model-fit/blob/main/LICENSE)
+[![npm downloads/month](https://img.shields.io/npm/dm/pi-model-fit?style=flat-square)](https://www.npmjs.com/package/pi-model-fit)
+[![evidence site](https://img.shields.io/badge/evidence_site-live-brightgreen?style=flat-square)](https://darkrei08.github.io/pi-model-fit/)
+
 
 **[Live evidence site](https://darkrei08.github.io/pi-model-fit/)** — every number this repository collects, rendered as a page instead of a markdown blob.
+
+<details>
+<summary><strong>Contents</strong></summary>
+
+- [What the site shows](#what-the-site-shows)
+- [Architecture](#architecture)
+- [Console releases 0.5.0-0.6.0](#console-releases-050-060)
+- [Quick start](#quick-start)
+- [How it refreshes itself](#how-it-refreshes-itself)
+- [Commands](#commands)
+- [Compatibility matrix](#compatibility-matrix)
+- [CLI: `model-fit`](#cli-model-fit)
+- [Install](#install)
+- [Documentation in `references/`](#documentation-in-references)
+- [Evidence files the site reads](#evidence-files-the-site-reads)
+- [Where state lives](#where-state-lives)
+- [Development](#development)
+
+</details>
 
 ## What the site shows
 
@@ -28,10 +57,21 @@ One sentence version: the Pi extension console and the `model-fit` CLI are two r
 - **0.6.0 — performance + intelligence**: deterministic quota-aware `fit select` (gates before ranking; unknown evidence never passes; exhausted quota closes paid routes too), and the measured Node/Go/Rust benchmark decision: **stay on Node** — native prototypes saved only 106-143 ms against a predeclared 500 ms gate because the optimized Node path totals 165 ms and production latency is the ~5 s Pi probe. See `references/research/2026-12-10-node-go-rust-benchmark.md`.
 - **Release gates**: 403 tests including tarball smoke (packed artifact installed and executed), symlink-entrypoint, atomic-config and hermetic release-version checks; `npm run package:check` must pass before any tag.
 
+## Quick start
+
+```bash
+pi install npm:pi-model-fit@0.6.0   # Pi package (extension + skill + CLI)
+model-fit status                    # inventory snapshot summary, read-only
+model-fit context check             # derived compaction policy vs settings
+model-fit fit select --billing free # deterministic quota-aware route pick
+```
+
+In Pi: `/pi-model-fit` opens the read-only dashboard; `/model-fit-apply` applies a validated selection (interactive TUI only — refused elsewhere, by design). Full install options below.
+
 ## How it refreshes itself
 
 - **Every push that touches `reports/`, `references/` or `.github/pages/`** rebuilds the site through `.github/workflows/pages.yml`.
-- **Every Monday at 06:15** a systemd timer runs `scripts/weekly-refresh.mjs` on the host that owns the gateway: gateway catalog, public prices, overlay check, observed spend, independent benchmark rows, a dated report, a scratch site build, then commit and push. The runner cannot reach `127.0.0.1:8317`, which is why this step is local. See [docs/weekly-refresh.md](docs/weekly-refresh.md).
+- **Every Monday at 06:15** a systemd timer runs `scripts/weekly-refresh.mjs` on the host that owns the gateway: gateway catalog, public prices, overlay check, observed spend, independent benchmark rows, a dated report, a scratch site build, then commit and push. The runner cannot reach `127.0.0.1:8317`, which is why this step is local. A failed or partial run records its outcome (`failed`/`partial`, failed step, error head) in the dated report, opens or updates the single `Weekly refresh failed` GitHub issue (closed by the next green run), skips the site build and commit so the last good build stays live, and exits non-zero; a missing `gh` degrades to a log line instead of masking that failure. See [docs/weekly-refresh.md](docs/weekly-refresh.md).
 
 - `scripts/inventory.mjs` inspects installed/logged-in providers, available models with context/output/thinking metadata, and resolves role and alias mappings across `pi-ext-roles` and legacy paths. `--table` prints the same view as markdown.
 - `scripts/agent-routing.mjs` projects the canonical `pi-ext-roles` alias behind each gentle-pi agent (mapping in `references/agent-routing.json`) and reports the drift against gentle-pi's routing authority `<configHome>/models.json`, plus `subagents.json`, agent frontmatter and `default_model`. `--table`, `--json`, `--apply`. gentle-pi never reads `pi-ext-roles` and cannot resolve its aliases, so this projection is the only bridge.
@@ -72,15 +112,7 @@ One sentence version: the Pi extension console and the `model-fit` CLI are two r
 
 `/model-fit-apply` is registered by `extensions/pi-model-fit.ts` (distinct from the `/model-fit-refresh` prompt template). Exactly as implemented: it runs a fresh preflight probe, validates the artifact (expiry, probe status, ready default group, reachable selection with a valid effort), sets the model and thinking level on the active session via Pi, then persists the validated failover matrix into the HA config `ha.json` in the Pi agent dir (`PI_MODEL_PREFLIGHT_HA_CONFIG` or `~/.pi/agent/ha.json`) under a file lock, written atomically (temp file + rename) with no timestamped backup of `ha.json`. On a persistence failure it rolls the session back to the pre-apply model/effort. It does not run `context-policy --apply`: that is a separate, explicit `model-fit context apply --apply`, which edits compaction overrides in `settings.json` in the Pi agent dir and first writes a timestamped backup beside it (`settings.json.bak-context-policy-<timestamp>`). `session_start` uses only a fresh cached snapshot and never probes.
 
-The `/pi-model-fit` menu:
-
-1. **Toolchain check (crawl, CDP, browser)** — `doctor.mjs`: can research run right now, and through which path.
-2. **Role matrix: plan, quota, cost, speed** — `matrix.mjs --table`: one row per role and alias.
-3. **Subscriptions and quotas** — `quota.mjs --table` plus the effort policy from `references/plan-quota-matrix.md`.
-4. **Observed usage vs plan windows** — `usage.mjs --table`: what each route actually drew in the last 5h, day, week and month, and how that sits against the published window.
-5. **Cost sync: models.dev, LiteLLM, pi.dev** — `prices.mjs`: local price against the three public catalogs.
-6. **Research for a date** — asks for `YYYY-MM-DD`, then injects the refresh brief with that report date and the previous report of that date as baseline.
-7. **Latest report** — the newest dated report from the user reports dir (legacy package `reports/YYYY-MM-DD.md` as a read-only fallback), shown in full and paged in the panel.
+The `/pi-model-fit` dashboard (source of truth: `SECTIONS` in `extensions/pi-model-fit.ts`) has ten sections, all read-only except the explicit Refresh action: **Overview** (cached inventory provenance and freshness), **Models** (searchable cached inventory), **Routing** (agent routing report), **Quota** (subscriptions and quotas), **Usage** (observed usage vs plan windows), **Context** (context policy check), **Health** (toolchain check, no network), **Research** (dated research notes), **Reports** (latest generated report, paged), and **Settings** (managed surfaces and cache, read-only). Navigation: `j`/`k`/arrows, `/` searches models, `q` quits; opening the dashboard spawns nothing and loads only the cached snapshot.
 
 ## Compatibility matrix
 
@@ -104,31 +136,80 @@ Outside interactive TUI the dashboard never calls `custom()` and `/model-fit-app
 
 The npm package ships one canonical executable over the existing scripts (single registry: `scripts/lib/command-registry.mjs`; entrypoint: `scripts/model-fit.mjs`). It is backward compatible: every script below keeps its own flags, output and exit codes, and can still be run directly. There is no `mf` alias: the name is generic and conflict-prone, so `model-fit` is the only bin.
 
+### Console & status
+
 | Command | Delegates to / composes | Writes? |
 |---|---|---|
 | `model-fit status` | inventory snapshot + preflight summary, in-process | no (preflight cache only, as `inventory.mjs`) |
 | `model-fit doctor` | `doctor.mjs` | no |
+| `model-fit cache status` | preflight cache file, in-process | no |
+| `model-fit cache audit` | `cache-audit.mjs` | no |
+
+### Models, routes & roles
+
+| Command | Delegates to / composes | Writes? |
+|---|---|---|
 | `model-fit models list` | `inventory.mjs` | no |
 | `model-fit models inspect <model>` / `models compare <a> <b>` | one/two inventory snapshot rows, in-process | no |
-| `model-fit fit` / `roles recommend` | `matrix.mjs` | no |
-| `model-fit fit explain --intent <name> [--role <role>]` | `matrix.mjs --json` spawned once + `scripts/lib/fit-intents.mjs` (named-intent filter/explainer) | no |
-| `model-fit fit select [--role <r>] [--intent <i>] [--min-context N] [--min-output N] [--billing any\|free\|subscription\|api]` | `matrix.mjs --json` + `quota.mjs --json`, each spawned once, + `scripts/lib/selector.mjs` (MF-13 deterministic quota-aware selection) | no |
 | `model-fit routes list` / `routes check` | `agent-routing.mjs` (read-only projection/drift) | no |
 | `model-fit routes plan` | `plan.mjs` | no |
 | `model-fit routes apply` | `agent-routing.mjs` | only with `--apply` (see below) |
 | `model-fit roles list` | `inventory.mjs --table` | no |
+
+### Fit, quota & usage
+
+| Command | Delegates to / composes | Writes? |
+|---|---|---|
+| `model-fit fit` / `roles recommend` | `matrix.mjs` | no |
+| `model-fit fit explain --intent <name> [--role <role>]` | `matrix.mjs --json` spawned once + `scripts/lib/fit-intents.mjs` (named-intent filter/explainer) | no |
+| `model-fit fit select [--role <r>] [--intent <i>] [--min-context N] [--min-output N] [--billing any\|free\|subscription\|api]` | `matrix.mjs --json` + `quota.mjs --json`, each spawned once, + `scripts/lib/selector.mjs` (MF-13 deterministic quota-aware selection) | no |
 | `model-fit quota` | `quota.mjs` | no |
 | `model-fit usage` | `usage.mjs` | no |
 | `model-fit usage audit` | `observed-usage.mjs` aggregates, in-process; additive normalized `observations` + `telemetrySources` from existing owners (Pi JSONL, Beacon log; Keeper only behind `CPA_USAGE_KEEPER_URL`/`CPA_USAGE_KEEPER_TOKEN`) | no (the script itself writes a dated JSON; the audit does not) |
+
+### Context policy
+
+| Command | Delegates to / composes | Writes? |
+|---|---|---|
 | `model-fit context check` / `context plan` / `context explain` | `context-policy.mjs` (`--check` / default / `--json`) | no |
 | `model-fit context apply` | `context-policy.mjs` | only with `--apply` (see below) |
-| `model-fit cache status` | preflight cache file, in-process | no |
-| `model-fit cache audit` | `cache-audit.mjs` | no |
+
+### Token parameterization (pi-vcc)
+
+Ownership split first: **this repo only computes the numbers**. Pi core (`shouldCompact`) and the pi-vcc package own the trigger, the message-history rewrite and the session reset; nothing here compacts or schedules a session (see [references/context-budget.md](references/context-budget.md), "Compaction Ownership").
+
+Compaction fires when prompt occupancy passes the trigger:
+
+```text
+promptTokens > contextWindow - reserveTokens
+```
+
+When several compaction settings are present, pi-vcc precedence is `reserveTokens` > `compactPercent` > `compactAtTokens` (recorded in `localOrchestration.precedence` in [references/threshold-policy.json](references/threshold-policy.json)); this repo writes only `reserveTokens`, so its value always wins.
+
+The policy numbers (all prompt-token occupancy, never prompt + completion):
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `maxContextTokens` | 300000 | hard operational ceiling: no route's prompt ceiling exceeds this |
+| `targetTriggerTokens` | 276000 | prompt ceiling target every derivation aims at |
+| `preferredOperationalTokens` / `minimumTriggerTokens` | 256000 | trigger at/above this = preferred for long sessions |
+| `delegationThresholdTokens` | 150000 | trigger at/above this = delegable to a subagent |
+| `defaults.reserveFloor` | 16384 | minimum reserve regardless of vendor claims |
+
+Derivation per route (`scripts/context-policy.mjs`, `deriveForModel`): let `protectable = nativeWindow - 276000`. A vendor `maxTokens` at/above the native window is unusable (it would collapse the trigger to zero), so it is capped at `protectable` and recorded as `local-operational-cap` — the claim is kept in the issue, never believed. Then `reserve = max(usableMaxOut, 16384, protectable)`, `trigger = nativeWindow - reserve`, `ceiling = min(trigger, 300000)`. Worked examples from a real host: a 1,000,000-token window derives reserve 724000 / trigger 276000; `opencode-go/grok-4.7` (500,000 window, vendor claims output = window, #111) derives cap/reserve 224000. The exception path matters: the local cap bounds the **reserve only** — at request time Pi sends the model's registered `maxTokens` clamped to the remaining room (`buildBaseOptions` in pi-ai), and no settings override exists for the direct `opencode-go/*` routes. The trigger is a threshold, not a guarantee: one large tool result can jump past it before compaction gets a chance to run.
+
+Writes: `model-fit context preview` shows the exact diff; `model-fit context apply --apply` writes `settings.compaction.reserveTokens` plus per-model `compaction.modelOverrides[<route>].reserveTokens` in the Pi agent `settings.json`, after a timestamped backup (`settings.json.bak-context-policy-<timestamp>`). `model-fit context check` reports `match`/`drift`/`invalid` per route against those settings (advisory drift never blocks; an invalid active reserve is refused and removed).
+
+### Reports, refresh & misc
+
+| Command | Delegates to / composes | Writes? |
+|---|---|---|
 | `model-fit sources check` | `sources.mjs` `loadCatalogs()`, in-process | no |
 | `model-fit bench` | `bench-baseline.mjs` | cases may write temp outputs |
 | `model-fit report latest` | newest dated report: user reports dir first, legacy package `reports/` fallback (clean `no-report` state, exit 0, when neither has one), read-only | no |
 | `model-fit refresh` | `preflight.mjs --refresh` | preflight cache file only |
 | `model-fit completions bash\|zsh\|fish\|powershell` | generated from the registry | no |
+
 
 Deferred (registered, never faked, exit 2 with a `not yet implemented` message): `explain` (no standalone engine; use `context explain`, `fit`, or `fit explain` for named-intent explanations), `research` (agent-driven via `/model-fit-refresh`; `doctor` states readiness), `restore` (no in-repo restore engine; backups are host-level).
 
@@ -290,12 +371,33 @@ node scripts/memory-arbitration.mjs          # .ai/ decisions vs directives/conv
 node scripts/skill-parity.mjs                # compare repo tree (tracked + untracked, non-ignored) vs deployed skill; --refresh copies repo -> deployed
 ```
 
+## Documentation in `references/`
+
+The README is the landing page; durable detail lives here. Start with the first three rows for how budgets and thresholds work.
+
+| Document | What it holds |
+|---|---|
+| [`references/context-budget.md`](references/context-budget.md) | Context-window measurement, reserve formulas, proactive compaction |
+| [`references/threshold-policy.json`](references/threshold-policy.json) | Machine-readable thresholds (150K delegation, 256K operational ceiling, role floors) — edit here, not in code |
+| [`references/rubric.md`](references/rubric.md) | Role → capability, context, output, speed and effort requirements |
+| [`references/source-index.json`](references/source-index.json) | Fixed source registry: URL/template, provider, purpose, cadence, caveats |
+| [`references/parameter-index.md`](references/parameter-index.md) | Stable parameter registry for every comparison cell (unit, source of truth, evidence gate) |
+| [`references/provider-index.md`](references/provider-index.md) | Providers and normalized Go/Plus/Pro/Free/API tiers |
+| [`references/comparison-table.md`](references/comparison-table.md) | Durable subscription-tier and model-family comparison |
+| [`references/comparison-canon.md`](references/comparison-canon.md) | Per-route canonical values |
+| [`references/plan-quota-matrix.md`](references/plan-quota-matrix.md) | Plans, published allowances and effort policy per billing domain |
+| [`references/research-toolchain.md`](references/research-toolchain.md) | Research stack: source access routes and verified failure modes |
+| [`references/claude-code.md`](references/claude-code.md) | How Claude Code selects model and effort |
+| [`references/pi-permissions-proposal.md`](references/pi-permissions-proposal.md) | Verified Pi trust boundary for scripts and extensions |
+| [`references/research/2026-12-10-node-go-rust-benchmark.md`](references/research/2026-12-10-node-go-rust-benchmark.md) | Node vs Go vs Rust benchmark and the stay-on-Node decision (MF-14) |
+| [`references/research/2026-12-10-performance-baseline.md`](references/research/2026-12-10-performance-baseline.md) | Measured performance baseline behind the snapshot work (MF-02) |
+
 ## Evidence files the site reads
 
 | Path | Written by | Holds |
 |---|---|---|
-| `references/gateway-sync/<date>/` | `scripts/cliproxyapi-sync.mjs` | live gateway catalog, models.dev prices, sync metadata |
-| `references/opencode-api/<date>-catalog.json` | manual snapshot of the official catalog | vendor limits and prices |
+| `references/gateway-sync/<date>/` | `scripts/cliproxyapi-sync.mjs` | derived catalog wrapper (`rows` + `derivedFrom` sha256 of the local raw payloads), sync metadata; raw gateway/price payloads stay local and gitignored |
+| `references/opencode-api/<date>-catalog.derived.json` | manual reduction of the official catalog snapshot | vendor limits and prices (derived summary; the raw snapshot stays local and gitignored) |
 | `references/opencode-api/<date>-models-overlay.json` | `scripts/opencode-overlay.mjs` | the Pi `models.json` proposal; never applied automatically |
 | `references/benchmarks/<date>/summary.json` | the local four-task harness | exact, code, review, summary results per route |
 | `references/community-benchmarks/<date>.json` | recorded by hand from the published source | the third-party run, with its caveats |
@@ -337,3 +439,16 @@ reports, checks context/output safety, and marks latency, inference, and quota
 as NOT RUN or UNKNOWN unless separately authorized. `skillopt.mjs` invokes only
 SkillOpt's staged `dry-run --backend mock` path and never adopts proposals. See
 `references/pi-permissions-proposal.md` for the verified Pi trust boundary.
+
+## Development
+
+```bash
+npm test               # 403 tests: units, extension compat, tarball smoke, atomic config
+npm run package:check  # package metadata + entrypoint contract
+```
+
+Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Wayfinder maps and ticket state live on GitHub Issues (`darkrei08/pi-model-fit`); closed Console map #123 shipped as 0.5.0 (Milestones A+B) and 0.6.0 (Milestone C).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
+  buildHealthArtifact,
   buildHealthSnapshot,
   canonicalRoutesFromSettings,
   classifyProbe,
   healthExitCode,
   parseProbeStream,
   redactEvidence,
+  writeHealthArtifact,
 } from "./health-probe.mjs";
 
 const assistantEvent = (text, model, thinkingLevel = "high") => JSON.stringify({
@@ -20,6 +25,80 @@ const assistantEvent = (text, model, thinkingLevel = "high") => JSON.stringify({
     usage: { input: 12, output: 2, totalTokens: 14, cost: { total: 0.001 } },
     responseId: "resp-1",
   },
+});
+
+test("artifact writer persists per-family verdicts only, no upstream payload (#19 C8)", () => {
+  const routes = [
+    { id: "opencode-go/deepseek-v4.1-flash", model: "deepseek-v4.1-flash", effort: "high", family: "opencode-go" },
+    { id: "cliproxyapi/gpt-5.6-luna", model: "gpt-5.6-luna", effort: "high", family: "openai-codex" },
+    { id: "cliproxyapi/bad/x", model: "bad/x", effort: null, family: "unknown" },
+  ];
+  const runner = ({ route }) => {
+    if (route.family === "opencode-go") return { exitCode: 0, stdout: assistantEvent("PING-123", "deepseek-v4.1-flash", "high"), stderr: "" };
+    if (route.family === "openai-codex") return { exitCode: 1, stdout: "", stderr: "429 quota exceeded Bearer sk-should-not-persist-123456" };
+    return { exitCode: 1, stdout: "", stderr: "ECONNREFUSED" };
+  };
+  const snapshot = buildHealthSnapshot({ routes, runner, nonce: "PING-123", now: "2026-12-10T00:00:00.000Z" });
+  const artifact = buildHealthArtifact(snapshot);
+  assert.equal(artifact.schemaVersion, 1);
+  assert.equal(artifact.generatedAt, "2026-12-10T00:00:00.000Z");
+  assert.deepEqual(Object.keys(artifact).sort(), ["families", "generatedAt", "routes", "schemaVersion"]);
+  assert.equal(artifact.families["opencode-go"].verdict, "alive");
+  assert.equal(artifact.families["opencode-go"].detail, "routes=1 healthy=1 dead=0 unknown=0");
+  assert.equal(artifact.families["openai-codex"].verdict, "dead");
+  assert.equal(artifact.families.unknown.verdict, "unknown");
+  assert.deepEqual(artifact.routes, [
+    { id: "opencode-go/deepseek-v4.1-flash", verdict: "alive" },
+    { id: "cliproxyapi/gpt-5.6-luna", verdict: "dead" },
+    { id: "cliproxyapi/bad/x", verdict: "unknown" },
+  ]);
+  for (const entry of artifact.routes) assert.deepEqual(Object.keys(entry).sort(), ["id", "verdict"]);
+  const serialized = JSON.stringify(artifact);
+  assert.doesNotMatch(serialized, /sk-should-not-persist/);
+  assert.doesNotMatch(serialized, /evidence|tokenUsage|responseId|PING-123|output/);
+  const dir = mkdtempSync(join(tmpdir(), "mf-health-out-"));
+  try {
+    const path = join(dir, "nested", "health-snapshot.json");
+    writeHealthArtifact(snapshot, path);
+    assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), artifact);
+    assert.equal(statSync(path).mode & 0o777, 0o600);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("artifact routes keep only route/id strings and verdict, never nonce/output/usage (#19 C8)", () => {
+  const snapshot = {
+    generatedAt: "2026-12-10T00:00:00.000Z",
+    nonce: "PING-SECRET",
+    families: { "opencode-go": { state: "healthy", routes: [{ id: "opencode-go/deepseek-v4.1-flash", route: "opencode-go/deepseek-v4.1-flash:high", state: "healthy" }] } },
+    routes: [
+      { route: "opencode-go/deepseek-v4.1-flash:high", id: "opencode-go/deepseek-v4.1-flash", state: "healthy", evidence: { output: "upstream output", tokenUsage: { totalTokens: 9 } } },
+      { route: "cliproxyapi/gpt-5.6-luna:high", id: "cliproxyapi/gpt-5.6-luna", state: "dead", evidence: { output: "upstream output" } },
+      { route: 123, id: "only-id/model", state: "mystery" },
+      { route: "only-route/model", id: null, state: "healthy" },
+      { route: "", id: "", state: "healthy" },
+      { route: 123, id: null, state: "dead" },
+      { state: "healthy" },
+      null,
+    ],
+  };
+  const artifact = buildHealthArtifact(snapshot);
+  assert.deepEqual(artifact.routes, [
+    { route: "opencode-go/deepseek-v4.1-flash:high", id: "opencode-go/deepseek-v4.1-flash", verdict: "alive" },
+    { route: "cliproxyapi/gpt-5.6-luna:high", id: "cliproxyapi/gpt-5.6-luna", verdict: "dead" },
+    { id: "only-id/model", verdict: "unknown" },
+    { route: "only-route/model", verdict: "alive" },
+  ]);
+  assert.deepEqual(Object.keys(artifact.routes[0]).sort(), ["id", "route", "verdict"]);
+  assert.deepEqual(Object.keys(artifact.routes[2]).sort(), ["id", "verdict"]);
+  assert.deepEqual(Object.keys(artifact.routes[3]).sort(), ["route", "verdict"]);
+  const serialized = JSON.stringify(artifact);
+  assert.doesNotMatch(serialized, /PING-SECRET|upstream output|tokenUsage|evidence|nonce/);
+});
+
+test("no canonical routes found fails closed with exit 2 (#19 C8)", () => {
+  assert.equal(healthExitCode({ routes: [], counts: { healthy: 0, dead: 0, unknown: 0 } }), 2);
+  assert.equal(healthExitCode({ counts: { healthy: 0, dead: 0, unknown: 0 } }), 2);
+  assert.equal(healthExitCode(null), 2);
 });
 
 test("canonical routes are deduplicated and grouped by billing family", () => {

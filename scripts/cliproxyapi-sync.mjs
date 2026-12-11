@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // Live CLIProxyAPI detection plus model-list and price sync. Never logs credentials.
+// Derived-only posture (#62): the raw vendor payloads are written locally next to the
+// derived catalog but stay gitignored; only catalog.json (with derivedFrom provenance)
+// and sync.json are tracked.
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
@@ -91,7 +95,8 @@ async function fetchJson(url, token) {
   if (token) headers.authorization = `Bearer ${token}`;
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-  return { payload: await response.json(), status: response.status };
+  const rawText = await response.text();
+  return { payload: JSON.parse(rawText), status: response.status, rawText };
 }
 
 export async function sync({
@@ -107,11 +112,11 @@ export async function sync({
   const day = now.toISOString().slice(0, 10);
   const outputDir = outDir ?? join(DEFAULT_ROOT, "references", "gateway-sync", day);
 
-  const { payload: gatewayPayload, status: gatewayStatus } = await fetchImpl(endpoint, config.apiKey);
+  const { payload: gatewayPayload, status: gatewayStatus, rawText: gatewayWireText } = await fetchImpl(endpoint, config.apiKey);
   if (!Array.isArray(gatewayPayload?.models)) throw new Error("gateway response has no models array");
   const models = gatewayPayload.models.map(normalizeGatewayModel).filter(Boolean);
 
-  const { payload: pricePayload, status: priceStatus } = await fetchImpl(pricesUrl, null);
+  const { payload: pricePayload, status: priceStatus, rawText: pricesWireText } = await fetchImpl(pricesUrl, null);
   const { rows: priceRows, unmatched } = selectPriceRows(models, buildPriceIndex(pricePayload));
 
   const catalog = models.map((model) => {
@@ -119,18 +124,43 @@ export async function sync({
     return { ...model, ...resolveMaxOutput(model, match), preferredPriceProvider: match?.preferredProvider ?? null, prices: match?.matches.slice(0, 3) ?? [] };
   });
 
+  // Raw files and their sha256 identify the vendor response bytes as received:
+  // the live fetch returns the wire text verbatim. An injected fetcher without
+  // rawText (tests) falls back to the re-serialized payload, hashed as saved.
+  const gatewayRawText = gatewayWireText ?? JSON.stringify(gatewayPayload, null, 2) + "\n";
+  const pricesRawText = pricesWireText ?? JSON.stringify(pricePayload, null, 2) + "\n";
+  const derivedFrom = {
+    sourceUrl: endpoint,
+    capturedAt: now.toISOString(),
+    rawSha256: createHash("sha256").update(gatewayRawText).digest("hex"),
+    prices: {
+      sourceUrl: pricesUrl,
+      capturedAt: now.toISOString(),
+      rawSha256: createHash("sha256").update(pricesRawText).digest("hex"),
+    },
+  };
+
   const metadata = {
     syncedAt: now.toISOString(),
     gateway: { endpoint: new URL(endpoint).origin, status: gatewayStatus, credential: "redacted" },
     prices: { url: pricesUrl, status: priceStatus, matchedModels: priceRows.length, unmatchedModels: unmatched },
     modelCount: models.length,
-    files: ["gateway-models.raw.json", "prices.raw.json", "catalog.json", "sync.json"],
+    files: ["catalog.json", "sync.json"],
+    derivedFrom,
+  };
+
+  const derivedCatalog = {
+    schemaVersion: 1,
+    derivedFrom,
+    syncedAt: metadata.syncedAt,
+    modelCount: models.length,
+    rows: catalog,
   };
 
   await mkdir(outputDir, { recursive: true });
-  await writeFile(join(outputDir, "gateway-models.raw.json"), JSON.stringify(gatewayPayload, null, 2) + "\n");
-  await writeFile(join(outputDir, "prices.raw.json"), JSON.stringify({ source: pricesUrl, syncedAt: metadata.syncedAt, rows: priceRows }, null, 2) + "\n");
-  await writeFile(join(outputDir, "catalog.json"), JSON.stringify(catalog, null, 2) + "\n");
+  await writeFile(join(outputDir, "gateway-models.raw.json"), gatewayRawText);
+  await writeFile(join(outputDir, "prices.raw.json"), pricesRawText);
+  await writeFile(join(outputDir, "catalog.json"), JSON.stringify(derivedCatalog, null, 2) + "\n");
   await writeFile(join(outputDir, "sync.json"), JSON.stringify(metadata, null, 2) + "\n");
   return { outputDir, metadata };
 }

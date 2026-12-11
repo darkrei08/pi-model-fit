@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +46,7 @@ test("fills a missing output limit from the preferred vendor as a labeled claim"
   assert.deepEqual(resolveMaxOutput({ maxOutput: null }, { preferredProvider: "x", matches: [] }), { maxOutput: null, maxOutputSource: "unknown" });
 });
 
-test("sync writes dated raw and normalized outputs with a redacted endpoint", async () => {
+test("sync writes the derived catalog with raw-payload provenance and a redacted endpoint", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cliproxyapi-sync-"));
   const configPath = join(dir, "cliproxyapi.json");
   writeFileSync(configPath, JSON.stringify({ baseUrl: "http://127.0.0.1:8317", apiKey: "secret-token" }));
@@ -63,7 +64,16 @@ test("sync writes dated raw and normalized outputs with a redacted endpoint", as
     assert.equal(meta.prices.matchedModels, 1);
     assert.equal(meta.gateway.endpoint, "http://127.0.0.1:8317");
     assert.doesNotMatch(readFileSync(join(result.outputDir, "sync.json"), "utf8"), /secret-token/);
-    assert.equal(JSON.parse(readFileSync(join(result.outputDir, "catalog.json"), "utf8"))[0].route, "cliproxyapi/deepseek-v4.1-flash");
+    assert.deepEqual(meta.files, ["catalog.json", "sync.json"]);
+    const derived = JSON.parse(readFileSync(join(result.outputDir, "catalog.json"), "utf8"));
+    assert.equal(derived.rows[0].route, "cliproxyapi/deepseek-v4.1-flash");
+    assert.equal(derived.derivedFrom.sourceUrl, "http://127.0.0.1:8317/v1/models?client_version=pi");
+    assert.equal(derived.derivedFrom.capturedAt, "2026-11-21T12:00:00.000Z");
+    const sha256 = (name) => createHash("sha256").update(readFileSync(join(result.outputDir, name))).digest("hex");
+    assert.equal(derived.derivedFrom.rawSha256, sha256("gateway-models.raw.json"));
+    assert.equal(derived.derivedFrom.prices.rawSha256, sha256("prices.raw.json"));
+    assert.equal(derived.derivedFrom.prices.sourceUrl, "https://models.dev/api.json");
+    assert.deepEqual(meta.derivedFrom, derived.derivedFrom);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

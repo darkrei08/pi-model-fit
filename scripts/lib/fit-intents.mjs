@@ -21,7 +21,7 @@
 // as the `pins` argument (role -> route) built by the caller from those
 // existing authorities, and this module never writes and never emits a route
 // that is not present in `rows`.
-import { assessFreshness } from "./cache-policy.mjs";
+import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
 import { readPolicy } from "../context-policy.mjs";
 
 // Long-context threshold: `preferredOperationalTokens` from
@@ -211,10 +211,29 @@ export const INTENTS = {
   },
 };
 
-function quotaGate(freshness) {
+// #19 C3: when the caller supplies quotaEvidenceByDomain (quota-remaining
+// adapter results passed via ctx/provenance), this gate mirrors selector
+// gate 7 per billing domain without forking freshness (cache-policy
+// quotaEntryFresh owns the rule): explicit exhaustion fails even when stale,
+// fresh remaining>0 passes, stale/opaque/absent never passes. Without a
+// supplied map the legacy provenance-freshness verdict applies unchanged.
+function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperation = false) {
   return {
     name: "quota-evidence",
-    check() {
+    check(row, ctx) {
+      const map = quotaEvidenceByDomain ?? ctx?.quotaEvidenceByDomain ?? null;
+      if (map != null && typeof map === "object") {
+        const domain = row?.domain ?? (String(row?.route ?? "").includes("/") ? String(row.route).split("/")[0] : null);
+        const entry = domain != null ? map[domain] : undefined;
+        if (!entry || typeof entry !== "object") return unknown(`no quota evidence for domain=${domain ?? "unknown"} (no entry emitted by its source); quota unknown`);
+        const remaining = entry.remaining;
+        const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
+        if (entry.exhausted === true || (hasRemaining && remaining === 0)) return fail(`quota-exhausted (remaining=${hasRemaining ? remaining : "exhausted=true"}, domain=${domain}): explicit exhaustion closes this route`);
+        const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
+        if (hasRemaining && remaining > 0) return fresh ? pass(`quota remaining=${remaining} (>0) on domain=${domain}, fresh for this operation`) : unknown(`quota remaining=${remaining} on domain=${domain} but evidence is stale/not acquired this operation; headroom unknown`);
+        if (hasRemaining) return unknown(`quota remaining=${remaining} on domain=${domain} is not a usable headroom value; quota unknown`);
+        return fresh ? pass(`quota on domain=${domain} re-probed this operation and emitted no exhaustion (opaque source, no remaining field)`) : unknown(`quota on domain=${domain} is opaque (no remaining/exhausted field emitted) and was not re-probed this operation; quota unknown`);
+      }
       // cache-policy.mjs: quota evidence is reusable for routing only when
       // freshly acquired in this operation. Stale/absent => unknown, never pass.
       return freshness?.reusableForRouting === true
@@ -256,22 +275,24 @@ function eligibilityOf(row, ctx) {
   };
 }
 
-export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, now = undefined } = {}) {
+export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, quotaEvidenceByDomain = undefined, quotaFreshThisOperation = false, now = undefined } = {}) {
   const spec = INTENTS[intent];
   if (!spec) throw new Error(`unknown intent: ${intent} (expected one of: ${Object.keys(INTENTS).join(", ")})`);
   const ctx = {
     plans: plans ?? {},
     benchmarks,
     contextWindows: contextWindows ?? {},
+    quotaEvidenceByDomain: quotaEvidenceByDomain ?? null,
   };
-  // Caller may also fold plans/contextWindows into a ctx-shaped provenance arg; explicit params win.
+  // Caller may also fold plans/contextWindows/quotaEvidenceByDomain into a ctx-shaped provenance arg; explicit params win.
   if (provenance && typeof provenance === "object") {
     if (!plans && provenance.plans) ctx.plans = provenance.plans;
     if (contextWindows === undefined && provenance.contextWindows) ctx.contextWindows = provenance.contextWindows;
     if (benchmarks === undefined && provenance.benchmarks) ctx.benchmarks = provenance.benchmarks;
+    if (quotaEvidenceByDomain === undefined && (provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence)) ctx.quotaEvidenceByDomain = provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence;
   }
   const freshness = resolveFreshness(provenance, now);
-  const gates = [...spec.gates, quotaGate(freshness)];
+  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true)];
   const pinByRole = pinMap(pins);
 
   const wanted = role != null ? rows.filter((r) => r.role === role || r.role === `alias:${role}`) : rows;

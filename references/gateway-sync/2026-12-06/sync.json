@@ -28,9 +28,17 @@
   },
   "modelCount": 100,
   "files": [
-    "gateway-models.raw.json",
-    "prices.raw.json",
     "catalog.json",
     "sync.json"
-  ]
+  ],
+  "derivedFrom": {
+    "sourceUrl": "http://127.0.0.1:8317/v1/models?client_version=pi",
+    "capturedAt": "2026-12-06T09:01:25.504Z",
+    "rawSha256": "0d604b22a22f37bf2d66430326ffa99f580a660d7ff78531cb61d6b825b7e134",
+    "prices": {
+      "sourceUrl": "https://models.dev/api.json",
+      "capturedAt": "2026-12-06T09:01:25.504Z",
+      "rawSha256": "09d40bf3012a353fd296d002bee323503443941a539aedf4f435ad5c4f46e169"
+    }
+  }
 }

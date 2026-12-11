@@ -126,14 +126,19 @@
 // ['quality'] (matrix order). Unknown axis or billing value throws (the CLI
 // handler maps that to exit 2 before spawning anything).
 //
-// PINS (mirrors MF-10, with one safety override): a pin naming a row present
+// PINS (mirrors MF-10, with safety overrides): a pin naming a row present
 // in `rows` selects it (status 'pinned', selectedByPin=true) even when it
-// fails gates 3-9+ -- the selector REPORTS it, apply paths decide. EXCEPTION:
+// fails gates 3-9+ -- the selector REPORTS it, apply paths decide. EXCEPTIONS:
 // a pin failing gate 1 (identity) or gate 2 (runtime-listing) is NOT
 // selected: selected=null, status='unknown', pinRejected records the gate --
-// safety beats pin for identity/listing only. A pin naming a route absent
-// from rows is reported as pinNotice and selection proceeds from rows only.
-// A selected route is always a row from `rows`; none is ever invented.
+// safety beats pin for identity/listing only. A pin whose gate 7 verdict is
+// explicit quota exhaustion on FRESH evidence (quotaEntryFresh) is likewise
+// rejected (pinRejected gate 'quota-policy', quota-exhausted) but selection
+// then falls through to the eligible ranking, so the composing applier can
+// move the primary; stale/unknown quota never rejects a pin. A pin naming a
+// route absent from rows is reported as pinNotice and selection proceeds
+// from rows only. A selected route is always a row from `rows`; none is
+// ever invented.
 //
 // STATUS: 'selected' (top of ranking), 'pinned', 'unknown' (no eligible row
 // but at least one candidate blocked only by unknown evidence, or a pin
@@ -153,7 +158,7 @@
 // owner -- then a cooldown belongs in that owner, composed here, not a
 // second memory invented by the selector.
 import { INTENTS, parseMeasured } from "./fit-intents.mjs";
-import { assessFreshness } from "./cache-policy.mjs";
+import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
 
 export const GATE_ORDER = [
   "identity",
@@ -257,14 +262,10 @@ function billingVerdict(row, ctx, requirements, domain) {
   return unknown(`no metered price or api plan evidence on row (price=${row.price ?? "absent"}, plan=${row.plan ?? "absent"}); api billing unknown`);
 }
 
-function quotaFresh(entry, quotaFreshThisOperation) {
-  if (!entry || typeof entry !== "object") return false;
-  if (entry.reusableForRouting === false || entry.fresh === false) return false;
-  if (entry.reusableForRouting === true || entry.fresh === true) return true;
-  if (entry.acquiredInThisOperation === true || entry.sameOperation === true) return true;
-  if (entry.freshness && typeof entry.freshness === "object" && entry.freshness.reusableForRouting === true) return true;
-  return quotaFreshThisOperation === true;
-}
+// Exported so callers composing an apply move reuse the SAME freshness
+// rule instead of forking it (command-registry quota move, #19). The rule
+// itself lives in cache-policy.mjs (quotaEntryFresh), the freshness owner.
+export const quotaFresh = quotaEntryFresh;
 
 function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation) {
   const entry = domain !== null ? quotaEvidenceByDomain?.[domain] : undefined;
@@ -291,7 +292,16 @@ function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThi
   return unknown(`no quota evidence for ${where} (no entry emitted by its source); quota unknown`);
 }
 
-function healthVerdict(row) {
+// ctx runtime-health evidence (#19 C8): caller-supplied per-route/per-domain
+// verdicts (e.g. normalized from a health-probe snapshot object; the probe
+// itself writes no artifact). Dead fails outright; alive/healthy passes
+// unless a row marker already failed; absent/unknown falls back to row
+// markers, so no evidence still yields unknown, never pass.
+function healthVerdict(row, ctxHealth = undefined) {
+  const raw = ctxHealth && typeof ctxHealth === "object" ? (ctxHealth.state ?? ctxHealth.status ?? ctxHealth.health ?? ctxHealth.verdict) : ctxHealth;
+  const ctxState = raw == null ? null : String(raw).trim().toLowerCase();
+  const ctxDead = ctxState !== null && /dead|fail|error|unhealthy|exhausted/.test(ctxState);
+  if (ctxDead) return fail(`runtime-health ctx evidence=${String(raw)}: family/route reported dead`);
   const markers = [];
   if (row.error !== undefined && row.error !== null && row.error !== false && String(row.error).trim() !== "") markers.push(`error=${typeof row.error === "object" ? "present" : String(row.error)}`);
   if (row.failed === true) markers.push("failed=true");
@@ -300,6 +310,7 @@ function healthVerdict(row) {
   if (row.status != null && /error|fail|unhealthy|dead/i.test(String(row.status))) markers.push(`status=${row.status}`);
   if (row.flags != null && /dead account|not listed/i.test(String(row.flags))) markers.push(`flags=${row.flags}`);
   if (markers.length) return fail(`explicit runtime-health failure marker(s): ${markers.join(", ")}`);
+  if (ctxState !== null && /^(alive|healthy|ok|ready|pass|passed)$/.test(ctxState)) return pass(`explicit runtime-health ctx evidence: ${String(raw)}`);
   const ok = [];
   const HEALTH_OK = new Set(["ok", "healthy", "ready", "pass", "passed", "stop", "completed"]);
   if (row.health != null && HEALTH_OK.has(String(row.health).trim().toLowerCase())) ok.push(`health=${row.health}`);
@@ -333,6 +344,8 @@ export function selectRoute({
   capabilitiesByRoute = undefined,
   benchmarks = undefined,
   quotaFreshThisOperation = false,
+  runtimeHealthByDomain = undefined,
+  runtimeHealthByRoute = undefined,
   now = undefined,
 } = {}) {
   const billing = requirements.billing ?? "any";
@@ -417,8 +430,8 @@ export function selectRoute({
     });
     // 7 quota policy
     gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation) });
-    // 8 runtime health
-    gates.push({ gate: "runtime-health", ...healthVerdict(row) });
+    // 8 runtime health (row markers, then ctx per-route/per-domain evidence)
+    gates.push({ gate: "runtime-health", ...healthVerdict(row, runtimeHealthByRoute?.[route] ?? (domain !== null ? runtimeHealthByDomain?.[domain] : undefined)) });
     // 9+ intent gates (reused, not forked)
     for (const g of intentGates) gates.push({ gate: g.name, ...g.check(row, ctx) });
 
@@ -496,10 +509,21 @@ export function selectRoute({
     const identityGate = pinCandidate.gates.find((g) => g.gate === "identity");
     const listingGate = pinCandidate.gates.find((g) => g.gate === "runtime-listing");
     const blocker = identityGate?.status !== "pass" ? identityGate : listingGate?.status !== "pass" ? listingGate : null;
+    // Pin-vs-quota (#19 C5): explicit exhaustion on FRESH evidence rejects the
+    // pin; stale/unknown quota keeps current pin precedence. Freshness reuses
+    // cache-policy quotaEntryFresh, never a forked rule here.
+    const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
+    const quotaEntry = quotaByDomain[pinCandidate.domain];
+    const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
     if (blocker) {
       status = "unknown";
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: blocker.gate, reason: `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails ${blocker.gate}; safety beats pin for identity/listing, the pin is reported not selected`;
+    } else if (quotaExhaustedFresh) {
+      pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: "quota-policy", reason: `quota-policy: fail \u2014 ${quotaGate.evidence}` };
+      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but its quota is explicitly exhausted on fresh evidence (quota-exhausted); the pin is rejected and selection proceeds from eligible rows`;
+      if (eligible.length) { status = "selected"; selectedCandidate = eligible[0]; }
+      else status = "unavailable";
     } else {
       status = "pinned";
       selectedCandidate = pinCandidate;

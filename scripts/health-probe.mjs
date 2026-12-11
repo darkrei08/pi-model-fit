@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Read-only, bounded health probe for canonical role primaries.
 // It never writes to the role matrix, settings, HA groups, or credentials.
+// Its only write is the opt-in artifact (--out, default state-paths health
+// snapshot location): per-family verdicts with no route evidence/payload.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { attributeDomain } from "./quota.mjs";
 import { fitTable, terminalWidth, wrapBlock } from "./lib/table.mjs";
+import { healthSnapshotPath } from "./lib/state-paths.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 const EFFORT = /^(.*?)(?::(off|minimal|low|medium|high|xhigh|max))?$/;
@@ -181,7 +184,42 @@ export function buildHealthSnapshot({ routes = [], runner, nonce = `PING-${rando
   };
 }
 
+// #19 C8 artifact: the ONLY shape the probe persists. Per-family verdict
+// (healthy->alive, dead->dead, else unknown) plus a counts-only detail;
+// route identifiers + verdicts persist; outputs, nonce and token usage
+// never persist.
+export function buildHealthArtifact(snapshot) {
+  const verdictOf = (state) => (state === "healthy" ? "alive" : state === "dead" ? "dead" : "unknown");
+  const families = {};
+  for (const [family, value] of Object.entries(snapshot?.families ?? {})) {
+    const routes = Array.isArray(value?.routes) ? value.routes : [];
+    const healthy = routes.filter((r) => r.state === "healthy").length;
+    const dead = routes.filter((r) => r.state === "dead").length;
+    const unknown = routes.length - healthy - dead;
+    families[family] = {
+      verdict: verdictOf(value?.state),
+      detail: `routes=${routes.length} healthy=${healthy} dead=${dead} unknown=${unknown}`,
+    };
+  }
+  const routes = [];
+  for (const r of Array.isArray(snapshot?.routes) ? snapshot.routes : []) {
+    const route = typeof r?.route === "string" && r.route ? r.route : null;
+    const id = typeof r?.id === "string" && r.id ? r.id : null;
+    if (!route && !id) continue;
+    routes.push({ ...(route ? { route } : {}), ...(id ? { id } : {}), verdict: verdictOf(r?.state) });
+  }
+  return { schemaVersion: 1, generatedAt: snapshot?.generatedAt ?? null, families, routes };
+}
+
+export function writeHealthArtifact(snapshot, path) {
+  const artifact = buildHealthArtifact(snapshot);
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  return artifact;
+}
+
 export function healthExitCode(snapshot) {
+  if (!Array.isArray(snapshot?.routes) || snapshot.routes.length === 0) return 2;
   if ((snapshot?.counts?.unknown ?? 0) > 0) return 2;
   if ((snapshot?.counts?.dead ?? 0) > 0) return 1;
   return 0;
@@ -253,16 +291,19 @@ function parseArgs(argv) {
     extensionPath: value("--extension") ?? process.env.PI_CLIPROXY_EXTENSION ?? DEFAULT_CLIPROXY_EXTENSION,
     timeoutMs: Number(value("--timeout-ms") ?? 20_000),
     width: Number(value("--width") ?? terminalWidth()),
+    out: value("--out") ?? healthSnapshotPath(),
   };
 }
 
 function help() {
   return [
-    "Usage: node scripts/health-probe.mjs [--json] [--settings PATH] [--role-groups PATH]",
+    "Usage: node scripts/health-probe.mjs [--json] [--out PATH] [--settings PATH] [--role-groups PATH]",
     "       [--pi-dir PATH] [--pi-bin PATH] [--extension PATH] [--timeout-ms N] [--width N]",
     "",
     "Classifies every canonical primary from the live role matrix as healthy, dead or unknown.",
-    "Read-only: no matrix, settings, HA, credential or provider configuration file is written.",
+    "Writes only the per-family verdict artifact (--out PATH, default: state-paths health snapshot);",
+    "no matrix, settings, HA, credential or provider configuration file is written. Probe execution",
+    "spends real inference and stays an explicit operator act."
   ].join("\n");
 }
 
@@ -277,6 +318,8 @@ if (isEntrypoint(import.meta.url)) {
       const roleGroups = readJson(options.roleGroups ?? join(piDir, "pi-ha-role-groups.json"));
       const routes = canonicalRoutesFromSettings(settings, roleGroups?.roleGroups ?? roleGroups);
       const snapshot = buildHealthSnapshot({ routes, runner: makeRunner(options) });
+      writeHealthArtifact(snapshot, options.out);
+      console.error(`health-probe: wrote health snapshot artifact to ${options.out}`);
       console.log(options.json ? JSON.stringify(snapshot, null, 2) : renderHealthSnapshot(snapshot, options.width));
       process.exitCode = healthExitCode(snapshot);
     } catch (error) {
