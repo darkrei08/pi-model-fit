@@ -3,7 +3,13 @@
 // across CLIProxyAPI and native providers, applying vekexasia context-budget best practices,
 // and recommending optimal models and reasoning efforts for Pi workflow roles.
 //
-// Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json]
+// Usage: node scripts/report.mjs [--out <file>] [--stdout] [--json] [--from-evidence <inputs-dir>]
+//
+// A live run freezes the inputs it consumed (inventory snapshot, preflight
+// payload, plan detection, bridge listing, GGA provider, role groups,
+// history, threshold policy, registries, fetched catalogs, clock) into
+// `<userReportsDir>/inputs-<date>/`. `--from-evidence <dir>` replays a report
+// offline from those frozen inputs only: no live probe, fetch, or bridge call.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
@@ -59,12 +65,50 @@ const skillRootForPolicy = join(import.meta.dirname, "..");
 // reports/ dir is read only as a legacy history fallback.
 const userReportsDir = resolveReportsDir({ env: process.env, packageRoot: skillRootForPolicy });
 const legacyReports = legacyReportsDir({ packageRoot: skillRootForPolicy });
+// Frozen-input replay (--from-evidence): loaded and validated before any
+// inventory acquisition or output-path write, so a missing or incomplete
+// evidence dir fails closed and leaves nothing written.
+const fromEvidenceEquals = process.argv.find((arg) => arg.startsWith("--from-evidence="));
+const fromEvidenceIndex = process.argv.indexOf("--from-evidence");
+const hasFromEvidence = Boolean(fromEvidenceEquals) || fromEvidenceIndex !== -1;
+const fromEvidenceArg = fromEvidenceEquals
+  ? fromEvidenceEquals.slice("--from-evidence=".length)
+  : fromEvidenceIndex !== -1 ? process.argv[fromEvidenceIndex + 1] ?? "" : undefined;
+let frozen = null;
+if (hasFromEvidence) {
+  const failFrozen = (message) => {
+    console.error(`report: --from-evidence ${fromEvidenceArg || "(missing argument)"}: ${message}`);
+    process.exit(1);
+  };
+  if (!fromEvidenceArg || fromEvidenceArg.startsWith("--")) failFrozen("missing evidence directory argument");
+  const evidenceDir = resolve(fromEvidenceArg);
+  for (const name of ["metadata.json", "snapshot.json", "catalogs.json"]) {
+    if (!existsSync(join(evidenceDir, name))) failFrozen(`missing ${name} in ${evidenceDir}; cannot replay offline`);
+  }
+  try {
+    frozen = {
+      dir: evidenceDir,
+      metadata: JSON.parse(readFileSync(join(evidenceDir, "metadata.json"), "utf8")),
+      snapshot: JSON.parse(readFileSync(join(evidenceDir, "snapshot.json"), "utf8")),
+      catalogs: JSON.parse(readFileSync(join(evidenceDir, "catalogs.json"), "utf8")),
+    };
+  } catch (error) {
+    failFrozen(`unreadable frozen input (${error instanceof Error ? error.message : String(error)})`);
+  }
+  if (!frozen.metadata?.dateStr || !frozen.metadata?.timestamp || !frozen.metadata?.nodeVersion) failFrozen("metadata.json lacks dateStr/timestamp/nodeVersion");
+  for (const field of ["inventory", "preflight", "plan", "bridgeListing", "roleGroupMap", "mergedHistory", "thresholdPolicy", "registries"]) {
+    if (frozen.snapshot?.[field] == null) failFrozen(`snapshot.json lacks ${field}`);
+  }
+  if (!frozen.snapshot.registries?.sourceIndex || !frozen.snapshot.registries?.parameterIndex || !frozen.snapshot.registries?.providerIndex) {
+    failFrozen("snapshot.json registries are incomplete");
+  }
+}
 // Validate the output target BEFORE any inventory/cache writes, resolving
 // symlinks: a refused --out must leave nothing written, and a symlink inside
 // an allowed root must not redirect the write outside it. Allowed roots: the
 // user reports dir (the default target), the git worktree of a local checkout,
 // or an installed skill directory.
-const targetDateStr = new Date().toISOString().slice(0, 10);
+const targetDateStr = frozen?.metadata.dateStr ?? new Date().toISOString().slice(0, 10);
 const earlyOutIndex = process.argv.indexOf("--out");
 const targetPath = earlyOutIndex !== -1 && process.argv[earlyOutIndex + 1]
   ? resolve(process.argv[earlyOutIndex + 1])
@@ -112,14 +156,14 @@ if (!insideAllowed(targetPath) || (jsonTargetPath !== targetPath && !insideAllow
   console.error(`report: refusing to write ${targetPath}: outside the user reports dir, a git worktree, or the installed skill directory. Pass --out with a path inside one of those.`);
   process.exit(1);
 }
-const thresholdPolicy = loadThresholdPolicy(thresholdPolicyPath(process.argv.slice(2), process.env, skillRootForPolicy));
+const thresholdPolicy = frozen ? frozen.snapshot.thresholdPolicy : loadThresholdPolicy(thresholdPolicyPath(process.argv.slice(2), process.env, skillRootForPolicy));
 const referencesRoot = join(skillRootForPolicy, "references");
 const readRegistry = (name) => JSON.parse(readFileSync(join(referencesRoot, name), "utf8"));
 // Load report registries before inventory/catalog generation so every later value has
 // the same source, parameter, and provider vocabulary.
-const sourceIndex = readRegistry("source-index.json");
-const parameterIndex = readRegistry("parameter-index.json");
-const providerIndex = readRegistry("provider-index.json");
+const sourceIndex = frozen ? frozen.snapshot.registries.sourceIndex : readRegistry("source-index.json");
+const parameterIndex = frozen ? frozen.snapshot.registries.parameterIndex : readRegistry("parameter-index.json");
+const providerIndex = frozen ? frozen.snapshot.registries.providerIndex : readRegistry("provider-index.json");
 
 function computeContextBudget(contextStr, maxOutStr) {
   const c = parseTokenString(contextStr);
@@ -164,23 +208,24 @@ function computeContextBudget(contextStr, maxOutStr) {
 
 // 1. One in-process inventory acquisition: the catalog is probed once and
 // shared by the inventory payload and the preflight snapshot.
-const snapshot = await getInventorySnapshot();
+const snapshot = frozen ? frozen.snapshot : await getInventorySnapshot();
 const parsedInventory = snapshot.inventory;
 const normalizedRoles = normalizeRoleRoutes(parsedInventory.roles ?? []);
 const inventory = { ...parsedInventory, roles: normalizedRoles };
 const preflight = snapshot.preflight;
-const plan = await detectPlans({ dir: parsedInventory.piDir });
+const plan = frozen ? frozen.snapshot.plan : await detectPlans({ dir: parsedInventory.piDir });
 const availableModels = new Set(inventory.availableModels);
 const selectAvailable = (candidates) => chooseAvailable(candidates, availableModels);
 const routeEvidence = (model) => availableModels.has(model) ? "Pi-listed; entitlement/inference/quota UNKNOWN" : "UNVERIFIED / unavailable";
 
 // 2. Fetch the bounded public catalogs used for cross-checking.
-const catalogs = await loadCatalogs();
+const catalogs = frozen ? frozen.catalogs : await loadCatalogs();
 
 const dateStr = targetDateStr;
-const timestamp = new Date().toISOString();
+const timestamp = frozen?.metadata.timestamp ?? new Date().toISOString();
+const nodeVersion = frozen?.metadata.nodeVersion ?? process.version;
 const historyFrom = (dir) => loadHistory({ reportsDir: dir, currentDate: dateStr });
-const mergedHistory = (() => {
+const mergedHistory = frozen ? frozen.snapshot.mergedHistory : (() => {
   const byDate = new Map();
   for (const file of [...historyFrom(userReportsDir).files, ...historyFrom(legacyReports).files]) {
     if (!byDate.has(file.date)) byDate.set(file.date, file);
@@ -301,7 +346,7 @@ const roleThresholdRows = normalizedRoles.map((role) => {
 });
 const thresholdAdvisoryLines = thresholdAdvisories(thresholdPolicy, roleThresholdRows);
 
-const roleGroupMap = loadRoleGroupMap(inventory.piDir);
+const roleGroupMap = frozen ? frozen.snapshot.roleGroupMap : loadRoleGroupMap(inventory.piDir);
 const roleResponsibilities = Object.fromEntries(roleRecommendations.map((row) => [row.role, row.rationale]));
 const normalizeRoute = (value) => String(value ?? "").replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
 const matrixRows = normalizedRoles.map((role) => {
@@ -356,12 +401,12 @@ function resolveGgaConfig(rawProvider, roles, aliases) {
 
 // GGA configuration is independent from the workflow reviewer role. The explicit
 // environment override wins over the non-secret PROVIDER metadata in `.gga`.
-const ggaProviderOverride = process.env.GGA_PROVIDER?.trim() || null;
-const ggaProviderMetadata = readGgaProvider();
+const ggaProviderOverride = frozen ? (frozen.snapshot.ggaProviderOverride ?? null) : (process.env.GGA_PROVIDER?.trim() || null);
+const ggaProviderMetadata = frozen ? (frozen.snapshot.ggaProviderMetadata ?? null) : readGgaProvider();
 const ggaProviderRaw = ggaProviderOverride ?? ggaProviderMetadata;
 const ggaConfig = resolveGgaConfig(ggaProviderRaw, normalizedRoles, inventory.aliases);
 const currentReviewer = normalizedRoles.find((r) => r.role === "reviewer");
-const bridgeListing = (() => {
+const bridgeListing = frozen ? frozen.snapshot.bridgeListing : (() => {
   if (!ggaConfig?.bridge || !ggaConfig.provider) {
     return { status: "UNKNOWN", detail: "effective GGA bridge or provider is UNKNOWN" };
   }
@@ -478,11 +523,11 @@ const openItems = [
 
 // Build Markdown Report
 // weekly-refresh.mjs passes its outcome here so a failed/partial run is visible in the dated report.
-const weeklyRefreshOutcome = parseOutcomeEnv(process.env.WEEKLY_REFRESH_OUTCOME);
+const weeklyRefreshOutcome = frozen ? (frozen.snapshot.weeklyRefreshOutcome ?? null) : parseOutcomeEnv(process.env.WEEKLY_REFRESH_OUTCOME);
 const md = `# Model Evaluation & Role Fit Report (${dateStr})
 
 Generated on: \`${timestamp}\`
-Runtime: Node ${process.version} | Pi Directory: \`${inventory.piDir}\`
+Runtime: Node ${nodeVersion} | Pi Directory: \`${inventory.piDir}\`
 Configuration Sources:
 - Roles: \`${inventory.sources.roles ?? "none"}\`
 - Settings: \`${inventory.sources.settings ?? "none"}\`
@@ -647,6 +692,55 @@ ${renderBenchmarkMarkdown(benchmark)}
 2. **Run authorized workload comparisons**: Compare current routes with candidates only when inference, latency, quota, and task-quality evidence can be recorded.
 3. **Maintain bounded compaction headroom**: For long tool-heavy sessions, configure \`compaction.reserveTokens\` using the target/floor trigger policy from Section 2.
 `;
+
+// Freeze the live inputs this report consumed so --from-evidence can replay
+// it byte-identically offline. Files are mode 0600: the snapshot holds local
+// paths and provider names only (never credential values), matching the
+// preflight cache's own redaction boundary.
+const inputsDir = join(userReportsDir, `inputs-${dateStr}`);
+function writeFrozenInputs() {
+  // One inputs-<date> dir per day is the dated evidence slot; a second live
+  // run the same day must not overwrite the first run's frozen inputs, so it
+  // lands in a timestamped sibling (inputs-<date>-<HHMMSS>, then -2, ...).
+  let targetInputsDir = inputsDir;
+  let suffix = 0;
+  while (existsSync(join(targetInputsDir, "metadata.json"))) {
+    suffix += 1;
+    const stamp = `${dateStr}-${timestamp.slice(11, 19).replaceAll(":", "")}${suffix > 1 ? `-${suffix}` : ""}`;
+    targetInputsDir = join(userReportsDir, `inputs-${stamp}`);
+  }
+  mkdirSync(targetInputsDir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(targetInputsDir, "metadata.json"), `${JSON.stringify({ version: 1, dateStr, timestamp, nodeVersion: process.version }, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  const frozenSnapshot = {
+    inventory: parsedInventory,
+    preflight,
+    plan,
+    bridgeListing,
+    roleGroupMap,
+    mergedHistory,
+    thresholdPolicy,
+    registries: { sourceIndex, parameterIndex, providerIndex },
+    ggaProviderOverride,
+    ggaProviderMetadata,
+    weeklyRefreshOutcome,
+  };
+  writeFileSync(join(targetInputsDir, "snapshot.json"), `${JSON.stringify(frozenSnapshot, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  writeFileSync(join(targetInputsDir, "catalogs.json"), `${JSON.stringify(catalogs, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  const cachePath = preflight?.cache?.path;
+  if (cachePath && existsSync(cachePath)) {
+    writeFileSync(join(targetInputsDir, "preflight-cache.json"), readFileSync(cachePath), { mode: 0o600 });
+  }
+}
+if (!frozen) {
+  try {
+    writeFrozenInputs();
+  } catch (error) {
+    // Fail closed: a report written without its frozen inputs could never be
+    // replayed, so refuse it here, before the report target is touched.
+    console.error(`report: refusing to write ${targetPath}: could not freeze live inputs under ${inputsDir}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
+}
 
 const isJson = process.argv.includes("--json");
 const isStdout = process.argv.includes("--stdout");
