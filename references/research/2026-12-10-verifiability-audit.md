@@ -264,3 +264,158 @@ The refresh itself was **not run** in this docs-only audit.
    committed report is the record and the site is the reproducible artifact.
 5. Reconcile the `*.rs` discrepancy (A2): either the live hook output came
    from an unexamined profile — name it — or correct the recorded list.
+
+## F. Appendix — close-out re-audit (2026-12-11)
+
+Close-out audit for #20, judged from this tree (baseline `cbef7d8`,
+"421 tests" per the ticket brief) plus verifiable host state read-only
+(`gga config` output, `.gga` symlink resolution, frozen-replay test
+presence). Audit date: 2026-12-11 (host clock, `date -u`). No host
+configuration was changed by this audit; no live GGA pass, live report
+generation, or deployed-copy refresh was run. Note on numbering: the
+wave-2 commit `ce117cc` (branch
+`pi-extensible-workflows/d0fee7f0-.../f056f588cf9739ad`, not an ancestor
+of this HEAD) already appends its own "## F" wave-2 section to this file;
+the merge owner must reconcile the duplicate section letter.
+
+### F-verdict: NOT met (destination as written)
+
+Neither destination clause holds completely in this tree today. The
+sub-verdicts below say exactly which parts moved since sections A-E;
+"NOT met" is the close-out verdict for the destination text, not a claim
+that nothing improved: the global `*.rs` gap (criterion 2) is cured at
+the global tier, all dangling symlinks found in wave 1 resolve, and the
+site still rebuilds byte-identically. What still fails is "every change"
+and "every repository" in (a), and the frozen-replay mechanism is not
+present in this tree at all in (b).
+
+### F1. (a) Harness coverage: `.mjs` / `.md` / `.rs`, census-wide
+
+Host state re-verified read-only on 2026-12-11:
+
+- `gga config` in this worktree: `Project: Not found` (no `.gga` in this
+  worktree), global `/root/.config/gga/config` effective:
+  `FILE_PATTERNS: *.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go,*.rs`,
+  `EXCLUDE_PATTERNS` unchanged (still includes `*.test.mjs`/`*.spec.mjs`),
+  `PROVIDER: kilo:reviewer-model`, `TIMEOUT: 900s`. The `*.rs` addition
+  claimed by wave 2 is present (backup
+  `/root/.config/gga/config.bak-pre-rs-20261210` still shows the pre-edit
+  list without `*.rs`). Criterion 2 of section C is therefore cured for
+  the global profile; this repo's one tracked Rust file
+  (`references/benchmarks/native-2026-12-10/rust/main.rs`) is now inside
+  the global patterns.
+- Symlink resolution: the wave-1 dangling links are repaired. Recount
+  `find /root/git /root/.herdr/worktrees -maxdepth 4 -name .gga`: 75
+  entries (39 regular files + 36 symlinks), 36/36 symlinks resolve, 0
+  dangling, and `/root/.gga` resolves to the canonical `*` profile. The
+  main `pi-model-fit` checkout's `.gga` now resolves to
+  `../pi-dotenv/agents/gga-pi/profiles/reviewer.gga` (`FILE_PATTERNS="*"`,
+  confirmed by `gga config` there: `Project: .gga`, patterns `*`).
+- Census coverage (pattern + exclude lines read from the resolved `.gga`
+  of every census root, hook presence read via each root's git common
+  dir; effective patterns spot-checked with `gga config` in 5 roots
+  covering each tier, including a no-`FILE_PATTERNS` root, which resolves
+  to the global list):
+
+  | Effective `FILE_PATTERNS` tier | Roots | `.mjs` | `.md` | `.rs` | test `.mjs` |
+  |---|---|---|---|---|---|
+  | `"*"` (canonical profile) | 38 | yes | yes | yes | yes |
+  | none in project `.gga` → global (now incl. `*.rs`) | 8 | yes | yes | yes | no (global excludes) |
+  | `*.ts,*.tsx,*.js,*.mjs,*.py,*.go,*.rs,*.md` (excludes `*.test.*`) | 6 | yes | yes | yes | no |
+  | `*.ts,*.tsx,*.js,*.jsx,*.mjs,*.md,*.py,*.go` (no `*.rs`) | 17 | yes | yes | no | no |
+  | `*.mjs,*.md,*.yaml,*.yml` | 2 | yes | yes | no | yes |
+  | `*.sh,*.ps1,*.mjs,*.js` | 2 | yes | no | no | yes |
+  | `*.ts,*.tsx,*.js,*.jsx` | 2 | no | no | no | no |
+
+  Totals over the 75-root census: `.mjs` 73/75, `.md` 71/75, `.rs` 52/75,
+  test `.mjs` files reviewed in only 42/75 roots (excluded in 33/75,
+  plus in every global-fallback root). Pre-commit hook present in
+  70/75 census roots; absent in 5 (`apt-dati-errati`,
+  `cron-alloggiati-web`, `cron-alloggiati-web-u2`,
+  `github-starred-portfolio`,
+  `realme-GT-Master-edition-RMX3363GDPR_11_F.18_2024062021490080`).
+- Checked-vs-inventory accounting: the pattern/hook state above was read
+  for 75/75 census roots (100% of the maxdepth-4 `.gga` census under
+  `/root/git` and `/root/.herdr/worktrees`; entries are checkout/worktree
+  roots, so distinct upstream repositories are fewer). Two further roots
+  without any `.gga` were sampled explicitly and are outside that
+  denominator: this worktree (global profile; common-dir hook present in
+  the main checkout) and the `pi-extensible-workflows` main checkout
+  (`/root/git/personale/pi.dev/pi-extensible-workflows`: no `.gga`,
+  `gga config` falls back to global, and still no pre-commit hook — the
+  section E3 residual stands; its fork checkout does carry a resolving
+  `.gga`). Repositories with no `.gga` elsewhere on the host, or outside
+  the searched trees/depth, were not inventoried: "every repository" is
+  therefore not proven by this census, only bounded by it.
+- Test-file exclusion rationale: **absent — residual doc gap, not a
+  recorded policy.** Searches of this tree, of the wave-2 commit
+  `ce117cc`, and of both live config files found no statement that the
+  `*.test.mjs`/`*.spec.mjs` exclusion is deliberate policy or why. Wave 1
+  recorded the exclusion and left the decision open (A4, E2); wave 2
+  recorded it as an unchanged residual (its F4: "`*.test.mjs` exclusion
+  ... unchanged by wave 2") without adding a rationale; the global
+  config comment above `EXCLUDE_PATTERNS` explains only GGA's
+  explicit-suffix mechanics, not a policy reason, and the canonical `*`
+  profile excludes no test files at all, so the tiers are inconsistent.
+  This audit invents no policy: either record the rationale (and why the
+  `*` tier differs) or remove the exclusion.
+
+### F2. (b) Dated-evidence reproducibility: frozen replay proof
+
+- In this tree: **absent.** `scripts/report.mjs` has no `--from-evidence`
+  mode and `scripts/report.test.mjs` has no replay test (grep: zero
+  hits). Section B3 therefore still describes this tree: `report.mjs`
+  reads the live preflight cache, live public catalogs, and the wall
+  clock, with no dated-snapshot input. Criterion 8 (report half) remains
+  BLOCKED here.
+- In the unmerged wave-2 commit `ce117cc` (not an ancestor of this HEAD):
+  present, as two tests in `scripts/report.test.mjs`:
+  1. `report freezes live inputs and --from-evidence replays
+     byte-identically offline` — proves a live run freezes
+     `metadata.json`, `snapshot.json`, `catalogs.json`, and
+     `preflight-cache.json` into `inputs-<date>/`, and that replaying
+     `--from-evidence <inputs-dir>` with every live input sabotaged
+     (empty `PATH` bin, empty agent dir, missing preflight cache, bogus
+     `GGA_PROVIDER`) reproduces the snapshot-fed original byte-for-byte
+     (`Buffer.equals` assertion), and that a second same-day live run does
+     not overwrite the first frozen snapshot.
+  2. `report --from-evidence fails closed when the evidence dir is
+     missing` — proves missing, incomplete, and argument-less evidence
+     dirs exit non-zero, write no output, and print the
+     `missing metadata.json ... cannot replay offline` error.
+  Wave 2 recorded `npm test` at 423 pass (421 baseline + these 2); this
+  audit did not re-run them (the code is not in this tree), and neither
+  wave replayed a real host `inputs-<date>` directory — the proof is the
+  hermetic fixture test only.
+- Unchanged and re-verified here: the site half of criterion 8. Two
+  scratch rebuilds (`PAGES_SOURCE_DIR=reports`, outputs under `/tmp`)
+  both printed `pages build: 44 files, 100 routes, 38 reports` and
+  `diff -rq` reported no differences.
+
+### F3. Residuals carried out of #20
+
+1. Frozen replay is not in this tree: merge `ce117cc` (or land its
+   `report.mjs`/`report.test.mjs` changes) before claiming criterion 8;
+   reconcile the duplicate "## F" appendix lettering between that commit
+   and this one. Even then, replay of a real host inputs dir remains
+   unproven (hermetic fixture only), and frozen inputs are host-local
+   (`<userReportsDir>/inputs-<date>/`), not committed dated evidence.
+2. No recorded rationale for the test-file exclusion (F1): record the
+   policy or drop the exclusion; until then "every change" is not met
+   for the 52 tracked `*.test.mjs` files in this repo under the global
+   tier (they are covered only where the `*` profile applies, e.g. the
+   main checkout).
+3. Census-wide gaps remain: `.md` missing in 4/75 roots, `.mjs` in 2/75,
+   `.rs` in 23/75 (the 17-root no-`*.rs` global copy was not updated by
+   the global-profile edit); `.json`/`.yml` tracked types are still
+   outside the global tier (covered only by the `*` tier and the two
+   `*.mjs,*.md,*.yaml,*.yml` roots).
+4. Hooks absent in 5/75 census roots, and the `pi-extensible-workflows`
+   main checkout still has neither `.gga` nor a pre-commit hook (E3
+   stands); repositories without `.gga` outside the census were not
+   inventoried, so "every repository" remains unproven beyond the
+   bounded census.
+5. NOT RUN by this audit: the wave-2 replay tests (code absent here), a
+   live GGA review pass (property of the commit-hook event), live
+   `report.mjs`/`weekly-refresh.mjs` runs, and `skill-parity --refresh`
+   (criterion 7 unchanged from B4).
