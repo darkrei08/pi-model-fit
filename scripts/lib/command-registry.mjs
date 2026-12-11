@@ -42,7 +42,7 @@
 // Aliases were evaluated and deliberately left empty: one canonical spelling
 // per command keeps help, completions and docs mechanically identical.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -703,22 +703,35 @@ function formatFitSelect(result) {
   return `${lines.join("\n")}\n`;
 }
 
-// #19 C8 runtime-health feed: health-probe.mjs writes NO artifact (stdout
-// only), so this handler never runs a probe. It consumes a caller-supplied
-// snapshot object (deps.healthProbeSnapshot, the health-probe --json shape
-// {families:{domain:{state}}, routes:[{route,id,state}]}) or a snapshot file
-// via deps.healthProbeSnapshotPath / env PI_MODEL_FIT_HEALTH_SNAPSHOT, and
+// #19 C8 runtime-health feed: health-probe.mjs writes a per-family verdict
+// artifact (--out, default state-paths health snapshot location; shape
+// {schemaVersion, generatedAt, families:{<family>:{verdict: alive|dead|
+// unknown}}}) and its stdout --json snapshot keeps the older
+// {families:{domain:{state}}, routes:[{route,id,state}]} shape. This handler
+// never runs a probe. It consumes a caller-supplied snapshot object
+// (deps.healthProbeSnapshot) or a snapshot file via
+// deps.healthProbeSnapshotPath / env PI_MODEL_FIT_HEALTH_SNAPSHOT, and
 // passes normalized per-domain/per-route verdicts to selector gate 8 via
-// ctx. Absent/malformed snapshot => no ctx evidence => gate stays unknown.
+// ctx. Freshness (#19 C8, cache-policy live-availability class): a snapshot
+// carrying generatedAt is consumed only within LIVE_AVAILABILITY_TTL_MS
+// (assessFreshness); stale/future/absent-timestamp-from-file snapshots
+// yield no ctx evidence, so gate 8 stays unknown. A snapshot object
+// injected via deps without generatedAt is the hermetic ctx seam and is
+// consumed as-is. Absent/malformed snapshot => gate stays unknown.
 function runtimeHealthFromSnapshot(snapshot) {
   const byDomain = {}; const byRoute = {};
   if (!snapshot || typeof snapshot !== "object") return { runtimeHealthByDomain: byDomain, runtimeHealthByRoute: byRoute };
   for (const [family, v] of Object.entries(snapshot.families && typeof snapshot.families === "object" ? snapshot.families : {})) {
-    const state = v?.state ?? v?.status ?? v;
-    if (state != null) byDomain[family] = String(state);
+    const state = v?.verdict ?? v?.state ?? v?.status ?? v;
+    if (state == null) continue;
+    // Accuracy bound (#19 C8): a family-wide ALIVE verdict must not pass a
+    // different, unprobed route in that family -- alive evidence applies
+    // only per-route (routes loop below). A family DEAD verdict fails the
+    // whole family closed (probed primaries dead is strong evidence).
+    if (/dead|fail|error|unhealthy|exhausted/i.test(String(state)) || String(state).trim().toLowerCase() === "unknown") byDomain[family] = String(state);
   }
   for (const r of Array.isArray(snapshot.routes) ? snapshot.routes : []) {
-    const state = r?.state ?? r?.status;
+    const state = r?.verdict ?? r?.state ?? r?.status;
     if (state == null) continue;
     if (r.route) byRoute[r.route] = String(state);
     if (r.id && r.id !== r.route) byRoute[r.id] = String(state);
@@ -730,12 +743,20 @@ function deriveRuntimeHealth(deps) {
     return { runtimeHealthByDomain: deps.runtimeHealthByDomain, runtimeHealthByRoute: deps.runtimeHealthByRoute };
   }
   let snapshot = deps.healthProbeSnapshot ?? null;
+  let fromFile = false;
   if (!snapshot) {
     const env = deps.env ?? process.env;
     const path = deps.healthProbeSnapshotPath ?? env?.PI_MODEL_FIT_HEALTH_SNAPSHOT ?? null;
-    if (path) snapshot = readJsonFile(path);
+    if (path) { snapshot = readJsonFile(path); fromFile = true; }
   }
-  return snapshot ? runtimeHealthFromSnapshot(snapshot) : { runtimeHealthByDomain: undefined, runtimeHealthByRoute: undefined };
+  if (!snapshot) return { runtimeHealthByDomain: undefined, runtimeHealthByRoute: undefined };
+  // File snapshots must carry a fresh generatedAt (artifact writer always
+  // stamps it); deps-injected objects without one keep the hermetic seam.
+  if (snapshot.generatedAt != null || fromFile) {
+    const verdict = assessFreshness({ generatedAt: snapshot.generatedAt ?? null, now: typeof deps.now === "number" ? deps.now : Date.now(), class: "live-availability" });
+    if (!verdict.reusableForRouting) return { runtimeHealthByDomain: undefined, runtimeHealthByRoute: undefined };
+  }
+  return runtimeHealthFromSnapshot(snapshot);
 }
 
 // --- Quota-exhaustion move (#19): composing handler only; selector stays
@@ -809,6 +830,9 @@ function planQuotaMove({ result, role, pins, evidence, freshThisOperation, recor
       const targetSwitches = roleSwitches.filter((r) => r.family === targetFamily);
       const targetBase = { role, family: targetFamily, from: lastSwitchRec.to ?? from.route, lastMoveAt: lastSwitchRec.recordedAt, lastSwitchAt: targetSwitches.at(-1)?.recordedAt ?? null, alternations: targetSwitches.length, movesThisOperation: 0 };
       if (quotaFresh(targetEntry, freshThisOperation) && typeof targetEntry?.remaining === "number" && targetEntry.remaining > 0 && targetGate?.status === "pass") {
+        // Recovery must restore a route that answers on EVERY gate, not
+        // only quota: a former primary failing health/listing/etc. stays moved.
+        if (!target.gates.every((g) => g.status === "pass")) return { ...targetBase, action: "none", reason: "former primary does not pass all eligibility gates; no return" };
         if (movedFamiliesThisOperation.includes(targetFamily)) return { ...targetBase, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
         const lastMs = Date.parse(targetBase.lastSwitchAt ?? "");
         if (!Number.isFinite(lastMs) || lastMs >= now) return { ...targetBase, action: "none", reason: "last recorded switch is not older than this operation; no return" };
@@ -832,6 +856,7 @@ function planQuotaMove({ result, role, pins, evidence, freshThisOperation, recor
     // than 3 recorded alternations may exist for this family (selector.mjs
     // >=3-alternation trigger). Never return in the operation of a move away.
     if (familyWritten) return { ...base, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
+    if (!from.gates.every((g) => g.status === "pass")) return { ...base, action: "none", reason: "primary does not pass all eligibility gates; no return" };
     if (lastMoveAt === null) return { ...base, action: "none", reason: "no prior move record for this family; no return without decision-record history" };
     const lastSwitchMs = Date.parse(lastSwitchAt ?? "");
     if (!Number.isFinite(lastSwitchMs) || lastSwitchMs >= now) return { ...base, action: "none", reason: "last recorded switch is not older than this operation; no return" };
@@ -908,8 +933,35 @@ function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, de
     record.backup = `${savedPath}.bak-agent-routing-${recordedAt.replace(/[:.]/g, "")}`;
     writeFileSync(record.backup, `${JSON.stringify(savedFile, null, 2)}\n`);
   }
-  writeFileSync(savedPath, `${JSON.stringify(next, null, 2)}\n`);
-  writeRecord();
+  // Transaction: atomic publish (temp + rename, never a partial file),
+  // then the decision record append. If the append fails, the routing
+  // change is rolled back from the dated backup (or removed when there
+  // was no prior file) and the outcome reports blocked: no recorded move
+  // that did not occur, and no unrecorded move left in place.
+  const tempPath = `${savedPath}.tmp-${process.pid}`;
+  try {
+    writeFileSync(tempPath, `${JSON.stringify(next, null, 2)}\n`);
+    renameSync(tempPath, savedPath);
+  } catch (error) {
+    try { unlinkSync(tempPath); } catch { /* temp may not exist */ }
+    throw error;
+  }
+  try {
+    writeRecord();
+  } catch (error) {
+    let rolledBack = false;
+    try {
+      if (record.backup && existsSync(record.backup)) {
+        const rollbackTemp = `${savedPath}.tmp-${process.pid}`;
+        writeFileSync(rollbackTemp, readFileSync(record.backup));
+        renameSync(rollbackTemp, savedPath);
+      } else if (!record.backup) {
+        unlinkSync(savedPath);
+      }
+      rolledBack = true;
+    } catch { rolledBack = false; }
+    return { ...record, action: "blocked", record: null, reason: `decision record append failed (${String(error?.message ?? error).split("\n", 1)[0]}); routing change ${rolledBack ? "rolled back" : "rollback FAILED - restore from " + (record.backup ?? "scratch")}` };
+  }
   return { ...record, record: path };
 }
 

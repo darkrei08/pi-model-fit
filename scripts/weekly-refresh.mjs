@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
-import { appendOutcomeSection, runRefreshSteps, surfaceOutcome } from "./lib/weekly-refresh-outcome.mjs";
+import { appendOutcomeSection, quotaMoveStepOutcome, runRefreshSteps, surfaceOutcome } from "./lib/weekly-refresh-outcome.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -49,6 +49,15 @@ function main() {
     sync: () => run("node", ["scripts/cliproxyapi-sync.mjs"]),
     overlay: () => run("node", ["scripts/opencode-overlay.mjs", "--check"]),
     usage: () => run("node", ["scripts/observed-usage.mjs", "--days", "7"]),
+    // #19 C10: after usage, evaluate quota moves through the existing
+    // guarded owner (fit select --apply: fresh-evidence gate, dated
+    // backup, decision records). Env-gated inside evaluateQuotaMove;
+    // absent env/source records unknown/no-op and never fails the refresh.
+    "quota-move": () => {
+      const evaluated = quotaMoveStepOutcome({ dryRun, env: process.env, run: () => run("node", ["scripts/model-fit.mjs", "fit", "select", "--apply", "--json"]) });
+      console.log(`quota-move: outcome=${evaluated.outcome} ran=${evaluated.ran} ${evaluated.detail}`);
+      return evaluated;
+    },
     ingest: () => run("node", ["scripts/ingest-benchmarks.mjs"]),
     report: (outcome) => run("node", ["scripts/report.mjs", "--out", reportPath], {
       env: { ...process.env, WEEKLY_REFRESH_OUTCOME: JSON.stringify(outcome) },

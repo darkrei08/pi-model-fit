@@ -69,6 +69,89 @@ test("filters failover entries and fails closed when reachability is unknown", (
   assert(unknown.entries.every((entry) => entry.state === "unknown"));
 });
 
+test("fresh-exhausted family sorts after non-exhausted entries; absent/stale evidence is byte-identical (#19 C6)", () => {
+  const config = { groups: { development: { entries: [
+    { id: "cliproxyapi/go/deepseek-v4.1-flash:high" },
+    { id: "openai-codex/gpt-x:high" },
+    { id: "cliproxyapi/go/other:high" },
+    { id: "anthropic/claude-x:high" },
+  ] } } };
+  const rows = [
+    { id: "cliproxyapi/go/deepseek-v4.1-flash" },
+    { id: "openai-codex/gpt-x" },
+    { id: "cliproxyapi/go/other" },
+    { id: "anthropic/claude-x" },
+  ];
+  const baseline = buildFailoverMatrix(config, rows, "ok").development;
+  assert.equal(baseline.selected.route, "cliproxyapi/go/deepseek-v4.1-flash:high");
+  // Absent evidence: identical entries/selection.
+  assert.deepEqual(buildFailoverMatrix(config, rows, "ok", {}).development, baseline);
+  assert.deepEqual(buildFailoverMatrix(config, rows, "ok", { quotaEvidenceByDomain: {} }).development, baseline);
+  // Stale exhaustion (no same-operation marker): no reorder.
+  assert.deepEqual(
+    buildFailoverMatrix(config, rows, "ok", { quotaEvidenceByDomain: { "opencode-go": { exhausted: true, remaining: 0 } } }).development,
+    baseline,
+  );
+  // Fresh exhaustion (adapter marker): go entries demoted stably, codex first.
+  const moved = buildFailoverMatrix(config, rows, "ok", {
+    quotaEvidenceByDomain: { "opencode-go": { exhausted: true, remaining: 0, acquiredInThisOperation: true } },
+  }).development;
+  assert.deepEqual(moved.entries.map((e) => e.route), [
+    "openai-codex/gpt-x:high",
+    "anthropic/claude-x:high",
+    "cliproxyapi/go/deepseek-v4.1-flash:high",
+    "cliproxyapi/go/other:high",
+  ]);
+  assert.equal(moved.selected.route, "openai-codex/gpt-x:high");
+  // Handler-wide fresh flag counts as fresh; explicit stale marker beats it.
+  const flagged = buildFailoverMatrix(config, rows, "ok", {
+    quotaEvidenceByDomain: { "opencode-go": { exhausted: true, remaining: 0 } },
+    quotaFreshThisOperation: true,
+  }).development;
+  assert.equal(flagged.selected.route, "openai-codex/gpt-x:high");
+  assert.deepEqual(
+    buildFailoverMatrix(config, rows, "ok", {
+      quotaEvidenceByDomain: { "opencode-go": { exhausted: true, remaining: 0, reusableForRouting: false, acquiredInThisOperation: true } },
+      quotaFreshThisOperation: true,
+    }).development,
+    baseline,
+  );
+  // Fail-closed cap: when every reachable entry is fresh-exhausted, none
+  // is selected and the group is blocked rather than applying a dead primary.
+  const allDead = buildFailoverMatrix(
+    { groups: { development: { entries: [{ id: "cliproxyapi/go/only:high" }] } } },
+    [{ id: "cliproxyapi/go/only" }],
+    "ok",
+    { quotaEvidenceByDomain: { "opencode-go": { exhausted: true, remaining: 0, acquiredInThisOperation: true } } },
+  ).development;
+  assert.equal(allDead.selected, null);
+  assert.equal(allDead.state, "blocked");
+  // Positive fresh remaining never demotes.
+  assert.deepEqual(
+    buildFailoverMatrix(config, rows, "ok", { quotaEvidenceByDomain: { "opencode-go": { remaining: 40, acquiredInThisOperation: true } } }).development,
+    baseline,
+  );
+});
+
+test("quota-ordered snapshot is stamped and never reused from the file cache (#19 C6 same-operation guard)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-model-fit-preflight-quota-"));
+  const cachePath = join(root, "cache", "preflight.json");
+  const haPath = join(root, "ha.json");
+  writeFileSync(join(root, "models.json"), JSON.stringify({ providers: { anthropic: {} } }));
+  writeFileSync(haPath, JSON.stringify({ groups: { development: { entries: [{ id: "cliproxyapi/go/a" }, { id: "anthropic/model" }] } } }));
+  const execImpl = async () => ({ stdout: "cliproxyapi go/a 200K 32K yes no\nanthropic model 200K 32K yes no\n", stderr: "" });
+  const evidence = { "opencode-go": { exhausted: true, remaining: 0, acquiredInThisOperation: true } };
+  const first = await runPreflight({ piDir: root, cachePath, haConfigPath: haPath, refresh: true, now: 1_700_000_000_000, execImpl, quotaEvidenceByDomain: evidence });
+  assert.equal(first.matrix.development.selected.route, "anthropic/model");
+  assert.equal(first.quotaOrdering.applied, true);
+  // Within TTL but quota-ordered: cache must NOT be reused; regeneration
+  // without evidence restores catalog order.
+  const second = await runPreflight({ piDir: root, cachePath, haConfigPath: haPath, now: 1_700_000_001_000, execImpl });
+  assert.equal(second.cache.hit, false);
+  assert.equal(second.matrix.development.selected.route, "cliproxyapi/go/a");
+  assert.equal(second.quotaOrdering, undefined);
+});
+
 test("writes an atomic redacted cache and reuses it while fresh", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-model-fit-preflight-"));
   const piDir = join(root, "agent");
