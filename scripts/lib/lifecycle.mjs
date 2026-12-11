@@ -1,16 +1,29 @@
 // Per-model lifecycle derivation from dated catalog snapshots (Track F).
-// Pure function over snapshot rows {id, ...}: diff newest vs previous,
-// classify each model. Route health and subscription exhaustion are
-// separate axes and never inputs here.
-export function deriveLifecycle({ previous = [], current = [], pricedIds = new Set(), benchmarkedIds = new Set() } = {}) {
+// Ladder from references/research/2026-12-11-cmiar-lifecycle.md:
+// discovered -> enriched (provider/parameter index row) -> qualified
+// (price evidence) -> candidate (benchmark evidence) -> validated
+// (assigned to a role) -> active (routed). `degraded` (declared limits
+// regressed while routed) and `quarantined` (protocol-incompatible on its
+// only route) override the ladder. Route health and subscription
+// exhaustion are separate axes and never inputs here.
+export function deriveLifecycle({
+  previous = [],
+  current = [],
+  indexedIds = new Set(),
+  pricedIds = new Set(),
+  benchmarkedIds = new Set(),
+} = {}) {
   const prev = new Set(previous.map((r) => r.id).filter(Boolean));
   const curr = new Map(current.filter((r) => r.id).map((r) => [r.id, r]));
   const out = {};
   for (const [id, row] of curr) {
-    if (!prev.has(id)) out[id] = "discovered";
-    else if (!pricedIds.has(id)) out[id] = "enriched";
-    else if (!benchmarkedIds.has(id)) out[id] = "qualified";
-    else out[id] = row && row.assigned ? "validated" : "candidate";
+    if (row.quarantined) { out[id] = "quarantined"; continue; }
+    if (row.limitsRegressed && row.routed) { out[id] = "degraded"; continue; }
+    if (!prev.has(id) || !indexedIds.has(id)) { out[id] = "discovered"; continue; }
+    if (!pricedIds.has(id)) { out[id] = "enriched"; continue; }
+    if (!benchmarkedIds.has(id)) { out[id] = "qualified"; continue; }
+    if (!row.assigned) { out[id] = "candidate"; continue; }
+    out[id] = row.routed ? "active" : "validated";
   }
   for (const id of prev) if (!curr.has(id)) out[id] = "retired";
   return out;
