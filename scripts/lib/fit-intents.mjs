@@ -225,6 +225,7 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
       if (map != null && typeof map === "object") {
         const domain = row?.domain ?? (String(row?.route ?? "").includes("/") ? String(row.route).split("/")[0] : null);
         const entry = domain != null ? map[domain] : undefined;
+        if (entry?.multiPool === true && !row?.billingPool && !row?.billing_pool && entry.exhausted !== true && entry.remaining !== 0) return unknown(`quota on domain=${domain} spans multiple billing pools; pool the gateway selects is unproven, other-pool quota never authorizes this route`);
         if (!entry || typeof entry !== "object") return unknown(`no quota evidence for domain=${domain ?? "unknown"} (no entry emitted by its source); quota unknown`);
         const remaining = entry.remaining;
         const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
@@ -335,10 +336,11 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (hit) { selected = hit; break; }
     pinMissing ??= { role: r, route };
   }
-  // Financial safety (Track B): under subscription-only a pin never overrides
-  // a failing subscription-plan/quota-evidence gate nor unknown quota;
-  // subscriptionGate/quotaGate already fail closed on unknown/absent plans.
-  const safetyBlocked = intent === "subscription-only" && selected?.pinned && selected.gates.some((g) => (g.gate === "subscription-plan" || g.gate === "quota-evidence") && g.status !== "pass");
+  // Financial safety (wave-3 D): under subscription-only a pin never
+  // overrides ANY non-pass gate (financial, capability, context, quota) —
+  // unknown eligibility fails closed, the pin is rejected not emitted.
+  const badGateOf = (c) => c.gates.find((g) => g.status !== "pass");
+  const safetyBlocked = intent === "subscription-only" && selected?.pinned && Boolean(badGateOf(selected));
   if (selected?.pinned && !safetyBlocked) {
     selectedByPin = !selected.passes;
     pinNotice = selectedByPin
@@ -348,7 +350,7 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     pinNotice = `pin for role ${pinMissing.role} names ${pinMissing.route}, which is not present in matrix rows; it is not emitted and intent ${intent} selection proceeds from rows only`;
   }
   if (safetyBlocked) {
-    const bad = selected.gates.find((g) => (g.gate === "subscription-plan" || g.gate === "quota-evidence") && g.status !== "pass");
+    const bad = badGateOf(selected);
     pinNotice = `pin for role ${selected.role} names ${selected.route} but fails financial safety under subscription-only (${bad.gate}: ${bad.status}); safety beats pin, the pin is rejected and selection proceeds from rows`;
     selected = null;
   }

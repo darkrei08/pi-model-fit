@@ -267,9 +267,23 @@ function billingVerdict(row, ctx, requirements, domain) {
 // itself lives in cache-policy.mjs (quotaEntryFresh), the freshness owner.
 export const quotaFresh = quotaEntryFresh;
 
-function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation) {
-  const entry = domain !== null ? quotaEvidenceByDomain?.[domain] : undefined;
-  const where = `domain=${domain ?? "unknown"}`;
+function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation, quotaByBillingPool = undefined) {
+  // Wave-3 A/D: when the row names a billing pool and per-pool evidence is
+  // supplied, only that pool's entry may authorize the route — quota from
+  // another account in the same domain never opens this gate.
+  const poolId = row?.billingPool ?? row?.billing_pool ?? null;
+  let entry = domain !== null ? quotaEvidenceByDomain?.[domain] : undefined;
+  let where = `domain=${domain ?? "unknown"}`;
+  if (poolId && quotaByBillingPool && typeof quotaByBillingPool === "object") {
+    entry = quotaByBillingPool[poolId];
+    where = `billingPool=${poolId} domain=${domain ?? "unknown"}`;
+    if (!entry || typeof entry !== "object") return unknown(`no quota evidence for ${where}; pool quota unknown, domain evidence from other pools never authorizes this route`);
+  } else if (entry && typeof entry === "object" && entry.multiPool === true && !poolId) {
+    if (entry.exhausted === true || entry.remaining === 0) {
+      return fail(`quota-exhausted (remaining=0, ${where}): at least one billing pool in this domain is exhausted; explicit exhaustion closes this route`);
+    }
+    return unknown(`quota on ${where} spans multiple billing pools [${(entry.billingPools ?? []).join(", ")}]; the pool this gateway route selects is unproven, so another pool's remaining quota never authorizes it`);
+  }
   if (entry && typeof entry === "object") {
     const remaining = entry.remaining;
     const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
@@ -346,6 +360,7 @@ export function selectRoute({
   quotaFreshThisOperation = false,
   runtimeHealthByDomain = undefined,
   runtimeHealthByRoute = undefined,
+  quotaByBillingPool = undefined,
   now = undefined,
 } = {}) {
   const billing = requirements.billing ?? "any";
@@ -429,7 +444,7 @@ export function selectRoute({
         : pass(`billing=${billing}; no subscription entitlement demanded`)),
     });
     // 7 quota policy
-    gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation) });
+    gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation, quotaByBillingPool) });
     // 8 runtime health (row markers, then ctx per-route/per-domain evidence)
     gates.push({ gate: "runtime-health", ...healthVerdict(row, runtimeHealthByRoute?.[route] ?? (domain !== null ? runtimeHealthByDomain?.[domain] : undefined)) });
     // 9+ intent gates (reused, not forked)
@@ -454,6 +469,14 @@ export function selectRoute({
 
   const wanted = role != null ? candidates.filter((c) => c.role === role || c.role === `alias:${role}`) : candidates;
   const remainingOf = (c) => {
+    // Wave-3 Track 5: a route naming its billing pool ranks on THAT pool's
+    // remaining (never another pool's); pool-less routes keep the domain
+    // fallback. Deterministic either way; no weighted score introduced.
+    const poolId = c.row?.billingPool ?? c.row?.billing_pool ?? null;
+    if (poolId && quotaByBillingPool && typeof quotaByBillingPool === "object") {
+      const pr = quotaByBillingPool[poolId]?.remaining;
+      return typeof pr === "number" && Number.isFinite(pr) ? pr : null;
+    }
     const r = quotaByDomain[c.domain]?.remaining;
     return typeof r === "number" && Number.isFinite(r) ? r : null;
   };
@@ -515,22 +538,27 @@ export function selectRoute({
     const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
     const quotaEntry = quotaByDomain[pinCandidate.domain];
     const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
-    // Financial/privacy/protocol safety (Track B): under billing=subscription
-    // a pin may reorder preferences but never override a FAIL (billing-domain,
-    // entitlement, capabilities) nor an UNKNOWN quota/billing verdict —
-    // unknown eligibility fails closed and the pin is rejected, not emitted.
-    const safetyBlocker = billing === "subscription"
-      ? ["billing-domain", "entitlement", "capabilities"].map((n) => pinCandidate.gates.find((g) => g.gate === n)).find((g) => g?.status === "fail")
-        ?? (quotaGate?.status === "unknown" ? quotaGate : null)
-        ?? (pinCandidate.gates.find((g) => g.gate === "billing-domain")?.status === "unknown" ? pinCandidate.gates.find((g) => g.gate === "billing-domain") : null)
-      : null;
+    // Financial safety (wave-3 D, complete): under strict subscription-only
+    // execution (billing=subscription or intent subscription-only) a pin may
+    // reorder eligible candidates but never authorize a route where ANY
+    // mandatory financial/capability gate is fail OR unknown: billing-domain,
+    // entitlement, capabilities, context floors, quota, runtime health.
+    // Unknown financial eligibility (no/provenance-less billing domain) also
+    // blocks a pin under default billing=any. Non-strict pins keep legacy
+    // precedence except fresh quota exhaustion (below).
+    const strictFinancial = billing === "subscription" || intent === "subscription-only";
+    const mandatory = ["billing-domain", "entitlement", "capabilities", "context-output-floors", "quota-policy", "runtime-health"];
+    const safetyBlocker = strictFinancial
+      ? mandatory.map((n) => pinCandidate.gates.find((g) => g.gate === n)).find((g) => g && g.status !== "pass") ?? null
+      : (() => { const g = pinCandidate.gates.find((x) => x.gate === "billing-domain"); return g && g.status !== "pass" && /no billing domain|is not in authorizedDomains/.test(g.evidence) ? g : null; })();
+    const safetyLabel = strictFinancial ? "billing=subscription" : "unknown financial eligibility";
     if (blocker) {
       status = "unknown";
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: blocker.gate, reason: `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails ${blocker.gate}; safety beats pin for identity/listing, the pin is reported not selected`;
     } else if (safetyBlocker) {
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: safetyBlocker.gate, reason: `${safetyBlocker.gate}: ${safetyBlocker.status} \u2014 ${safetyBlocker.evidence}` };
-      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails financial safety under billing=subscription (${safetyBlocker.gate}: ${safetyBlocker.status}); safety beats pin, the pin is rejected and selection proceeds from eligible rows`;
+      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails financial safety under ${safetyLabel} (${safetyBlocker.gate}: ${safetyBlocker.status}); safety beats pin, the pin is rejected and selection proceeds from eligible rows`;
       if (eligible.length) { status = "selected"; selectedCandidate = eligible[0]; }
       else status = "unknown";
     } else if (quotaExhaustedFresh) {

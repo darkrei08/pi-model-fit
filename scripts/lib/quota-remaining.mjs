@@ -75,11 +75,44 @@ function windowExhausted(w) {
   const usedPercent = num(w?.usedPercent);
   return usedPercent !== null && usedPercent >= 100;
 }
+// One normalized window (wave-3 B fix): native unit is preserved, never
+// collapsed across units. `percent`/`remainingFraction`/`usedPercent` are
+// percent-scale; an explicit `remaining` with a `limit` is amount-scale
+// unless the source also emits a percent field. reset_at/resetsAt and the
+// observation timestamp ride along; nothing is discarded.
+function normalizeWindow(w, i, provenance) {
+  const rem = windowRemaining(w);
+  const limit = num(w?.limit);
+  const hasPercentField = num(w?.percent) !== null || num(w?.usedPercent) !== null || num(w?.remainingFraction) !== null;
+  const unit = hasPercentField ? "percent" : "amount";
+  const remainingPercent = unit === "percent" && rem !== null && rem >= 0 && rem <= 100 ? rem : null;
+  return {
+    key: str(w?.key) ?? `window-${i}`,
+    unit,
+    limit,
+    remaining: rem,
+    remainingPercent,
+    resetAt: str(w?.reset_at ?? w?.resetAt ?? w?.resetsAt ?? w?.resets_at),
+    exhausted: windowExhausted(w),
+    provenance,
+  };
+}
+function overallRemainingPercent(windows, exhausted) {
+  if (exhausted) return 0;
+  if (!windows.length || windows.some((w) => w.remainingPercent === null)) return null;
+  return Math.min(...windows.map((w) => w.remainingPercent));
+}
 
 // Normalize one completed Keeper refresh task (or cached quota item, same
 // fields) into {domain, entry} for quotaEvidenceByDomain, or null when the
 // task carries no complete, usable window set. Pure: no I/O.
-export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false } = {}) {
+// Wave-3: entry preserves per-window unit/limit/reset/observed provenance;
+// `remaining` is the percent-scale minimum ONLY when every window is
+// percent-scale (else null — an amount is never Math.min-ed against a
+// percent). `billingPool` groups credentials sharing one subscription so
+// aggregation never double-counts them (authIndex is the credential key;
+// a missing pool falls back to the credential id).
+export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false, now = undefined, maxObservationAgeMs = undefined } = {}) {
   if (!task || typeof task !== "object") return null;
   if (task.status != null && task.status !== "completed") return null;
   const observation = task.observation ?? null;
@@ -92,41 +125,66 @@ export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false
     ...(Array.isArray(task.quota?.quota) ? task.quota.quota : []),
   ];
   if (!windows.length) return null;
-  const values = windows.map(windowRemaining);
-  const exhausted = windows.some(windowExhausted);
+  const observedAt = str(observation?.observed_at ?? observation?.observedAt);
+  const normWindows = windows.map((w, i) => normalizeWindow(w, i, "keeper"));
+  const values = normWindows.map((w) => w.remaining);
+  const exhausted = normWindows.some((w) => w.exhausted);
   if (!exhausted && values.some((v) => v === null)) return null;
+  const authIndex = str(task.authIndex ?? task.auth_index) ?? str(observation?.auth_index);
+  const billingPool = str(task.billingPool ?? task.billing_pool ?? observation?.billing_pool ?? observation?.subscription_id ?? task.quota?.subscription?.id) ?? authIndex;
+  const remainingPercent = overallRemainingPercent(normWindows, exhausted);
+  for (const w of normWindows) w.observedAt = observedAt;
   const entry = {
     source: "keeper-quota-observation",
     provider,
-    authIndex: str(task.authIndex ?? task.auth_index) ?? str(observation?.auth_index),
-    acquiredAt: str(task.refreshed_at ?? task.refreshedAt) ?? str(observation?.observed_at) ?? str(observation?.observedAt),
+    authIndex,
+    billingPool,
+    acquiredAt: str(task.refreshed_at ?? task.refreshedAt) ?? observedAt,
+    observedAt,
     acquiredInThisOperation: acquiredInThisOperation === true,
-    remaining: exhausted ? 0 : Math.min(...values),
+    remaining: remainingPercent,
     exhausted,
-    unit: "source-percent-or-amount",
-    windows: windows.map((w, i) => ({ key: str(w?.key) ?? `window-${i}`, remaining: values[i] })),
+    unit: remainingPercent !== null ? "percent" : "mixed-or-amount",
+    windows: normWindows,
   };
   if (observation?.freshness != null && observation.freshness !== "fresh") entry.reusableForRouting = false;
+  if (maxObservationAgeMs != null && observedAt && now != null) {
+    const age = Date.parse(observedAt) - 0; const nowMs = typeof now === "number" ? now : Date.parse(now);
+    if (Number.isFinite(nowMs) && Number.isFinite(age) && nowMs - age > maxObservationAgeMs) entry.reusableForRouting = false;
+  }
   return { domain, entry };
 }
 
 // Normalize an OpenCode Go /v1/usage payload into an opencode-go quota entry.
-export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false } = {}) {
+// Wave-3 strict policy: the published contract carries rolling+weekly+
+// monthly windows; an incomplete set is rejected (never treated as
+// unlimited) unless a window is explicitly exhausted. Missing/!percent
+// values are malformed under strict policy. resetsAt is preserved.
+export const OPENCODE_GO_WINDOW_KEYS = ["rolling", "weekly", "monthly"];
+export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false, observedAt = null } = {}) {
   if (!payload || typeof payload !== "object") return null;
-  const windows = ["rolling", "weekly", "monthly"]
-    .filter((k) => payload[k] && typeof payload[k] === "object")
-    .map((k) => ({ key: k, ...payload[k] }));
-  if (!windows.length) return null;
-  const exhausted = windows.some((w) => /exhaust|limit|exceed|block/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100));
+  const present = OPENCODE_GO_WINDOW_KEYS.filter((k) => payload[k] && typeof payload[k] === "object");
+  if (!present.length) return null;
+  const windows = present.map((k) => ({ key: k, ...payload[k] }));
+  const isExhausted = (w) => /exhaust|limit|exceed|block/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100);
+  const exhausted = windows.some(isExhausted);
+  if (!exhausted && present.length < OPENCODE_GO_WINDOW_KEYS.length) return null;
   const percents = windows.map((w) => num(w.percent));
-  if (!exhausted && percents.some((p) => p === null)) return null;
+  if (!exhausted && percents.some((p) => p === null || p < 0 || p > 100)) return null;
+  const normWindows = windows.map((w) => {
+    const p = num(w.percent);
+    const remPct = p === null ? null : Math.min(100, Math.max(0, 100 - p));
+    return { key: w.key, unit: "percent", limit: 100, remaining: remPct, remainingPercent: remPct, resetAt: str(w.resetsAt ?? w.reset_at), observedAt: str(w.observedAt ?? w.observed_at) ?? observedAt, exhausted: isExhausted(w), provenance: "opencode-go-usage" };
+  });
   return {
-    remaining: exhausted ? 0 : 100 - Math.max(...percents),
+    remaining: overallRemainingPercent(normWindows, exhausted),
     exhausted,
     source: "opencode-go-usage",
     unit: "percent",
+    billingPool: "opencode-go",
+    observedAt: observedAt ?? str(payload.observedAt ?? payload.observed_at),
     acquiredInThisOperation: acquiredInThisOperation === true,
-    windows: windows.map((w) => ({ key: w.key, remaining: num(w.percent) === null ? null : 100 - num(w.percent) })),
+    windows: normWindows,
   };
 }
 
@@ -153,6 +211,61 @@ function keeperSessionCookie(response) {
   } catch {
     return null;
   }
+}
+
+// Aggregate normalized entries ({domain, entry}) into the three views
+// (wave-3 A fix): byCredential (authIndex -> entry, last wins per
+// credential only), byBillingPool (pool -> entries deduped by credential,
+// so credentials sharing one subscription are never double-counted),
+// and evidence (domain compatibility view). The domain view is
+// order-independent: exhausted if ANY pool is exhausted (a pool-level
+// exhaustion must close the domain for routes that may land on it);
+// otherwise the minimum percent remaining across pools when every pool
+// is percent-scale, else null. `multiPool`/`selectablePools` tell callers
+// a gateway route must still resolve its actual pool before authorizing.
+export function aggregateQuotaEntries(normalizedList) {
+  const byCredential = {};
+  const pools = new Map(); // domain\0pool -> {domain, pool, byCred: Map}
+  for (const n of normalizedList ?? []) {
+    if (!n?.domain || !n?.entry) continue;
+    const credKey = n.entry.authIndex ?? `${n.domain}:${n.entry.billingPool ?? "pool"}`;
+    byCredential[credKey] = n.entry;
+    const poolKey = n.entry.billingPool ?? credKey;
+    const k = `${n.domain}\u0000${poolKey}`;
+    if (!pools.has(k)) pools.set(k, { domain: n.domain, pool: poolKey, byCred: new Map() });
+    pools.get(k).byCred.set(credKey, n.entry);
+  }
+  const byBillingPool = {};
+  const byDomainPools = new Map();
+  for (const { domain, pool, byCred } of pools.values()) {
+    const entries = [...byCred.values()];
+    const exhausted = entries.some((e) => e.exhausted === true);
+    const remaining = exhausted ? 0 : overallRemainingPercent(entries.flatMap((e) => e.windows ?? []), false);
+    const sag = entries.find((e) => e.exhausted) ?? entries[0];
+    byBillingPool[pool] = { ...sag, billingPool: pool, domain, credentialCount: entries.length, credentials: entries.map((e) => e.authIndex ?? null), exhausted, remaining: exhausted ? 0 : remaining, unit: exhausted || remaining !== null ? "percent" : sag.unit };
+    if (!byDomainPools.has(domain)) byDomainPools.set(domain, []);
+    byDomainPools.get(domain).push(byBillingPool[pool]);
+  }
+  const evidence = {};
+  for (const [domain, poolEntries] of byDomainPools) {
+    const exhausted = poolEntries.some((p) => p.exhausted);
+    const allPercent = poolEntries.every((p) => p.remaining !== null && p.remaining !== undefined);
+    const remaining = exhausted ? 0 : allPercent ? Math.min(...poolEntries.map((p) => p.remaining)) : null;
+    const base = poolEntries.find((p) => p.exhausted) ?? poolEntries[0];
+    evidence[domain] = {
+      ...base,
+      exhausted,
+      remaining,
+      unit: remaining !== null ? "percent" : base.unit,
+      multiPool: poolEntries.length > 1,
+      billingPools: poolEntries.map((p) => p.billingPool),
+      selectablePools: poolEntries.filter((p) => !p.exhausted).map((p) => p.billingPool),
+      credentials: poolEntries.flatMap((p) => p.credentials ?? []),
+    };
+    if (poolEntries.length > 1 && !exhausted) evidence[domain].note = "multiple billing pools in domain; authorize against the pool the gateway actually selects (byBillingPool), not this domain minimum";
+    if (poolEntries.length > 1 && exhausted) evidence[domain].note = "at least one billing pool exhausted; domain view is closed, per-pool verdicts in byBillingPool";
+  }
+  return { evidence, byCredential, byBillingPool };
 }
 
 // Keeper quota observation: POST one refresh for every configured
@@ -200,7 +313,7 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
     const started = await post.json();
     const tasks = Array.isArray(started?.tasks) ? started.tasks.map((t) => str(t?.authIndex ?? t?.auth_index)).filter(Boolean) : [];
     const wanted = tasks.length ? tasks : indexes;
-    const evidence = {};
+    const normalizedList = [];
     for (const authIndex of wanted) {
       let task = null;
       for (let attempt = 0; attempt < maxPolls; attempt += 1) {
@@ -212,9 +325,11 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
         if (pollMs > 0) await sleep(pollMs);
       }
       const normalized = normalizeKeeperQuotaTask(task, { acquiredInThisOperation: true });
-      if (normalized) evidence[normalized.domain] = normalized.entry;
+      if (normalized) normalizedList.push(normalized);
     }
-    return { availability: Object.keys(evidence).length ? "present" : "unreachable", evidence, reason: Object.keys(evidence).length ? null : "keeper quota tasks completed with no usable window set" };
+    const agg = aggregateQuotaEntries(normalizedList);
+    const present = Object.keys(agg.evidence).length > 0;
+    return { availability: present ? "present" : "unreachable", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: present ? null : "keeper quota tasks completed with no usable window set" };
   } catch (error) {
     return { availability: "unreachable", evidence: {}, reason: `keeper quota read failed: ${String(error?.name ?? error).split("\n")[0]}` };
   }
@@ -230,11 +345,71 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
     if (!res.ok) return { availability: "unreachable", evidence: {}, reason: `opencode-go usage returned HTTP ${res.status}` };
     const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true });
     return entry
-      ? { availability: "present", evidence: { "opencode-go": entry }, reason: null }
+      ? { availability: "present", evidence: { "opencode-go": entry }, byCredential: {}, byBillingPool: { "opencode-go": entry }, reason: null }
       : { availability: "unreachable", evidence: {}, reason: "opencode-go usage payload carried no usable window set" };
   } catch (error) {
     return { availability: "unreachable", evidence: {}, reason: `opencode-go usage read failed: ${String(error?.name ?? error).split("\n")[0]}` };
   }
+}
+
+// Shared quota evidence snapshot (wave-3 C): ONE acquisition path for
+// status --view quota, fit select, fit explain (doctor/dashboard read
+// the same resolved map when composed). In-process single-flight: concurrent
+// callers share one refresh. TTL-cached (default 5 min); reset-aware: an
+// entry whose windows have ALL reset by `now` is invalidated and refetched.
+// Bounded by an overall deadline; on deadline the previous snapshot (if
+// any) is returned stale-marked, never a fabricated fresh verdict.
+// Normal model selection does NOT force a synchronous upstream refresh:
+// callers pass { refresh: false } to reuse the cached snapshot, and a cold
+// cache with refresh disabled returns { availability: "cold" } with no fetch.
+let quotaSnapshotCache = null; // { snapshot, expiresAtMs }
+let quotaSnapshotInFlight = null;
+export const QUOTA_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
+export function resetQuotaEvidenceCacheForTests() { quotaSnapshotCache = null; quotaSnapshotInFlight = null; }
+function snapshotExpiredByReset(snapshot, nowMs) {
+  const entries = Object.values(snapshot?.evidence ?? {});
+  if (!entries.length) return true;
+  return entries.every((e) => {
+    const resets = (e.windows ?? []).map((w) => Date.parse(w.resetAt ?? "")).filter(Number.isFinite);
+    return resets.length > 0 && Math.min(...resets) <= nowMs;
+  });
+}
+function envSignature(env) {
+  // Presence booleans only (never values): a different configured-leg set
+  // must not reuse another configuration's cached snapshot.
+  return [
+    str(env?.[KEEPER_ENV.url]) ? "keeper-url" : "",
+    str(env?.[KEEPER_ENV.token]) || str(env?.[KEEPER_EMBED_SESSION_ENV]) || str(env?.[KEEPER_PASSWORD_ENV]) ? "keeper-cred" : "",
+    String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "") ? "keeper-idx" : "",
+    str(env?.[OPENCODE_GO_KEY_ENV]) ? "go-key" : "",
+  ].join("|");
+}
+export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null } = {}) {
+  const nowMs = typeof now === "number" ? now : Date.parse(now);
+  const sig = envSignature(env) + "|" + (authIndexes ? String(authIndexes) : "");
+  const cached = quotaSnapshotCache && quotaSnapshotCache.sig === sig ? quotaSnapshotCache : null;
+  const usable = cached && nowMs < cached.expiresAtMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
+  if (usable) return { ...cached.snapshot, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
+  if (!refresh) return cached ? { ...cached.snapshot, fromCache: true, stale: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
+  if (quotaSnapshotInFlight) return quotaSnapshotInFlight;
+  const run = (async () => {
+    const resolve = resolveImpl ?? resolveQuotaRemainingEvidence;
+    const raced = Promise.race([
+      resolve({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, usageUrl }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("quota snapshot deadline exceeded")), Math.max(1, deadlineMs))),
+    ]);
+    try {
+      const r = await raced;
+      const snapshot = { evidence: r?.evidence ?? {}, byCredential: r?.byCredential ?? {}, byBillingPool: r?.byBillingPool ?? {}, sources: r?.sources ?? {}, acquiredAt: new Date(nowMs).toISOString() };
+      quotaSnapshotCache = { snapshot, expiresAtMs: nowMs + ttlMs, sig };
+      return { ...snapshot, fromCache: false };
+    } catch (error) {
+      if (cached) return { ...cached.snapshot, fromCache: true, stale: true, refreshError: String(error?.message ?? error).split("\n")[0] };
+      return { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "unreachable", reason: String(error?.message ?? error).split("\n")[0], fromCache: false };
+    } finally { quotaSnapshotInFlight = null; }
+  })();
+  quotaSnapshotInFlight = run;
+  return run;
 }
 
 // Merge both legs into one quotaEvidenceByDomain map. Keeper is primary;
@@ -246,6 +421,8 @@ export async function resolveQuotaRemainingEvidence({ env = process.env, fetchIm
   if (go.evidence["opencode-go"]) evidence["opencode-go"] = go.evidence["opencode-go"];
   return {
     evidence,
+    byCredential: keeper.byCredential ?? {},
+    byBillingPool: { ...(keeper.byBillingPool ?? {}), ...(go.byBillingPool ?? {}) },
     sources: {
       keeper: { availability: keeper.availability, reason: keeper.reason },
       "opencode-go-usage": { availability: go.availability, reason: go.reason },
