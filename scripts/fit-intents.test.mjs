@@ -128,6 +128,24 @@ test("quota gate: stale/absent provenance is unknown with stale/absent reason, n
   assert.equal(gate(viaDates, "quota-evidence").status, "unknown");
 });
 
+test("quota gate C3: supplied remaining evidence mirrors selector gate 7 fail-closed", () => {
+  const withEvidence = (entry, extra = {}) => explainOne(row(), "fast-routine", { quotaEvidenceByDomain: { "opencode-go": entry }, ...extra });
+  const exhaustedFresh = withEvidence({ remaining: 0, exhausted: true, acquiredInThisOperation: true });
+  assert.equal(gate(exhaustedFresh, "quota-evidence").status, "fail");
+  assert.match(gate(exhaustedFresh, "quota-evidence").evidence, /quota-exhausted/);
+  assert.equal(exhaustedFresh.selected, null);
+  // Explicit exhaustion fails even on stale evidence (selector gate 7 order).
+  assert.equal(gate(withEvidence({ remaining: 0, reusableForRouting: false }), "quota-evidence").status, "fail");
+  assert.equal(gate(withEvidence({ remaining: 40, reusableForRouting: false }), "quota-evidence").status, "unknown");
+  assert.equal(gate(withEvidence({ remaining: 40, acquiredInThisOperation: true }), "quota-evidence").status, "pass");
+  // No entry for the domain when a map was supplied: unknown, never pass.
+  const noEntry = explainOne(row(), "fast-routine", { quotaEvidenceByDomain: {} });
+  assert.equal(gate(noEntry, "quota-evidence").status, "unknown");
+  // Opaque entry passes only on a same-operation re-probe.
+  assert.equal(gate(withEvidence({ kind: "opaque" }, { quotaFreshThisOperation: true }), "quota-evidence").status, "pass");
+  assert.equal(gate(withEvidence({ kind: "opaque" }), "quota-evidence").status, "unknown");
+});
+
 test("pin overriding a failing intent: selected-by-pin with explicit notice", () => {
   const pinned = row({ role: "reviewer", route: "slow/route", tps: "—", flags: "no speed evidence" });
   const other = row({ role: "developer" });
@@ -242,6 +260,19 @@ test("registry: no eligible row exits 0 and states unavailable explicitly", asyn
   assert.equal(code, 0);
   assert.match(c.out.join(""), /unavailable: no eligible row for intent fast-routine/);
   assert.match(c.out.join(""), /none — no safe candidate for intent fast-routine/);
+});
+
+test("registry: fit explain with exhausted quota evidence fails the quota gate (#19 C3)", async () => {
+  const fake = fakeMatrixExec([row()]);
+  const c = collector();
+  const code = await runCommand({
+    command: fitExplain(), args: ["--intent", "fast-routine"], json: true,
+    deps: { ...c.deps, ...registryDeps(fake.execImpl), quotaEvidenceByDomain: { "opencode-go": { remaining: 0, exhausted: true, acquiredInThisOperation: true } } },
+  });
+  assert.equal(code, 0);
+  const parsed = JSON.parse(c.out.join(""));
+  assert.equal(parsed.candidates[0].gates.find((g) => g.gate === "quota-evidence").status, "fail");
+  assert.equal(parsed.selected, null);
 });
 
 test("registry: unknown intent exits 2 without spawning", async () => {

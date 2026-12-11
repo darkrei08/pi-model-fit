@@ -535,6 +535,18 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   const now = deps.now ?? Date.now();
   const provenanceFreshness = deps.provenanceFreshness ?? assessFreshness({ class: "quota", generatedAt: doc.capturedAt ?? null, now });
   const contextWindows = await deriveContextWindows(deps);
+  // #19 C3: consult quota-remaining adapter evidence when supplied via deps
+  // (tests) or resolved here exactly as fit select does; absent env emits
+  // nothing and explainFit keeps its legacy provenance verdict.
+  let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
+  if (quotaEvidenceByDomain === undefined) {
+    try {
+      const resolveRemaining = deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining;
+      const remaining = await resolveRemaining({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) });
+      const ev = remaining?.evidence ?? {};
+      if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
+    } catch { quotaEvidenceByDomain = undefined; }
+  }
   const result = explainFit({
     rows,
     role,
@@ -544,6 +556,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     plans,
     benchmarks: deps.benchmarks,
     contextWindows,
+    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true } : {}),
     now,
   });
   if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);
@@ -679,29 +692,76 @@ function formatFitSelect(result) {
   if (result.quotaMove) {
     lines.push("");
     lines.push("Quota move");
-    lines.push(`  action=${result.quotaMove.action} role=${result.quotaMove.role ?? "unknown"} family=${result.quotaMove.family ?? "unknown"} from=${result.quotaMove.from ?? "none"} to=${result.quotaMove.to ?? "none"}`);
-    if (result.quotaMove.reason) lines.push(`  reason: ${result.quotaMove.reason}`);
-    if (result.quotaMove.record) lines.push(`  decision record: ${result.quotaMove.record}`);
-    if (result.quotaMove.backup) lines.push(`  backup: ${result.quotaMove.backup}`);
+    const showMove = (m) => {
+      lines.push(`  action=${m.action} role=${m.role ?? "unknown"} family=${m.family ?? "unknown"} from=${m.from ?? "none"} to=${m.to ?? "none"}`);
+      if (m.reason) lines.push(`  reason: ${m.reason}`);
+      if (m.record) lines.push(`  decision record: ${m.record}`);
+      if (m.backup) lines.push(`  backup: ${m.backup}`);
+    };
+    if (Array.isArray(result.quotaMoves) && result.quotaMoves.length) result.quotaMoves.forEach(showMove); else showMove(result.quotaMove);
   }
   return `${lines.join("\n")}\n`;
 }
 
+// #19 C8 runtime-health feed: health-probe.mjs writes NO artifact (stdout
+// only), so this handler never runs a probe. It consumes a caller-supplied
+// snapshot object (deps.healthProbeSnapshot, the health-probe --json shape
+// {families:{domain:{state}}, routes:[{route,id,state}]}) or a snapshot file
+// via deps.healthProbeSnapshotPath / env PI_MODEL_FIT_HEALTH_SNAPSHOT, and
+// passes normalized per-domain/per-route verdicts to selector gate 8 via
+// ctx. Absent/malformed snapshot => no ctx evidence => gate stays unknown.
+function runtimeHealthFromSnapshot(snapshot) {
+  const byDomain = {}; const byRoute = {};
+  if (!snapshot || typeof snapshot !== "object") return { runtimeHealthByDomain: byDomain, runtimeHealthByRoute: byRoute };
+  for (const [family, v] of Object.entries(snapshot.families && typeof snapshot.families === "object" ? snapshot.families : {})) {
+    const state = v?.state ?? v?.status ?? v;
+    if (state != null) byDomain[family] = String(state);
+  }
+  for (const r of Array.isArray(snapshot.routes) ? snapshot.routes : []) {
+    const state = r?.state ?? r?.status;
+    if (state == null) continue;
+    if (r.route) byRoute[r.route] = String(state);
+    if (r.id && r.id !== r.route) byRoute[r.id] = String(state);
+  }
+  return { runtimeHealthByDomain: byDomain, runtimeHealthByRoute: byRoute };
+}
+function deriveRuntimeHealth(deps) {
+  if (deps.runtimeHealthByDomain !== undefined || deps.runtimeHealthByRoute !== undefined) {
+    return { runtimeHealthByDomain: deps.runtimeHealthByDomain, runtimeHealthByRoute: deps.runtimeHealthByRoute };
+  }
+  let snapshot = deps.healthProbeSnapshot ?? null;
+  if (!snapshot) {
+    const env = deps.env ?? process.env;
+    const path = deps.healthProbeSnapshotPath ?? env?.PI_MODEL_FIT_HEALTH_SNAPSHOT ?? null;
+    if (path) snapshot = readJsonFile(path);
+  }
+  return snapshot ? runtimeHealthFromSnapshot(snapshot) : { runtimeHealthByDomain: undefined, runtimeHealthByRoute: undefined };
+}
+
 // --- Quota-exhaustion move (#19): composing handler only; selector stays
-// pure. A move fires ONLY under --apply, with a --role, when the verdict
-// selected a different eligible route because the per-family primary
-// (pin if present, else first matrix row for the role) fails quota-policy
-// with an explicit quota-exhausted verdict on FRESH evidence (selector's
-// own quotaFresh rule). Persistence goes through agent-routing's exported
-// computeDesiredAssignments into gentle-pi models.json with the same
-// dated-backup and pin/active-profile guards its --apply main enforces.
-// Every applied/blocked/return-eligible outcome appends one dated JSONL
+// pure. A move fires ONLY under --apply, when the verdict selected a
+// different eligible route because the per-family primary (pin if present,
+// else first matrix row for the role) fails quota-policy with an explicit
+// quota-exhausted verdict on FRESH evidence (selector's own quotaFresh
+// rule). With --role at most that role is evaluated; without --role every
+// family's current primary is evaluated (#19 C10) and only explicitly
+// exhausted primaries move (same guards/cooldown/log). Persistence goes
+// through agent-routing's exported computeDesiredAssignments into gentle-pi
+// models.json with the same dated-backup and pin/active-profile guards its
+// --apply main enforces.
+// Every applied/blocked outcome appends one dated JSONL
 // decision record under the user reports dir (state-paths, never the
-// repo). Hysteresis: at most one automatic move per family per operation
-// (this handler applies at most one role move); the record carries
-// movesThisOperation and lastMoveAt read back from prior records.
-// Recovery never auto-flaps: a restored primary is only noted as
-// return-eligible in the record, with no models.json write.
+// repo). Hysteresis: every role on an exhausted family moves its own
+// agents, but a family is never returned in the same operation as a move
+// away from it (families written this operation are tracked); the record
+// carries movesThisOperation and lastMoveAt read back from prior records.
+// Executed recovery (#19 C11): fresh restored evidence executes
+// the return move write-back (action=return) through the same owner ONLY
+// when decision records exist, the last switch for the family is strictly
+// older than this operation, and fewer than 3 move/return alternations are
+// recorded for the family — the >=3-alternation hysteresis trigger named
+// in selector.mjs. Absent/thin history, same-operation, or >=3 alternations
+// blocks the return with no write.
 function quotaDecisionsPath(deps) {
   return deps.quotaDecisionRecordsPath ?? join(resolveReportsDir({ env: deps.env ?? process.env, packageRoot: ROOT }), "quota-move-decisions.jsonl");
 }
@@ -718,7 +778,7 @@ function quotaEntrySummary(entry) {
   if (!entry || typeof entry !== "object") return null;
   return { remaining: entry.remaining ?? null, exhausted: entry.exhausted ?? null, source: entry.source ?? null, provider: entry.provider ?? null, authIndex: entry.authIndex ?? null, acquiredAt: entry.acquiredAt ?? entry.capturedAt ?? null };
 }
-function planQuotaMove({ result, role, pins, evidence, freshThisOperation, records }) {
+function planQuotaMove({ result, role, pins, evidence, freshThisOperation, records, nowMs = undefined, movedFamiliesThisOperation = [] }) {
   const mine = result.candidates.filter((c) => !role || c.role === role || c.role === `alias:${role}`);
   const primaryRoute = pinRouteOf(pins?.[role]) ?? mine[0]?.route ?? null;
   const from = primaryRoute ? mine.find((c) => String(c.route) === String(primaryRoute)) ?? mine[0] : mine[0];
@@ -728,25 +788,65 @@ function planQuotaMove({ result, role, pins, evidence, freshThisOperation, recor
   const fresh = quotaFresh(entry, freshThisOperation);
   const quotaGate = from.gates.find((g) => g.gate === "quota-policy");
   const lastMoveAt = records.filter((r) => r.action === "move" && r.role === role && r.family === family).map((r) => r.recordedAt).filter(Boolean).sort().at(-1) ?? null;
-  const base = { role, family, from: from.route, lastMoveAt, movesThisOperation: 0 };
+  const switches = records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.family === family).map((r) => r.recordedAt).filter(Boolean).sort();
+  const lastSwitchAt = switches.at(-1) ?? null;
+  const now = nowMs ?? Date.now();
+  const base = { role, family, from: from.route, lastMoveAt, lastSwitchAt, alternations: switches.length, movesThisOperation: 0 };
+  const familyWritten = movedFamiliesThisOperation.includes(family);
+  // Record-based recovery (#19 C11): after a move, saved models.json names
+  // the replacement and pins derive from it, so the current primary is the
+  // move target. The authoritative restored route is the last move
+  // record's `from` for this role; recover that route when its family
+  // evidence is fresh-positive again, under the same hysteresis guards.
+  const roleSwitches = records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.recordedAt).sort((a, b) => String(a.recordedAt).localeCompare(String(b.recordedAt)));
+  const lastSwitchRec = roleSwitches.at(-1) ?? null;
+  if (lastSwitchRec?.action === "move" && lastSwitchRec.from) {
+    const target = mine.find((c) => String(c.route) === String(lastSwitchRec.from));
+    if (target) {
+      const targetFamily = target.domain;
+      const targetEntry = evidence?.[targetFamily] ?? null;
+      const targetGate = target.gates.find((g) => g.gate === "quota-policy");
+      const targetSwitches = roleSwitches.filter((r) => r.family === targetFamily);
+      const targetBase = { role, family: targetFamily, from: lastSwitchRec.to ?? from.route, lastMoveAt: lastSwitchRec.recordedAt, lastSwitchAt: targetSwitches.at(-1)?.recordedAt ?? null, alternations: targetSwitches.length, movesThisOperation: 0 };
+      if (quotaFresh(targetEntry, freshThisOperation) && typeof targetEntry?.remaining === "number" && targetEntry.remaining > 0 && targetGate?.status === "pass") {
+        if (movedFamiliesThisOperation.includes(targetFamily)) return { ...targetBase, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
+        const lastMs = Date.parse(targetBase.lastSwitchAt ?? "");
+        if (!Number.isFinite(lastMs) || lastMs >= now) return { ...targetBase, action: "none", reason: "last recorded switch is not older than this operation; no return" };
+        if (targetSwitches.length >= 3) return { ...targetBase, action: "none", reason: ">=3 move/return alternations in decision history; hysteresis blocks return" };
+        return { ...targetBase, action: "return", to: target.route, quotaGate: targetGate, entry: targetEntry, reason: "fresh evidence shows the moved primary restored; return executed through the same apply owner" };
+      }
+    }
+  }
   if (quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence)) {
     if (!fresh) return { ...base, action: "none", reason: "primary quota-exhausted evidence is not fresh this operation; no move" };
+    // No per-family write ban for moves: every role on an exhausted family
+    // must move its own agents (C10). The same-operation ban applies only
+    // to returns (never return in the operation of a move away, C11).
     if (result.status !== "selected" || !result.selected) return { ...base, action: "none", reason: `primary is quota-exhausted but no eligible replacement was selected (status=${result.status})` };
     if (String(result.selected.route) === String(from.route)) return { ...base, action: "none", reason: "selected route is the exhausted primary (pin override); no move without a selected replacement" };
     return { ...base, action: "move", to: result.selected.route, quotaGate, entry };
   }
-  const priorMove = lastMoveAt !== null;
-  if (priorMove && fresh && typeof entry?.remaining === "number" && entry.remaining > 0 && quotaGate?.status === "pass") {
-    return { ...base, action: "return-eligible", to: from.route, quotaGate, entry, reason: "fresh evidence shows the primary restored; return noted only, no automatic flap" };
+  if (fresh && typeof entry?.remaining === "number" && entry.remaining > 0 && quotaGate?.status === "pass") {
+    // Executed recovery (#19 C11) hysteresis: a prior move record must exist,
+    // the last switch must be strictly older than this operation, and fewer
+    // than 3 recorded alternations may exist for this family (selector.mjs
+    // >=3-alternation trigger). Never return in the operation of a move away.
+    if (familyWritten) return { ...base, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
+    if (lastMoveAt === null) return { ...base, action: "none", reason: "no prior move record for this family; no return without decision-record history" };
+    const lastSwitchMs = Date.parse(lastSwitchAt ?? "");
+    if (!Number.isFinite(lastSwitchMs) || lastSwitchMs >= now) return { ...base, action: "none", reason: "last recorded switch is not older than this operation; no return" };
+    if (switches.length >= 3) return { ...base, action: "none", reason: ">=3 move/return alternations in decision history; hysteresis blocks return" };
+    if (switches.at(-1) && records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.family === family).sort((a, b) => String(a.recordedAt).localeCompare(String(b.recordedAt))).at(-1)?.action === "return") return { ...base, action: "none", reason: "primary already returned by the last recorded switch; no return" };
+    return { ...base, action: "return", to: from.route, quotaGate, entry, reason: "fresh evidence shows the primary restored; return executed through the same apply owner" };
   }
   return { ...base, action: "none", reason: "primary is not quota-exhausted on fresh evidence" };
 }
-function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, deps, nowMs }) {
+function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, deps, nowMs, movedFamiliesThisOperation = [] }) {
   const now = nowMs ?? deps.now ?? Date.now();
   const recordedAt = new Date(now).toISOString();
   const path = quotaDecisionsPath(deps);
   const records = readDecisionRecords(path);
-  const plan = planQuotaMove({ result, role, pins, evidence, freshThisOperation, records });
+  const plan = planQuotaMove({ result, role, pins, evidence, freshThisOperation, records, nowMs: now, movedFamiliesThisOperation });
   if (plan.action === "none") return { action: "none", role: plan.role ?? role, family: plan.family ?? null, from: plan.from ?? null, to: null, reason: plan.reason };
   const fromCandidate = result.candidates.find((c) => String(c.route) === String(plan.from));
   const selectedCandidate = result.candidates.find((c) => result.selected && String(c.route) === String(result.selected.route));
@@ -760,7 +860,7 @@ function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, de
     from: plan.from,
     to: plan.to ?? null,
     applyGate: "--apply",
-    writer: plan.action === "move" ? "agent-routing computeDesiredAssignments -> gentle-pi models.json" : null,
+    writer: "agent-routing computeDesiredAssignments -> gentle-pi models.json",
     backup: null,
     why: {
       detector: plan.quotaGate ? `quota-policy ${plan.quotaGate.status}: ${plan.quotaGate.evidence}` : null,
@@ -768,17 +868,19 @@ function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, de
       reason: plan.reason ?? null,
     },
     gateResults: (selectedCandidate?.gates ?? fromCandidate?.gates ?? []).map((g) => ({ gate: g.gate, status: g.status })),
-    cooldown: { movesThisOperation: plan.action === "move" ? 1 : 0, maxMovesPerFamilyPerOperation: 1, lastMoveAt: plan.lastMoveAt },
+    cooldown: { movesThisOperation: plan.action === "move" || plan.action === "return" ? 1 : 0, maxMovesPerFamilyPerOperation: 1, lastMoveAt: plan.lastMoveAt, lastSwitchAt: plan.lastSwitchAt ?? null, alternations: plan.alternations ?? 0 },
   };
   const writeRecord = () => { mkdirSync(dirname(path), { recursive: true }); appendFileSync(path, `${JSON.stringify(record)}\n`); };
-  if (plan.action === "return-eligible") { writeRecord(); return { ...record, record: path, reason: record.why.reason }; }
   const configHome = deps.configHome ?? process.env.GENTLE_PI_CONFIG_HOME ?? join(homedir(), ".pi", "gentle-ai");
   const cwd = deps.cwd ?? process.cwd();
   const store = readProfilesStore(configHome);
   const routing = resolveProfileRouting(readProfilePins(cwd), store);
   const savedPath = join(configHome, "models.json");
   const savedFile = readJsonFile(savedPath);
-  const blocked = routing.winner
+  const modelsMalformed = existsSync(savedPath) && savedFile === null;
+  const blocked = modelsMalformed
+    ? `${savedPath} is not valid JSON; fix or remove it, then retry`
+    : routing.winner
     ? `gentle-pi routes through pick ${routing.winner.source} "${routing.winner.profile}"; models.json is inert here`
     : store.active
       ? `gentle-pi has the active profile "${store.active}"; models.json is inert here`
@@ -788,10 +890,13 @@ function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, de
   const mapping = readJsonFile(join(ROOT, "references", "agent-routing.json"))?.agents ?? {};
   const agents = Object.entries(mapping).filter(([, r]) => r === role).map(([agent]) => agent);
   const parsed = parseRoute(String(plan.to));
-  const effort = parsed.thinking ?? (result.selected?.effort && result.selected.effort !== "unknown" ? result.selected.effort : null);
-  if (!blocked && !agents.length) record.why.reason = `no gentle-pi agent maps to role ${role} in references/agent-routing.json; move not persisted`;
+  const targetCandidate = result.candidates.find((c) => String(c.route) === String(plan.to));
+  const fallbackEffort = plan.action === "return" ? (targetCandidate?.row?.effort ?? fromCandidate?.row?.effort ?? result.selected?.effort) : result.selected?.effort;
+  const effort = parsed.thinking ?? (fallbackEffort && fallbackEffort !== "unknown" ? fallbackEffort : null);
+  if (!blocked && !agents.length) record.why.reason = `no gentle-pi agent maps to role ${role} in references/agent-routing.json; ${plan.action === "return" ? "return" : "move"} not persisted`;
   if (blocked || !agents.length) {
     record.action = "blocked";
+    record.cooldown.movesThisOperation = 0;
     record.why.reason = blocked ?? record.why.reason;
     record.writer = null;
     writeRecord();
@@ -858,45 +963,69 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
       quotaRemainingSources = remaining?.sources ?? null;
     } catch { quotaEvidenceByDomain = mappedQuota; }
   }
+  const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth(deps);
+  const selectFor = (forRole) => selectRoute({
+    rows,
+    role: forRole,
+    intent,
+    requirements: {
+      billing,
+      ...(minContext.value !== undefined ? { minContextTokens: minContext.value } : {}),
+      ...(minOutput.value !== undefined ? { minOutputTokens: minOutput.value } : {}),
+    },
+    pins,
+    plans,
+    provenance,
+    quotaEvidenceByDomain,
+    // This handler spawned quota.mjs in this same operation, so any
+    // emitted remaining field is same-operation fresh (capturedAt still
+    // passes through untouched). Live quota emits no remaining field,
+    // so the mapped evidence is {} and the gate stays unknown.
+    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true,
+    contextWindows,
+    capabilitiesByRoute,
+    benchmarks: deps.benchmarks,
+    ...(runtimeHealthByDomain !== undefined ? { runtimeHealthByDomain } : {}),
+    ...(runtimeHealthByRoute !== undefined ? { runtimeHealthByRoute } : {}),
+    now: deps.now,
+  });
   let result;
   try {
-    result = selectRoute({
-      rows,
-      role,
-      intent,
-      requirements: {
-        billing,
-        ...(minContext.value !== undefined ? { minContextTokens: minContext.value } : {}),
-        ...(minOutput.value !== undefined ? { minOutputTokens: minOutput.value } : {}),
-      },
-      pins,
-      plans,
-      provenance,
-      quotaEvidenceByDomain,
-      // This handler spawned quota.mjs in this same operation, so any
-      // emitted remaining field is same-operation fresh (capturedAt still
-      // passes through untouched). Live quota emits no remaining field,
-      // so the mapped evidence is {} and the gate stays unknown.
-      quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true,
-      contextWindows,
-      capabilitiesByRoute,
-      benchmarks: deps.benchmarks,
-      now: deps.now,
-    });
+    result = selectFor(role);
   } catch (error) {
     return usage(String(error?.message ?? error).split("\n", 1)[0]);
   }
-  // --apply move (#19): only with an explicit --role; persists through
-  // agent-routing and appends the dated decision record. Without --apply
-  // fit select writes nothing (the adapters above only read).
+  // --apply move (#19): with --role only that role is evaluated; without
+  // --role every family's current primary is evaluated (C10), moving or
+  // returning only explicitly exhausted/restored primaries through the same
+  // persistQuotaMove owner (guards, cooldown, decision log). Without
+  // --apply fit select writes nothing (adapters above only read, plus the
+  // optional health snapshot file read, never a probe run).
   let quotaMove = null;
+  let quotaMoves = null;
   if (apply) {
-    if (!role) {
-      quotaMove = { action: "blocked", role: null, family: null, from: null, to: null, reason: "--apply requires --role so at most one family moves per operation; no write was made" };
+    // Write gate is stricter than the selector gate (C12): a move/return
+    // requires entry-level same-operation freshness markers from the
+    // adapters; the handler-wide flag is honored only when explicitly
+    // asserted via deps, never assumed from spawning quota.mjs.
+    const freshThisOperation = deps.quotaFreshThisOperation ?? false;
+    const nowMs = typeof deps.now === "number" ? deps.now : undefined;
+    if (role) {
+      quotaMove = persistQuotaMove({ result, role, pins, evidence: quotaEvidenceByDomain, freshThisOperation, deps, nowMs });
     } else {
-      quotaMove = persistQuotaMove({ result, role, pins, evidence: quotaEvidenceByDomain, freshThisOperation: deps.quotaFreshThisOperation ?? true, deps, nowMs: typeof deps.now === "number" ? deps.now : undefined });
+      quotaMoves = [];
+      const movedFamiliesThisOperation = [];
+      const roles = [...new Set(rows.map((r) => String(r.role ?? "").replace(/^alias:/, "")).filter(Boolean))];
+      for (const r of roles) {
+        let perRole;
+        try { perRole = selectFor(r); } catch { continue; }
+        const outcome = persistQuotaMove({ result: perRole, role: r, pins, evidence: quotaEvidenceByDomain, freshThisOperation, deps, nowMs, movedFamiliesThisOperation });
+        quotaMoves.push(outcome);
+        if ((outcome.action === "move" || outcome.action === "return") && outcome.family) movedFamiliesThisOperation.push(outcome.family);
+      }
+      quotaMove = quotaMoves.find((m) => m.action === "move" || m.action === "return") ?? quotaMoves.find((m) => m.action === "blocked") ?? quotaMoves[0] ?? { action: "none", role: null, family: null, from: null, to: null, reason: "no matrix rows to evaluate" };
     }
-    if (quotaMove) result = { ...result, quotaMove };
+    if (quotaMove) result = { ...result, quotaMove, ...(quotaMoves ? { quotaMoves } : {}) };
   }
   if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources }, null, 2)}\n`);
   else writeOut(formatFitSelect(result));
@@ -904,6 +1033,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,
   // before any spawn); exit 1 is a delegate spawn/parse failure or a
   // blocked --apply move (no write persisted, decision recorded).
+  if (quotaMoves?.some((m) => m.action === "blocked")) { const b = quotaMoves.find((m) => m.action === "blocked"); writeErr(`model-fit fit select: quota move blocked: ${b.reason ?? "see decision record"}\n`); return 1; }
   if (quotaMove?.action === "blocked") { writeErr(`model-fit fit select: quota move blocked: ${quotaMove.reason ?? "see decision record"}\n`); return 1; }
   return 0;
 }

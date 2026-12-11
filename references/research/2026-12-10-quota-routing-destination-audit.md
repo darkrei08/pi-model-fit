@@ -230,3 +230,86 @@ outside this audit's read-only constraint).
    an actual write-back of the restored primary with the hysteresis rule
    named at `selector.mjs:144-152` (>=3 alternations on unchanged evidence),
    and prove move -> recovery -> no-flap end-to-end (C11).
+
+## Appendix: ticket #19 residual code criteria (2026-12-11, wave-3)
+
+Scope: code-completable residuals only, on top of wave-2 (`2c997a7`, now in
+base: `lib/quota-remaining.mjs`, the `--apply` move, decision log,
+return-eligible record). No live credentialed call, no health probe run, and
+no config write outside test temp dirs was performed for this wave. Hermetic
+tests are the proof; every live criterion below stays BLOCKED-live while the
+adapter env is absent on this host.
+
+### Per-criterion after-state
+
+| # | Criterion | After-state | What changed (owner kept, never forked) |
+|---|---|---|---|
+| C3 | `fit-intents` quota gate detects exhaustion | MET (code); BLOCKED-live without adapter env | `explainFit` accepts `quotaEvidenceByDomain` + `quotaFreshThisOperation` (direct param, ctx, or provenance-folded). The gate now mirrors selector gate 7 per domain: explicit `exhausted`/`remaining===0` fails even when stale, fresh `remaining>0` passes, stale/opaque/absent never passes. Freshness is NOT forked: `quotaEntryFresh` moved to `cache-policy.mjs` as the single owner, reused by selector gate 7, this gate, and the registry move gate. `fit explain` resolves the same quota-remaining adapters as `fit select` (deps seam in tests). Legacy provenance-only path unchanged when no evidence map is supplied. |
+| C5 | Pin vs quota precedence | MET (code); BLOCKED-live without adapter env | Selector: a pin whose gate-7 verdict is explicit exhaustion on FRESH evidence (`quotaEntryFresh`) is rejected with `pinRejected {gate: "quota-policy", reason: "quota-policy: fail - quota-exhausted ..."}` and selection falls through to the eligible ranking (so the applier can move). Stale or unknown quota never rejects a pin (current precedence preserved). Identity/listing rejection unchanged. |
+| C6 | HA feed (`ha.json` group ordering from quota) | BLOCKED-live; seam documented, no fork | No clean composition exists today without forking `runtime-refresh`: its input is the preflight artifact (`buildFailoverMatrix` in `preflight.mjs`, catalog order) and `validationError`/`applyMatrixToConfig` only consume that order. Exact seam: add an optional `quotaEvidenceByDomain` parameter to `buildFailoverMatrix` (preflight owner) that demotes entries whose domain is fresh-exhausted before `selected` is picked, fed by `runPreflight` resolving `resolveQuotaRemainingEvidence` same-operation (env-gated adapters). `runtime-refresh.mjs` then needs no change. The Keeper leg is a POST refresh, so it must never run on the session-start path. Not implemented here by design (ticket: document the seam, do not fork). |
+| C8 | Runtime-health feed into gate 8 | PARTIAL (seam implemented; probe writes no artifact) | Verified from source: `scripts/health-probe.mjs` prints to stdout only (`--json` included) and writes no artifact file, so no probe run was invented. Selector gate 8 now accepts ctx evidence `runtimeHealthByDomain`/`runtimeHealthByRoute` (dead = fail, alive/healthy = pass unless a row marker failed, absent = unknown, row-marker fallback preserved). `fit select` consumes a health-probe snapshot object via deps seams, or a snapshot file via `PI_MODEL_FIT_HEALTH_SNAPSHOT` (env var NAME only here) / `deps.healthProbeSnapshotPath`, normalizing `{families: {domain: {state}}, routes: [{route, id, state}]}`. Absent/malformed snapshot = no ctx evidence = gate stays unknown. |
+| C10 | Apply trigger without `--role` | PARTIAL (hand-edit removed; human `--apply` trigger remains) | `fit select --apply` with no role now evaluates every family's current primary (pin else first matrix row per role, per-role selector run) and moves/returns only explicitly exhausted/restored primaries through the same `persistQuotaMove` owner: same fresh-evidence gate (entry-level same-operation markers required for writes), pin/active-profile guards, dated backup, one decision record per outcome. JSON exposes `quotaMoves[]` (plus `quotaMove` = first move/return for compatibility); any blocked outcome exits 1. `--role` path unchanged. No scheduler exists, so firing still requires an explicit operator `--apply`. |
+| C11 | Executed recovery with hysteresis | MET (code); BLOCKED-live without adapter env + prior records | Fresh restored evidence now executes the return through the same apply owner and writes `action: "return"` (record-only `return-eligible` removed). The restored route is taken from the last move record's `from` (after a move, saved routing pins the replacement, so the current primary is the move target, not the original). Guards, all record-derived: (1) never return in the same operation as a move away (families written this operation are tracked across the no-role loop; moves themselves are not family-banned, so every role on an exhausted family moves its own agents); (2) a prior `move` record for role+family must exist (absent records = no return); (3) the last move/return switch must be strictly older than this operation's timestamp; (4) fewer than 3 recorded move/return alternations for the family (the `>=3`-alternation trigger named in `selector.mjs`); (5) an already-returned last switch does not re-return. Blocked returns write nothing and are reported as `action: "none"` with the guard reason. |
+
+### Operator live-activation runbook (no secret values anywhere)
+
+Env var NAMES only (values are provisioned by the operator, never pasted
+into this repo, tickets, or logs):
+
+- `CPA_USAGE_KEEPER_URL`, `CPA_USAGE_KEEPER_TOKEN`,
+  `CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES` — Keeper quota leg (POST refresh +
+  poll; explicit authorization required, this changes Keeper state).
+- `OPENCODE_API_KEY` — OpenCode Go `/v1/usage` leg for `opencode-go`.
+- `PI_MODEL_FIT_HEALTH_SNAPSHOT` — optional path to a health-probe JSON
+  snapshot captured by the operator (see C8; the probe spends real
+  inference, so capture is an explicit operator act, never automatic here).
+
+Bounded drill (hermetic, runs anywhere, touches only a temp dir):
+
+```sh
+node --input-type=module -e '
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os"; import { join } from "node:path";
+const { COMMANDS, runCommand } = await import("./scripts/lib/command-registry.mjs");
+const dir = mkdtempSync(join(tmpdir(), "mf-drill-"));
+writeFileSync(join(dir, "models.json"), JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }));
+const rows = [
+  { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "go", price: "$0.15/$0.60", tps: 100, coding: 50, tb4: "10%", floor: "n/a", flags: "", health: "ok" },
+  { role: "developer", route: "openai-codex/gpt-x", effort: "high", domain: "openai-codex", plan: "plus", price: "$0.15/$0.60", tps: 100, coding: 50, tb4: "10%", floor: "n/a", flags: "", health: "ok" },
+];
+const execImpl = (f, a) => ({ status: 0, stdout: JSON.stringify(String(a[0]).endsWith("quota.mjs") ? { capturedAt: "2026-12-10", domains: {}, roles: [] } : { evidence: "drill", capturedAt: "2026-12-10", rows }) });
+const cmd = COMMANDS.find((c) => c.name === "fit select");
+await runCommand({ command: cmd, args: [], json: true, apply: true, deps: {
+  execImpl, pins: {}, provenance: { reusableForRouting: true, state: "fresh" }, contextWindows: {}, capabilitiesByRoute: {},
+  env: {}, configHome: dir, cwd: dir, quotaDecisionRecordsPath: join(dir, "quota-move-decisions.jsonl"), now: Date.parse("2026-12-10T00:00:00.000Z"),
+  quotaEvidenceByDomain: { "opencode-go": { remaining: 0, exhausted: true, acquiredInThisOperation: true, source: "drill" }, "openai-codex": { remaining: 75, acquiredInThisOperation: true } },
+  writeOut: (t) => process.stdout.write(t), writeErr: () => {},
+}});
+console.log(readFileSync(join(dir, "quota-move-decisions.jsonl"), "utf8"));
+'
+```
+
+Expected decision-log line (field order as written; values are the drill's):
+
+```json
+{"recordedAt":"2026-12-10T00:00:00.000Z","date":"2026-12-10","action":"move","role":"developer","family":"opencode-go","domain":"opencode-go","from":"cliproxyapi/go/deepseek-v4.1-flash","to":"openai-codex/gpt-x","applyGate":"--apply","writer":"agent-routing computeDesiredAssignments -> gentle-pi models.json","backup":"<tempdir>/models.json.bak-agent-routing-2026-12-10T000000000Z","why":{"detector":"quota-policy fail: quota-exhausted ...","quotaEvidence":{"remaining":0,"exhausted":true,"source":"drill"},"reason":null},"gateResults":[{"gate":"identity","status":"pass"},{"gate":"runtime-listing","status":"pass"},{"gate":"capabilities","status":"pass"},{"gate":"context-output-floors","status":"pass"},{"gate":"billing-domain","status":"pass"},{"gate":"entitlement","status":"pass"},{"gate":"quota-policy","status":"pass"},{"gate":"runtime-health","status":"pass"}],"cooldown":{"movesThisOperation":1,"maxMovesPerFamilyPerOperation":1,"lastMoveAt":null,"lastSwitchAt":null,"alternations":0}}
+```
+
+Live honest-unknown smoke (no env configured, exit 0 expected):
+`node scripts/model-fit.mjs fit select --role developer --billing subscription`
+prints `status=unknown` with `quota-policy=unknown` and
+`runtime-health=unknown`. A live move drill additionally requires the
+provisioned env names above plus explicit authorization for the Keeper
+POST refresh; a C8 drill first captures the snapshot explicitly with
+`node scripts/health-probe.mjs --json > <snapshot-path>` (operator-run
+only; exit 1 = a dead primary, 2 = unknown) and then points
+`PI_MODEL_FIT_HEALTH_SNAPSHOT` at it. Recovery drill: after a move record
+exists and fresh evidence flips the family to `remaining > 0`, re-running
+the same `--apply` command (any later timestamp) appends an
+`action":"return"` line and restores `models.json`; with no prior record,
+>=3 recorded alternations, or a same-timestamp last switch it appends
+nothing and reports the guard reason.
+
+NOT RUN for this wave: any live Keeper/Go call (no env provisioned, values
+never read), `scripts/health-probe.mjs` live (spends real inference),
+`/model-fit-apply` session, HA group reorder (C6 seam only, above).
