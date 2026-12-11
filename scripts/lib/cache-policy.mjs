@@ -200,3 +200,18 @@ export function assessFreshness({
 }
 
 export const assessCacheFreshness = assessFreshness;
+
+// Quota-entry freshness (single owner, #19): a quota-remaining entry is fresh
+// for this operation only via its explicit markers (reusableForRouting/fresh
+// true, acquiredInThisOperation/sameOperation, or a nested freshness verdict);
+// an explicit stale marker beats the caller flag. The selector gate 7, the
+// fit-intents quota gate, and the registry move gate all reuse this rule.
+export function quotaEntryFresh(entry, quotaFreshThisOperation) {
+  if (!entry || typeof entry !== "object") return false;
+  if (entry.reusableForRouting === false || entry.fresh === false) return false;
+  if (entry.freshness && typeof entry.freshness === "object" && entry.freshness.reusableForRouting === false) return false;
+  if (entry.reusableForRouting === true || entry.fresh === true) return true;
+  if (entry.acquiredInThisOperation === true || entry.sameOperation === true) return true;
+  if (entry.freshness && typeof entry.freshness === "object" && entry.freshness.reusableForRouting === true) return true;
+  return quotaFreshThisOperation === true;
+}

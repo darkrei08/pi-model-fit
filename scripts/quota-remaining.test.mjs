@@ -265,21 +265,52 @@ test("fit select --apply: stale exhausted evidence never moves (unknown stays un
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("fit select --apply without --role is blocked and writes nothing", async () => {
+test("fit select --apply without --role evaluates each family primary and moves only exhausted ones (#19 C10)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
   try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }, null, 2)}\n`);
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: [], json: true, apply: true,
       deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
     });
-    assert.equal(code, 1);
-    assert.match(JSON.parse(c.out.join("")).quotaMove.reason, /requires --role/);
-    assert.equal(existsSync(join(dir, "models.json")), false);
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMoves.length, 1);
+    assert.equal(parsed.quotaMove.action, "move");
+    assert.equal(parsed.quotaMoves[0].from, "cliproxyapi/go/deepseek-v4.1-flash");
+    assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "openai-codex/gpt-x");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("fit select --apply: restored primary is return-eligible in the record only, no flap write", async () => {
+test("fit select --apply without --role moves each exhausted family primary in one operation (#19 C10)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" }, "gentle-ai-explore": { model: "anthropic/claude-x" } }, null, 2)}\n`);
+    const rows = [
+      row(), fallbackRow,
+      row({ role: "scout", route: "anthropic/claude-x", domain: "anthropic", plan: "max" }),
+      row({ role: "scout", route: "openai-codex/gpt-x", domain: "openai-codex", plan: "plus" }),
+    ];
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: [], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { execImpl: fakeExec(rows), quotaEvidenceByDomain: { ...exhaustedGo, "anthropic": { remaining: 0, exhausted: true, acquiredInThisOperation: true, source: "keeper-quota-observation" }, ...freshCodex } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.deepEqual(parsed.quotaMoves.map((m) => [m.role, m.action]), [["developer", "move"], ["scout", "move"]]);
+    const saved = JSON.parse(readFileSync(modelsPath, "utf8"));
+    assert.equal(saved["gentle-ai-worker"].model, "openai-codex/gpt-x");
+    assert.equal(saved["gentle-ai-explore"].model, "openai-codex/gpt-x");
+    const records = readFileSync(join(dir, "reports", "quota-move-decisions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(records.filter((r) => r.action === "move").length, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: restored primary executes the return write-back (#19 C11)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
   try {
     const modelsPath = join(dir, "models.json");
@@ -296,12 +327,169 @@ test("fit select --apply: restored primary is return-eligible in the record only
     });
     assert.equal(code, 0);
     const parsed = JSON.parse(c.out.join(""));
-    assert.equal(parsed.quotaMove.action, "return-eligible");
+    assert.equal(parsed.quotaMove.action, "return");
+    assert.equal(parsed.quotaMove.to, "cliproxyapi/go/deepseek-v4.1-flash");
     assert.equal(parsed.quotaMove.cooldown.lastMoveAt, "2026-12-09T00:00:00.000Z");
-    // No flap: models.json still points at the fallback route.
-    assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "openai-codex/gpt-x");
+    const saved = JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"];
+    assert.equal(saved.model, "cliproxyapi/go/deepseek-v4.1-flash");
+    assert.equal(saved.thinking, "high");
     const records = readFileSync(recordsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    assert.equal(records.at(-1).action, "return-eligible");
+    assert.equal(records.at(-1).action, "return");
+    assert.ok(existsSync(records.at(-1).backup));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: restored primary without decision records never returns (#19 C11)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    const before = `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`;
+    writeFileSync(modelsPath, before);
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: restored }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "none");
+    assert.match(parsed.quotaMove.reason, /no prior move record/);
+    assert.equal(readFileSync(modelsPath, "utf8"), before);
+    assert.equal(existsSync(join(dir, "reports", "quota-move-decisions.jsonl")), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: three recorded alternations block the return (hysteresis, #19 C11)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    const before = `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`;
+    writeFileSync(modelsPath, before);
+    const recordsPath = join(dir, "reports", "quota-move-decisions.jsonl");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "reports"), { recursive: true });
+    const sw = (recordedAt, action, from, to) => JSON.stringify({ recordedAt, date: recordedAt.slice(0, 10), action, role: "developer", family: "opencode-go", from, to });
+    writeFileSync(recordsPath, [
+      sw("2026-12-07T00:00:00.000Z", "move", "cliproxyapi/go/deepseek-v4.1-flash", "openai-codex/gpt-x"),
+      sw("2026-12-08T00:00:00.000Z", "return", "openai-codex/gpt-x", "cliproxyapi/go/deepseek-v4.1-flash"),
+      sw("2026-12-09T00:00:00.000Z", "move", "cliproxyapi/go/deepseek-v4.1-flash", "openai-codex/gpt-x"),
+    ].join("\n") + "\n");
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: restored }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "none");
+    assert.match(parsed.quotaMove.reason, /alternations/);
+    assert.equal(readFileSync(modelsPath, "utf8"), before);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select: health snapshot ctx evidence feeds gate 8, dead family fails (#19 C8)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: { ...c.deps, ...moveDeps(dir, {
+        quotaEvidenceByDomain: { "opencode-go": { remaining: 55, acquiredInThisOperation: true }, ...freshCodex },
+        healthProbeSnapshot: { families: { "opencode-go": { state: "dead" }, "openai-codex": { state: "healthy" } }, routes: [] },
+      }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    const primary = parsed.candidates.find((x) => x.route === "cliproxyapi/go/deepseek-v4.1-flash");
+    assert.equal(primary.gates.find((g) => g.gate === "runtime-health").status, "fail");
+    assert.equal(parsed.selected.route, "openai-codex/gpt-x");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: return targets the last move record's from-route even when saved routing pins the replacement (#19 C11)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`);
+    const recordsPath = join(dir, "reports", "quota-move-decisions.jsonl");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(dir, "reports"), { recursive: true });
+    writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      // Post-move state: deriveFitPins would read saved models.json and pin the replacement.
+      deps: { ...c.deps, ...moveDeps(dir, { pins: { developer: "openai-codex/gpt-x" }, quotaEvidenceByDomain: restored }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "return");
+    assert.equal(parsed.quotaMove.from, "openai-codex/gpt-x");
+    assert.equal(parsed.quotaMove.to, "cliproxyapi/go/deepseek-v4.1-flash");
+    assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "cliproxyapi/go/deepseek-v4.1-flash");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply without --role: two roles on one exhausted family both move (#19 C10)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" }, "gentle-ai-explore": { model: "cliproxyapi/go/other" } }, null, 2)}\n`);
+    const rows = [
+      row(), fallbackRow,
+      row({ role: "scout", route: "cliproxyapi/go/other" }),
+      row({ role: "scout", route: "openai-codex/gpt-x", domain: "openai-codex", plan: "plus" }),
+    ];
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: [], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { execImpl: fakeExec(rows), quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.deepEqual(parsed.quotaMoves.map((m) => [m.role, m.action]), [["developer", "move"], ["scout", "move"]]);
+    const saved = JSON.parse(readFileSync(modelsPath, "utf8"));
+    assert.equal(saved["gentle-ai-worker"].model, "openai-codex/gpt-x");
+    assert.equal(saved["gentle-ai-explore"].model, "openai-codex/gpt-x");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: exhausted evidence without entry-level freshness markers never moves (#19 C12)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    const before = `${JSON.stringify({ "gentle-ai-worker": { model: "cliproxyapi/go/deepseek-v4.1-flash" } }, null, 2)}\n`;
+    writeFileSync(modelsPath, before);
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { "opencode-go": { remaining: 0, exhausted: true, capturedAt: "2026-11-22", source: "old-capture" }, ...freshCodex } }) },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.match(parsed.quotaMove.reason, /not fresh/);
+    assert.equal(readFileSync(modelsPath, "utf8"), before);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fit select --apply: malformed models.json blocks the move and is never overwritten", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-move-"));
+  try {
+    const modelsPath = join(dir, "models.json");
+    writeFileSync(modelsPath, "{not json\n");
+    const c = collector();
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
+      deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { ...exhaustedGo, ...freshCodex } }) },
+    });
+    assert.equal(code, 1);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.equal(parsed.quotaMove.action, "blocked");
+    assert.match(parsed.quotaMove.reason, /not valid JSON/);
+    assert.equal(readFileSync(modelsPath, "utf8"), "{not json\n");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

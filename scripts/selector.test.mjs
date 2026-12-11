@@ -194,6 +194,14 @@ test("gate 8 health: explicit error markers fail, absent field is unknown (docum
   // 'not ready' must not substring-match its way to healthy.
   const notReady = selectRoute(base({ rows: [row({ health: "not ready" })] }));
   assert.equal(gateOf(notReady, "runtime-health").status, "unknown");
+  // #19 C8: ctx evidence — dead family fails, alive family passes, absent stays unknown.
+  const plainRow = row(); delete plainRow.health;
+  const dead = selectRoute(base({ rows: [plainRow], runtimeHealthByDomain: { "opencode-go": "dead" } }));
+  assert.equal(gateOf(dead, "runtime-health").status, "fail");
+  const alive = selectRoute(base({ rows: [plainRow], runtimeHealthByDomain: { "opencode-go": "healthy" } }));
+  assert.equal(gateOf(alive, "runtime-health").status, "pass");
+  const absent = selectRoute(base({ rows: [plainRow], runtimeHealthByDomain: {} }));
+  assert.equal(gateOf(absent, "runtime-health").status, "unknown");
 });
 
 test("primaryReason is the first non-pass gate in declared order", () => {
@@ -240,6 +248,37 @@ test("pin safety override: a pin failing identity or runtime-listing is rejected
   assert.equal(staleListing.status, "unknown");
   assert.equal(staleListing.selected, null);
   assert.equal(staleListing.pinRejected.gate, "runtime-listing");
+});
+
+test("pin-vs-quota (#19 C5): fresh exhausted pin is rejected and selection falls through; stale exhausted pin still wins", () => {
+  const fallback = row({ route: "openai-codex/gpt-x", domain: "openai-codex", plan: "plus" });
+  const freshExhausted = selectRoute(base({
+    rows: [row(), fallback],
+    role: "developer",
+    pins: { developer: row().route },
+    quotaEvidenceByDomain: {
+      "opencode-go": { remaining: 0, exhausted: true, acquiredInThisOperation: true },
+      "openai-codex": { remaining: 75, acquiredInThisOperation: true },
+    },
+  }));
+  assert.equal(freshExhausted.pinRejected.gate, "quota-policy");
+  assert.match(freshExhausted.pinRejected.reason, /quota-exhausted/);
+  assert.equal(freshExhausted.status, "selected");
+  assert.equal(freshExhausted.selected.route, "openai-codex/gpt-x");
+  assert.equal(freshExhausted.selectedByPin, false);
+  const staleExhausted = selectRoute(base({
+    rows: [row(), fallback],
+    role: "developer",
+    pins: { developer: row().route },
+    quotaEvidenceByDomain: {
+      "opencode-go": { remaining: 0, exhausted: true, reusableForRouting: false },
+      "openai-codex": { remaining: 75, acquiredInThisOperation: true },
+    },
+    quotaFreshThisOperation: true,
+  }));
+  assert.equal(staleExhausted.pinRejected, null);
+  assert.equal(staleExhausted.status, "pinned");
+  assert.equal(staleExhausted.selected.route, row().route);
 });
 
 test("absent pin: reported as pinNotice, never emitted, selection proceeds from rows", () => {
