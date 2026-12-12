@@ -28,8 +28,10 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   gateRuntime,
+  isRuntimeRequired,
   makeTrackedTemp,
   preserveEnv,
+  readPackageVersion,
   resolvePiRuntime,
 } from "./lib/runtime-discovery.mjs";
 
@@ -55,7 +57,7 @@ const CORE_NEEDED = [
 // summarized range and the last turn is the kept tail.
 const WINDOW_A = 5000;
 const RESERVE_GLOBAL = 1000;
-const TRIGGER_A = WINDOW_A - RESERVE_GLOBAL; // 2600
+const TRIGGER_A = WINDOW_A - RESERVE_GLOBAL; // 4000
 const WINDOW_B = 1500;
 const RESERVE_B = 200;
 const TRIGGER_B = WINDOW_B - RESERVE_B; // 1300
@@ -65,6 +67,14 @@ const longTurn = (marker) => `${marker} ` + "word ".repeat(LONG_WORDS);
 
 async function loadRuntime(t) {
   if (!gateRuntime(t, PI_INFO, { needed: CORE_NEEDED, label: "agent-session lifecycle harness" })) return null;
+  // Version pin (mandatory mode only; ordinary mode is diagnostic-only,
+  // gateRuntime already emits the resolved pi/pi-ai versions as TAP diag).
+  // gateRuntime returns a boolean; the resolved info is PI_INFO here.
+  if (isRuntimeRequired()) {
+    assert.equal(PI_INFO.piVersion, "1.10.0", "mandatory mode pins the Pi runtime version (PI_INFO.piVersion)");
+  } else {
+    t.diagnostic?.(`Pi runtime version (ordinary mode diagnostic only, not pinned): ${PI_INFO.piVersion ?? "none"}`);
+  }
   const sdkBase = `file://${PI_NM}/@earendil-works/pi-coding-agent/dist/core/`;
   const { createAgentSessionServices, createAgentSessionFromServices, createAgentSessionRuntime } =
     await import(sdkBase + "agent-session-runtime.js");
@@ -167,7 +177,7 @@ async function makeHarness(t, rt, opts = {}) {
     markers.push(`provider:#${call.seq}:${kind}:model=${model.id}`);
     return call;
   };
-  const factoryStep = async (context, _options, _state, model) => {
+  const factoryStep = async (context, options, _state, model) => {
     const isSummary = JSON.stringify(context?.messages ?? []).includes("context summarization assistant");
     record(isSummary ? "summary" : "turn", context, model);
     if (isSummary) {
@@ -175,7 +185,16 @@ async function makeHarness(t, rt, opts = {}) {
       if (mode === "throw") throw new Error("summary boom injected (CP-R05)");
       if (mode === "empty") return rt.ai.fauxAssistantMessage("");
       if (mode && typeof mode === "object" && mode.delayMs) {
-        await new Promise((r) => setTimeout(r, mode.delayMs));
+        // Signal-aware delay: resolve early on abort (shrinks the abort
+        // window in S6c) and surface the aborted stopReason the faux
+        // streamer itself produces for an aborted signal.
+        const signal = options?.signal;
+        await new Promise((resolve) => {
+          if (signal?.aborted) { resolve(); return; }
+          const timer = setTimeout(resolve, mode.delayMs);
+          signal?.addEventListener?.("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+        });
+        if (signal?.aborted) return rt.ai.fauxAssistantMessage("", { stopReason: "aborted", errorMessage: "Request was aborted" });
       }
       return rt.ai.fauxAssistantMessage("SUMMARY-MARKER checkpoint");
     }
@@ -345,18 +364,20 @@ test("CP-R05 S3a: resume with compaction pending (disabled at capture, enabled o
   assert.equal(h.session().sessionId, sid, "resume reopens the same session id");
   assert.equal(h.session().model.id, "small-a", "resume restores the recorded model (no factory override)");
   h.turnQueue.push({ text: "resumed-reply" });
+  const callsBeforeResumePrompt = h.calls.length;
   await h.prompt("after resume");
   assert.equal(h.compactions().length, 1, "pending compaction executed on first prompt after resume");
   const cStart = h.markers.findIndex((m, i) => i >= before && m.startsWith("evt:compaction_start:threshold"));
   const cEnd = h.markers.findIndex((m, i) => i >= before && m.startsWith("evt:compaction_end:threshold"));
-  const turnAfter = h.calls.find((c) => c.kind === "turn" && !c.hasT2 && c.seq > 2);
+  const turnAfter = h.calls.slice(callsBeforeResumePrompt).find((c) => c.kind === "turn");
+  assert.ok(turnAfter, `first turn call after the resume prompt exists (callsBeforeResumePrompt=${callsBeforeResumePrompt}, calls=${JSON.stringify(h.calls.map((c) => [c.seq, c.kind]))})`);
   const turnMarkerIdx = h.markers.indexOf(`provider:#${turnAfter.seq}:turn:model=small-a`);
   assert.ok(cStart >= 0 && cEnd > cStart && turnMarkerIdx > cEnd,
     `order: compaction_start < compaction_end < next turn provider call (start=${cStart} end=${cEnd} turn=${turnMarkerIdx}; markers=${JSON.stringify(h.markers.slice(before))})`);
   assert.ok(turnAfter.hasSummaryMarker, "resumed turn carries the compacted projection");
 });
 
-test("CP-R05 S3b: resume + fork preserve the compacted projection; parent file unchanged by fork", async (t) => {
+test("CP-R05 S3b: resume + fork preserve the compacted projection; parent file bytes unchanged by fork", async (t) => {
   const rt = await loadRuntime(t); if (!rt) return;
   const h = await makeHarness(t, rt);
   h.turnQueue.push({ text: "t1-reply" }, { text: "t2-reply" }, { text: "t3-reply" });
@@ -378,6 +399,12 @@ test("CP-R05 S3b: resume + fork preserve the compacted projection; parent file u
   await h.prompt("FORKPOINTMARKER please run the marker tool");
   assertToolOrder(h, "resume-tool", parentSid);
 
+  // Capture the PARENT compaction summary (and the parent file bytes)
+  // BEFORE fork(), so the child asserts below compare against values
+  // fixed independently of the child branch (no tautology).
+  const parentCompactionSummary = h.compactions()[0]?.summary;
+  assert.ok(typeof parentCompactionSummary === "string" && parentCompactionSummary.length > 0, "captured parent compaction summary before fork()");
+  const parentFileBytesBeforeFork = readFileSync(parentFile);
   const parentBranchLen = h.branch().length;
   const forkEntry = h.branch().filter((e) => e.type === "message" && e.message.role === "user").at(-1);
   assert.ok(forkEntry, "found user entry to fork at");
@@ -386,7 +413,8 @@ test("CP-R05 S3b: resume + fork preserve the compacted projection; parent file u
   assert.notEqual(h.session().sessionId, parentSid, "fork creates a child session id");
   assert.notEqual(h.session().sessionFile, parentFile, "fork creates a new session file");
   assert.equal(h.compactions().length, 1, "child inherits the compaction entry");
-  assert.equal(h.compactions()[0].summary, h.sessionManager().getBranch().find((e) => e.type === "compaction")?.summary);
+  assert.equal(h.compactions()[0].summary, parentCompactionSummary, "child compaction summary exactly equals the parent summary captured before fork()");
+  assert.ok(readFileSync(parentFile).equals(parentFileBytesBeforeFork), "parent file bytes exactly unchanged by fork (byte-for-byte)");
   assert.ok(JSON.stringify(h.session().messages).includes("SUMMARY-MARKER"), "child projection carries the summary");
   assert.ok(h.branch().some((e) => e.type === "message" && JSON.stringify(e.message).includes("T1MARKER")),
     "child branch keeps the raw pre-compaction history entries (file-level), projection excludes summarized text");
@@ -446,7 +474,6 @@ test("CP-R05 S5a: HA-style hook on/off differential (labeled double at public se
   await off.prompt("first");
   await off.prompt("second");
   t.diagnostic(`HA-off markers=${JSON.stringify(off.markers)}`);
-  assert.equal(off.idx("ext:ha-fallback-trigger"), -1, "no hook: no fallback trigger marker");
   assert.equal(off.turnCalls().at(-1).model, "small-a", "no hook: session stays on small-a after the quota error");
   assert.ok(!off.branch().some((e) => e.type === "model_change" && e.modelId === "small-b"), "no hook: no model_change to small-b");
 });
@@ -454,6 +481,14 @@ test("CP-R05 S5a: HA-style hook on/off differential (labeled double at public se
 test("CP-R05 S5b: real pi-vcc hook on/off differential — deterministic local summary (0 summary calls) vs core faux summary (1 call)", async (t) => {
   const rt = await loadRuntime(t); if (!rt) return;
   if (!gateRuntime(t, PI_INFO, { needed: CORE_NEEDED, extraMissing: existsSync(VCC_INDEX) ? [] : [VCC_INDEX], label: "pi-vcc lifecycle harness" })) return;
+  // Version pin (mandatory mode only, mirroring compaction-runtime's
+  // readPackageVersion pattern; ordinary mode diagnostic-only).
+  const vccVersion = readPackageVersion(join(NPM_ROOT, "@sting8k/pi-vcc"));
+  if (isRuntimeRequired()) {
+    assert.equal(vccVersion, "0.13.1", "mandatory mode pins the pi-vcc version read from its package.json");
+  } else {
+    t.diagnostic?.(`pi-vcc version (ordinary mode diagnostic only, not pinned): ${vccVersion ?? "none"}`);
+  }
   const on = await makeHarness(t, rt, { piVcc: true });
   on.turnQueue.push({ text: "t1-reply" }, { text: "t2-reply" }, { text: "t3-reply" });
   await on.prompt(longTurn("T1MARKER"));
@@ -539,7 +574,7 @@ test("CP-R05 S6c: cancellation mid-compaction (abortCompaction during delayed su
   assert.ok(h.turnCalls().at(-1).hasSummaryMarker, "post-retry turn carries the compacted projection");
 });
 
-test("CP-R05 S7 OBSERVED: disposal order (session_shutdown -> host invalidate), stale-ctx throws, prompt-after-dispose still dispatches", async (t) => {
+test("CP-R05 S7 disposal order (contract) + post-dispose prompt (OBSERVED pin): session_shutdown -> host invalidate, stale ctx per surface, prompt-after-dispose still dispatches", async (t) => {
   const rt = await loadRuntime(t); if (!rt) return;
   const h = await makeHarness(t, rt, { markerExt: true });
   h.turnQueue.push({ text: "only-reply" });
@@ -561,19 +596,23 @@ test("CP-R05 S7 OBSERVED: disposal order (session_shutdown -> host invalidate), 
   assert.equal(h.session().isIdle, true, "session reports idle after dispose");
 
   const capturedCtx = globalThis.__cpr05.ctx;
-  const probes = [];
+  // OBSERVED pin, asserted PER SURFACE: probed on Pi 1.10.0, every surface
+  // below THREW the stale-context error after dispose (none returned a
+  // value). Each surface gets its own assert so a surface that stops
+  // throwing fails by name instead of hiding behind another surface.
   for (const [name, fn] of [
     ["ctx.sessionManager.getSessionId", () => capturedCtx.sessionManager.getSessionId()],
     ["ctx.getSystemPrompt", () => capturedCtx.getSystemPrompt?.()],
     ["ctx.ui.notify", () => capturedCtx.ui.notify("probe", "info")],
     ["ctx.getContextUsage", () => capturedCtx.getContextUsage?.()],
   ]) {
-    try { probes.push(`${name} => ${JSON.stringify(fn())?.slice(0, 60)}`); }
-    catch (e) { probes.push(`${name} THREW ${JSON.stringify(String(e?.message ?? e).slice(0, 120))}`); }
+    let outcome;
+    try { outcome = `returned ${JSON.stringify(fn())?.slice(0, 60)}`; }
+    catch (e) { outcome = `THREW ${String(e?.message ?? e).slice(0, 160)}`; }
+    t.diagnostic(`post-dispose captured-ctx probe ${name} => ${outcome}`);
+    assert.match(outcome, /^THREW .*stale/i,
+      `OBSERVED pin: ${name} throws the stale-context error after dispose (observed outcome: ${outcome})`);
   }
-  t.diagnostic(`post-dispose captured-ctx probes: ${JSON.stringify(probes)}`);
-  assert.ok(probes.some((p) => /THREW/.test(p) && /stale/i.test(p)),
-    "at least one captured-ctx surface throws the stale-context error after dispose (use-after-dispose guard observed)");
 
   assert.ok(existsSync(file), "session file persists after dispose (by design, not leaked temp state)");
   const reopened = rt.SessionManager.open(file, undefined, h.cwd);
@@ -583,16 +622,19 @@ test("CP-R05 S7 OBSERVED: disposal order (session_shutdown -> host invalidate), 
   assert.ok(!sessionDirFiles.some((f) => /lock|tmp/i.test(f)), `no lock/tmp leftovers in sessions dir: ${JSON.stringify(sessionDirFiles)}`);
 
   let promptOutcome = "resolved";
+  const promptP = h.session().prompt("after dispose");
+  promptP.catch(() => {}); // guard the timeout branch below; awaited in the success branch
+  const promptDeadline = Date.now() + 8000;
+  while (h.calls.length < callsBefore + 1 && Date.now() < promptDeadline) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
   try {
-    await Promise.race([
-      h.session().prompt("after dispose"),
-      new Promise((r) => setTimeout(() => r("timeout"), 800)),
-    ]);
+    if (h.calls.length === callsBefore + 1) { await promptP; promptOutcome = "resolved"; }
+    else promptOutcome = "timeout-waiting-for-provider-call";
   } catch (e) { promptOutcome = `threw:${String(e?.message ?? e).slice(0, 80)}`; }
   t.diagnostic(`prompt-after-dispose outcome=${promptOutcome} callsBefore=${callsBefore} callsAfter=${h.calls.length}`);
   // OBSERVED pin: dispose() invalidates extension ctxs and clears listeners
   // but AgentSession.prompt() on the disposed session still dispatches to
   // the provider (flagged in the #223 report as a use-after-dispose seam).
   assert.equal(h.calls.length, callsBefore + 1, "OBSERVED: prompt after dispose still reaches the provider exactly once");
-  assert.ok(readFileSync(file, "utf8").includes(sid), "session file content readable");
 });

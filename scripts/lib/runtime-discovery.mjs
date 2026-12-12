@@ -1,5 +1,6 @@
-// CP-R04 (#222): ONE shared runtime-discovery resolver for both Pi runtime
-// harnesses (scripts/compaction-runtime.test.mjs, scripts/wire-budget.test.mjs).
+// CP-R04 (#222): ONE shared runtime-discovery resolver for all Pi runtime
+// harnesses (scripts/compaction-runtime.test.mjs, scripts/wire-budget.test.mjs,
+// and scripts/agent-session-runtime.test.mjs — third consumer, CP-R05/#223).
 //
 // Egress boundary (honest statement): this module only locates already-installed
 // Pi code on disk. It performs no network access and installs nothing. The
@@ -8,7 +9,7 @@
 // from any general network block imposed here.
 //
 // Module-cache isolation: this module holds no mutable state. node --test runs
-// each harness file in its own subprocess, so the two harnesses never share a
+// each harness file in its own subprocess, so the harnesses never share a
 // module cache; within a file, repeated dynamic imports of the same installed
 // file intentionally reuse the cached module.
 import assert from "node:assert/strict";

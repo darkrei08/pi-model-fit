@@ -27,7 +27,8 @@ order were unproven.
   execution order across compaction, resume with compaction pending
   (captured disabled at usage 4592 > 4000, compacted pre-turn on resume),
   resume+fork preserve the compacted projection with the parent file
-  unchanged, model switch small-a->small-b recomputes the trigger with the
+  bytes unchanged by fork (byte-for-byte compare), model switch
+  small-a->small-b recomputes the trigger with the
   per-model reserve (tokensBefore 3333 crosses 1300, not 4000), hook
   on/off differentials (real pi-vcc: 0 provider summary calls,
   `fromHook=true`, `details.compactor=pi-vcc`; core: 1 faux summary call),
@@ -36,8 +37,11 @@ order were unproven.
 - Two OBSERVED pins, not contracts: (1) an empty summary text is accepted
   silently (entry appended with `summary=""`, no error) — history replaced
   by an empty checkpoint; (2) `AgentSession.prompt()` on a disposed session
-  still dispatches to the provider (extension ctxs do throw the stale
-  error, listeners are cleared, but the run loop still executes).
+  still dispatches to the provider (the captured extension ctx throws the
+  stale error on EACH probed surface — `sessionManager.getSessionId`,
+  `getSystemPrompt`, `ui.notify` and `getContextUsage` all THREW stale
+  after dispose on Pi 1.10.0, asserted per surface — listeners are
+  cleared, but the run loop still executes).
 - Real pi-high-availability is NOT VERIFIED: its entrypoint hardcodes
   `~/.pi/agent/ha.json`/`auth.json` (no redirect seam), so loading it would
   mutate production state; it is also not in the pinned CI runtime set.
@@ -56,3 +60,6 @@ order were unproven.
   without a Pi install (10 skipped, exit 0 verified).
 - Live provider/WebSocket/Codex dispatch and real HA failover remain
   NOT VERIFIED rows on #223.
+- NOT VERIFIED: HA fallback DURING compaction (not even double-covered).
+- NOT VERIFIED: tool result pending across compaction cut (only
+  tool-after-compaction/resume covered).
