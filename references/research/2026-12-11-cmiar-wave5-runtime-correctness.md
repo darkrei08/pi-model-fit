@@ -156,3 +156,10 @@ validated/approved sets (safe interim, already documented in code).
 - Auth header name at mock: `authorization` (values never logged).
 - NOT RUN: `go/`/`goat/` prefix isolation with real Go models, tool-call round-trip, retry/credential-fallback order, live upstream.
 GGA rounds 1-2 additionally fixed: cached reuse sanitizes acquired flag; reset checks all maps; pin freshness uses pool entry; pool/domain freshness = AND (never sag inheritance); partial Keeper refresh -> availability partial, diagnostics-only; fit explain uses refresh:false, fit select acquires evidence (snapshot cache write only, no routing writes without --apply — comment corrected).
+
+### W5-05 first slice (2026-12-12, branch feat/cmiar-wave5-reservations)
+- Scope per Decision 2 of the shared-budget design: this repo computes ceiling/caps and READS held leases; the Keeper ledger writes leases, Herdr admits. No lease written here, no second scheduler.
+- New pure policy `scripts/lib/reservations.mjs`: 80%-used ceiling (20-point reserve), tightest-window-first headroom, held-lease sum with expiry reclaim on read, lease = min(per-task cap, floor(net headroom / active agents)), unknown quota -> unverified single-task (never free), exhausted/ceiling -> refused.
+- Selector wiring: optional `quotaReservations` input on `selectRoute` (threaded via deps in fit select). Fresh remaining>0 + reservations at ceiling -> quota gate FAIL `quota-reservation-ceiling`; pin rejected on fresh ceiling like exhaustion. No input -> legacy verdict unchanged.
+- Tests: `scripts/reservations.test.mjs` (8): ceiling math, tightest window, held consumption, unknown policy, expiry reclaim, selector fail + pin rejection.
+- NOT RUN: live Keeper lease ledger (W5-02 blocked on provisioning), Herdr admission wiring, fit-explain threading (selector path only), adaptive re-ranking across windows beyond tightest-window binding.

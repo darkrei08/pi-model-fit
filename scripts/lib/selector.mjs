@@ -159,6 +159,7 @@
 // second memory invented by the selector.
 import { INTENTS, parseMeasured } from "./fit-intents.mjs";
 import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
+import { reservationPolicy } from "./reservations.mjs";
 
 export const GATE_ORDER = [
   "identity",
@@ -273,7 +274,7 @@ function poolEntryFor(map, poolId, domain) {
   if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
   return map[poolId];
 }
-function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation, quotaByBillingPool = undefined) {
+function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation, quotaByBillingPool = undefined, quotaReservations = undefined) {
   // Wave-3 A/D: when the row names a billing pool and per-pool evidence is
   // supplied, only that pool's entry may authorize the route — quota from
   // another account in the same domain never opens this gate.
@@ -299,9 +300,28 @@ function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThi
     }
     const fresh = quotaFresh(entry, quotaFreshThisOperation);
     if (hasRemaining && remaining > 0) {
-      return fresh
-        ? pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`)
-        : unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
+      if (!fresh) return unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
+      // W5-05: when the caller supplies held-lease reservations (read from
+      // the Keeper ledger, never written here), the 80% ceiling invariant
+      // is enforced before this route may be authorized: no lease available
+      // means the gate fails instead of every concurrent agent assuming
+      // the same remaining allowance.
+      if (quotaReservations && typeof quotaReservations === "object") {
+        // Per-pool held leases: a global heldPct must never authorize a
+        // route whose own pool is at its ceiling, and pool evidence from
+        // another pool never substitutes. When the caller supplies a
+        // byPool map, only this pool's entry applies; absent entry means
+        // held leases are unknown for this pool -> unknown, never pass.
+        const byPool = quotaReservations.byPool && typeof quotaReservations.byPool === "object" ? quotaReservations.byPool : undefined;
+        const perPool = poolId ? (byPool ? poolEntryFor(byPool, poolId, domain) : undefined) : undefined;
+        const res = byPool ? perPool : quotaReservations;
+        if (byPool && !perPool) return unknown(`quota remaining=${remaining} on ${where} but held reservations for this ${poolId ? "billing pool" : "route (no billing pool named)"} are unknown; reservation ceiling cannot be evaluated, headroom unknown`);
+        const policy = reservationPolicy({ entry, heldPct: res?.heldPct, activeAgents: res?.activeAgents, perTaskCapPct: res?.perTaskCapPct, nowMs: res?.nowMs ?? quotaReservations.nowMs });
+        if (policy.state === "refused") return fail(`quota-reservation-ceiling (${where}): ${policy.reason}`);
+        if (policy.state === "unverified") return unknown(`quota remaining=${remaining} on ${where} but reservation policy is unverified: ${policy.reason}`);
+        return pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation; reservation ${policy.reason}`);
+      }
+      return pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`);
     }
     if (hasRemaining) return unknown(`quota remaining=${remaining} on ${where} is not a usable headroom value; quota unknown`);
     // Opaque: entry exists, source emitted no remaining/exhausted field.
@@ -371,6 +391,7 @@ export function selectRoute({
   runtimeHealthByDomain = undefined,
   runtimeHealthByRoute = undefined,
   quotaByBillingPool = undefined,
+  quotaReservations = undefined,
   now = undefined,
 } = {}) {
   const billing = requirements.billing ?? "any";
@@ -454,7 +475,7 @@ export function selectRoute({
         : pass(`billing=${billing}; no subscription entitlement demanded`)),
     });
     // 7 quota policy
-    gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation, quotaByBillingPool) });
+    gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation, quotaByBillingPool, quotaReservations) });
     // 8 runtime health (row markers, then ctx per-route/per-domain evidence)
     gates.push({ gate: "runtime-health", ...healthVerdict(row, runtimeHealthByRoute?.[route] ?? (domain !== null ? runtimeHealthByDomain?.[domain] : undefined)) });
     // 9+ intent gates (reused, not forked)
@@ -548,7 +569,7 @@ export function selectRoute({
     const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
     const pinPoolId = pinCandidate.row?.billingPool ?? pinCandidate.row?.billing_pool ?? null;
     const quotaEntry = pinPoolId ? poolEntryFor(quotaByBillingPool, pinPoolId, pinCandidate.domain) : quotaByDomain[pinCandidate.domain];
-    const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
+    const quotaExhaustedFresh = quotaGate?.status === "fail" && /(quota-exhausted|quota-reservation-ceiling)/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
     // Financial safety (wave-3 D, complete): under strict subscription-only
     // execution (billing=subscription or intent subscription-only) a pin may
     // reorder eligible candidates but never authorize a route where ANY

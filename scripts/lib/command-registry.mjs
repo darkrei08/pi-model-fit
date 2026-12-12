@@ -1164,6 +1164,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     // passes through untouched). Live quota emits no remaining field,
     // so the mapped evidence is {} and the gate stays unknown.
     quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStale,
+    ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     contextWindows,
     capabilitiesByRoute,
     benchmarks: deps.benchmarks,
