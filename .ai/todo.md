@@ -4,6 +4,8 @@
 
 ## Open
 
+- [x] #222 CP-R04 runtime harness hardening: shared semver resolver (scripts/lib/runtime-discovery.mjs), H1 per-event WS counts + mutation control, DEFECT-REPRO vs CONTRACT split for cliproxyapi 1.5.1 upstream #62, wire-budget zero/NaN/Infinity/anthropic pins with CONTRACT/CONSISTENCY/OBSERVED-DEFECT taxonomy, PI_MODEL_FIT_REQUIRE_RUNTIME=1 mandatory mode + pinned runtime CI job on PRs to dev. Local: 618/618 npm test, mandatory pair pass/fail verified, mutation loop red. Decision .ai/decisions/0008-runtime-harness-hardening.md. CI job execution NOT RUN pre-push.
+
 - [x] Console map #123 complete: MF-01..MF-16 done; v0.5.0 (A+B) and v0.6.0 (C) published. Residuals: live TUI not driven (headless), quota gate unknown until a source emits remaining (Keeper wired, absent here), 59 context drifts advisory (0 invalid), MF-14 revisit trigger = production-scale usage scan.
 
 - [x] #13: runtime refresh is ported to `scripts/lib/runtime-refresh.mjs` and wired in the extension (`a31876f`, `2611aa3`, `3ebc499`, `24ef468`). In this restarted Pi session the `/model-fit-refresh` slash command was not registered in the terminal harness, so its documented equivalent ran live: `node scripts/model-fit.mjs refresh` exit 0, stdout `model preflight: ok; models=232; ready-groups=7; cache=refreshed`; `node scripts/model-fit.mjs status` exit 0 (`probe=ok models=232 ready-groups=7`). The same refresh repaired the invalid `cliproxyapi/claude-haiku-5-5` reserve from `724000` to `16450` via `context apply --apply`, with backup `/root/.pi/agent/settings.json.bak-context-policy-2026-12-11T153605867Z`; post-apply context check exit 0 (`match=221 drift=0 invalid=0 unresolved=5`), and the five `workflow/*` native-invalid rows remained untouched.

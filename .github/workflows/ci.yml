@@ -25,3 +25,33 @@ jobs:
       # they are covered by the hermetic adapter tests.
       - name: Run hermetic test suite
         run: npm test
+
+  # CP-R04 (#222): explicit runtime-compatibility gate. The hermetic job above
+  # skips the two Pi runtime harnesses where no Pi install exists; this job
+  # installs a PINNED Pi runtime and runs both harnesses in mandatory mode
+  # (PI_MODEL_FIT_REQUIRE_RUNTIME=1), so a missing/broken runtime FAILS
+  # instead of silently skipping. Runs on every PR targeting dev.
+  runtime:
+    if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+    runs-on: ubuntu-latest
+    env:
+      PI_MODEL_FIT_REQUIRE_RUNTIME: "1"
+      PINNED_PI_VERSION: "1.10.0"
+      PINNED_CLIPROXYAPI_VERSION: "1.5.1"
+      PINNED_PI_VCC_VERSION: "0.13.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Pi runtime
+        run: |
+          mkdir -p "$RUNNER_TEMP/pi-runtime"
+          npm install --prefix "$RUNNER_TEMP/pi-runtime" "@earendil-works/pi-coding-agent@${PINNED_PI_VERSION}"
+          echo "PI_RUNTIME_NM=$RUNNER_TEMP/pi-runtime/node_modules" >> "$GITHUB_ENV"
+      - name: Install pinned harness providers (pi-vcc, cliproxyapi)
+        run: |
+          mkdir -p "$HOME/.pi/agent/npm"
+          npm install --prefix "$HOME/.pi/agent/npm" "@sting8k/pi-vcc@${PINNED_PI_VCC_VERSION}" "@router-for-me/pi-cliproxyapi-provider@${PINNED_CLIPROXYAPI_VERSION}"
+      - name: Run both runtime harnesses in mandatory mode
+        run: node --test scripts/compaction-runtime.test.mjs scripts/wire-budget.test.mjs
