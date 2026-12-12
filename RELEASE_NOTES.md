@@ -1,3 +1,22 @@
+# v0.7.0
+
+Release data: 2026-12-12 (UTC). CMIAR Wave 5: quota snapshot correctness, reservation policy, live Keeper activation.
+
+## Contents
+
+- Quota snapshot correctness (#194, W5-01): persisted cross-process snapshot (atomic, 0600), stale sanitization on reuse/fallback, SHA-256 config identity, any-window-reset invalidation, domain-qualified billing pools, strict opaque handling, AbortSignal deadlines.
+- Shared-budget reservation policy (#195, W5-05): pure 80%-used ceiling with tightest-window headroom and per-pool held leases read (never written here; Keeper ledger/Herdr admission remain the external owners). Selector quota gate fails at a fresh reservation ceiling and rejects pins; unknown/unitless/incomplete evidence stays unverified single-task.
+- Live Keeper activation (#196, W5-02): antigravity windows merge by key with quota rows (live shape), completeness measured as coverage of requested auth indexes, `remainingFraction: 0` counts as exhausted, OpenCode Go `unlimited` is not exhaustion. Live verified: 6/6 returned tasks normalize; with all 7 discovered indexes the refresh is partial 6/7 diagnostics-only by design.
+- Keeper usage events contract (#197): `range` (today|7d|30d) required and `page_size` restricted to 20/50/100, verified live against the stack; telemetry sending limit-only previously always failed.
+- PTY evidence (W5-06): bare CLI and `status` render and exit 0 under a real PTY; no key-driven interactive component exists in the CLI.
+
+## Verified
+
+- `node --test scripts/*.test.mjs`: PASS (541 tests at branch cut; see PR).
+- Live Keeper quota refresh and `fit select --billing subscription` (no `--apply`, zero writes) against the local stack.
+- GGA review passed on each merged change.
+- NOT RUN in this release: actual npm publish (this tag triggers it), Keeper ledger writes/Herdr admission, periodic intelligence live run.
+
 # v0.4.17
 
 Release data: 2026-12-10 (UTC). Context-policy hardening release.
