@@ -40,3 +40,11 @@ test("creates an idempotent GitHub Release linked to the tag after verification"
   assert.ok(verify < publish);
   assert.ok(publish < release);
 });
+
+test("fails when the tag does not match the package version, before publish", () => {
+  assert.match(workflow, /Verify tag matches package version/);
+  assert.match(workflow, /GITHUB_REF_NAME" != "v\$PACKAGE_VERSION"/);
+  const verify = workflow.indexOf("Verify tag matches package version");
+  const publish = workflow.indexOf("npm publish --access public");
+  assert.ok(verify > -1 && verify < publish);
+});
