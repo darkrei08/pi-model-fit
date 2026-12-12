@@ -134,3 +134,19 @@ test("keeper fetch normalizes rows from a fake transport and degrades on failure
   assert.equal(http401.availability, "unreachable");
   assert.match(http401.reason, /401/);
 });
+
+test("keeper events live contract: range required, page_size in {20,50,100}", async () => {
+  const env = { CPA_USAGE_KEEPER_URL: "http://keeper.invalid", CPA_USAGE_KEEPER_TOKEN: "t" };
+  const seen = [];
+  const fetchImpl = async (url) => { seen.push(new URL(url)); return { ok: true, json: async () => ({ events: [] }) }; };
+  await fetchKeeperObservations({ env, fetchImpl });
+  assert.equal(seen[0].searchParams.get("range"), "30d");
+  assert.equal(seen[0].searchParams.get("page_size"), "100");
+  assert.equal(seen[0].searchParams.get("limit"), null);
+  await fetchKeeperObservations({ env, fetchImpl, limit: 10, range: "today" });
+  assert.equal(seen[1].searchParams.get("page_size"), "20");
+  assert.equal(seen[1].searchParams.get("range"), "today");
+  await fetchKeeperObservations({ env, fetchImpl, limit: 60, range: "bogus" });
+  assert.equal(seen[2].searchParams.get("page_size"), "50");
+  assert.equal(seen[2].searchParams.get("range"), "30d");
+});
