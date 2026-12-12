@@ -1,0 +1,5 @@
+{
+  "rolling": { "percent": 10, "status": "unlimited", "resetsAt": "2026-12-19T08:00:00Z" },
+  "weekly": { "percent": 20, "status": "active" },
+  "monthly": { "percent": 5, "status": "active" }
+}
