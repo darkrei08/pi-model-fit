@@ -28,11 +28,11 @@
 // or a used-percent at 100. Fetchers never throw, are bounded by timeoutMs,
 // and report HTTP status only (never headers or bodies).
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { KEEPER_ENV } from "./telemetry-sources.mjs";
 import { cacheDir } from "./state-paths.mjs";
-import { atomicWriteJson } from "../preflight.mjs";
+import { withFileLock } from "./runtime-refresh.mjs";
 
 export const KEEPER_QUOTA_INDEXES_ENV = "CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES";
 export const KEEPER_EMBED_SESSION_ENV = "CPA_USAGE_KEEPER_EMBED_SESSION";
@@ -407,7 +407,7 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
 
 // Shared quota evidence snapshot (wave-5 W5-01): ONE acquisition path for
 // status --view quota, fit select, fit explain. Persists atomically to
-// <cacheDir>/quota-snapshot.json (0600 via atomicWriteJson) so separate CLI
+// <cacheDir>/quota-snapshot.json (0600 via withFileLock+atomicWriteJson) so separate CLI
 // processes share evidence; in-process single-flight dedupes concurrent
 // callers in one process. TTL-cached (default 5 min); reset-aware: ANY
 // entry/window whose resetAt <= now invalidates that evidence (per-entry
@@ -472,8 +472,29 @@ function readPersistedSnapshot(path, sig) {
     const doc = JSON.parse(readFileSync(path, "utf8"));
     if (doc?.schema !== QUOTA_SNAPSHOT_SCHEMA || doc?.sig !== sig) return null;
     if (!doc.snapshot || typeof doc.snapshot !== "object") return null;
-    return { snapshot: doc.snapshot, expiresAtMs: Number(doc.expiresAtMs) };
+    return { snapshot: doc.snapshot, expiresAtMs: Number(doc.expiresAtMs), observedAtMs: Number(doc.observedAtMs) };
   } catch { return null; }
+}
+// SYS-02 ordering key: source observation time (request start, carried as
+// acquiredAt/observedAtMs), never completion or persistence order. Legacy
+// docs fall back acquiredAt, then expiresAtMs; absent evidence keys as 0.
+function snapshotObservedMs(doc) {
+  if (Number.isFinite(doc?.observedAtMs)) return doc.observedAtMs;
+  const acq = Date.parse(doc?.snapshot?.acquiredAt ?? "");
+  if (Number.isFinite(acq)) return acq;
+  return Number.isFinite(doc?.expiresAtMs) ? doc.expiresAtMs : 0;
+}
+function cacheObservedMs(cached) {
+  return Number.isFinite(cached?.observedAtMs) ? cached.observedAtMs : snapshotObservedMs({ snapshot: cached?.snapshot, expiresAtMs: cached?.expiresAtMs });
+}
+// Tolerant under-lock read for snapshot commit: missing/corrupt persisted
+// state is "no prior evidence", never a hard error (refresh overwrites it).
+function readSnapshotDocOrEmpty(p) {
+  try {
+    if (!existsSync(p)) return {};
+    const v = JSON.parse(readFileSync(p, "utf8"));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
 }
 export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null, snapshotPath = null } = {}) {
   const nowMs = typeof now === "number" ? now : Date.parse(now);
@@ -481,7 +502,13 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
   const path = quotaSnapshotPath(env, snapshotPath);
   let cached = quotaSnapshotCache && quotaSnapshotCache.sig === sig ? quotaSnapshotCache : null;
   // Injected resolveImpl is a hermetic test seam: memory-only, never touches the shared file.
-  if (!cached && !resolveImpl) { const persisted = readPersistedSnapshot(path, sig); if (persisted && Number.isFinite(persisted.expiresAtMs)) cached = { ...persisted, sig }; }
+  // SYS-02: on the real path the persisted snapshot is re-read on every call
+  // and the NEWER observation wins, so stale in-memory evidence can never
+  // override a newer snapshot another process persisted.
+  if (!resolveImpl) {
+    const persisted = readPersistedSnapshot(path, sig);
+    if (persisted && Number.isFinite(persisted.expiresAtMs) && (!cached || snapshotObservedMs(persisted) > cacheObservedMs(cached))) cached = { ...persisted, sig };
+  }
   const usable = cached && nowMs < cached.expiresAtMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
   if (usable) return { ...sanitizeStaleSnapshot(cached.snapshot), stale: false, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
   if (!refresh) return cached ? { ...markEntriesStale(cached.snapshot, nowMs), fromCache: true, cacheExpiresAt: Number.isFinite(cached.expiresAtMs) ? new Date(cached.expiresAtMs).toISOString() : null } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
@@ -498,8 +525,41 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
       const r = await raced;
       if (controller.signal.aborted) throw new Error("quota snapshot deadline exceeded");
       const snapshot = { evidence: r?.evidence ?? {}, byCredential: r?.byCredential ?? {}, byBillingPool: r?.byBillingPool ?? {}, sources: r?.sources ?? {}, acquiredAt: new Date(nowMs).toISOString() };
-      quotaSnapshotCache = { snapshot, expiresAtMs: nowMs + ttlMs, sig };
-      if (!resolveImpl) { try { atomicWriteJson(path, { schema: QUOTA_SNAPSHOT_SCHEMA, sig, expiresAtMs: nowMs + ttlMs, snapshot }); } catch { /* cross-process sharing is best-effort; in-process cache still serves */ } }
+      // SYS-02: a quota reset that already passed by commit time (real clock,
+      // so delayed completions cannot revive reset windows) is never cached
+      // or persisted as fresh; it returns stale-marked diagnostics only.
+      const commitMs = Math.max(nowMs, Date.now());
+      const hasEntries = Object.keys(snapshot.evidence).length + Object.keys(snapshot.byBillingPool).length + Object.keys(snapshot.byCredential).length > 0;
+      if (hasEntries && snapshotExpiredByReset(snapshot, commitMs)) {
+        return { ...markEntriesStale(snapshot, commitMs), fromCache: false, ...(resolveImpl ? {} : { persisted: false, persistError: "quota reset already passed at commit; snapshot not persisted or cached as fresh" }) };
+      }
+      quotaSnapshotCache = { snapshot, expiresAtMs: nowMs + ttlMs, sig, observedAtMs: nowMs };
+      if (!resolveImpl) {
+        // SYS-02 commit contract: bounded lock -> re-read persisted doc under
+        // lock -> reject if stored observation is newer (same identity) ->
+        // atomic write. Lock/persist failures are reported (persisted:false
+        // + persistError), never silently swallowed; the local candidate is
+        // still returned. A superseded writer adopts the stored snapshot
+        // into memory instead of republishing its stale candidate.
+        let persisted = false; let persistError = null;
+        try {
+          mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+          const outcome = await withFileLock(path, (current) => {
+            if (current?.sig === sig && snapshotObservedMs(current) > nowMs) return null;
+            return { schema: QUOTA_SNAPSHOT_SCHEMA, sig, observedAtMs: nowMs, expiresAtMs: nowMs + ttlMs, snapshot };
+          }, { read: readSnapshotDocOrEmpty, attempts: 40, waitMs: 25, staleMs: 30000 });
+          if (outcome && typeof outcome === "object") persisted = true;
+          else {
+            const stored = readPersistedSnapshot(path, sig);
+            if (stored && snapshotObservedMs(stored) > nowMs) {
+              quotaSnapshotCache = { snapshot: stored.snapshot, expiresAtMs: stored.expiresAtMs, sig, observedAtMs: snapshotObservedMs(stored) };
+              return { ...sanitizeStaleSnapshot(stored.snapshot), stale: false, fromCache: true, persisted: false, supersededBy: snapshotObservedMs(stored) };
+            }
+            persistError = "superseded at commit but stored snapshot unreadable";
+          }
+        } catch (error) { persistError = String(error?.message ?? error).split("\n")[0]; }
+        return { ...snapshot, stale: false, fromCache: false, persisted, ...(persistError ? { persistError } : {}) };
+      }
       return { ...snapshot, stale: false, fromCache: false };
     } catch (error) {
       controller.abort();
