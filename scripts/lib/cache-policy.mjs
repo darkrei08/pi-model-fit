@@ -208,6 +208,9 @@ export const assessCacheFreshness = assessFreshness;
 // fit-intents quota gate, and the registry move gate all reuse this rule.
 export function quotaEntryFresh(entry, quotaFreshThisOperation) {
   if (!entry || typeof entry !== "object") return false;
+  // W5 B: an explicit stale marker on the entry itself (snapshot fallback)
+  // beats every acquired/caller flag — stale evidence is never fresh.
+  if (entry.stale === true) return false;
   if (entry.reusableForRouting === false || entry.fresh === false) return false;
   if (entry.freshness && typeof entry.freshness === "object" && entry.freshness.reusableForRouting === false) return false;
   if (entry.reusableForRouting === true || entry.fresh === true) return true;

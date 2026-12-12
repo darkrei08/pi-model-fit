@@ -7,7 +7,24 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const KEEPER_ENV = { url: "CPA_USAGE_KEEPER_URL", token: "CPA_USAGE_KEEPER_TOKEN" };
+export const KEEPER_ENV = { url: "CPA_USAGE_KEEPER_URL", token: "CPA_USAGE_KEEPER_TOKEN", embedSession: "CPA_USAGE_KEEPER_EMBED_SESSION", password: "CPA_USAGE_KEEPER_PASSWORD" };
+// W5-02: ONE Keeper configuration for quota + telemetry. Precedence mirrors
+// quota-remaining (embed > password-cookie > Bearer). Returns null when no
+// credential leg is configured; callers needing a cookie login (quota
+// refresh POST) perform it themselves — GET telemetry either sends the
+// embed/Bearer headers directly or, for password-only config, reports
+// absent here and lets the quota leg own login. Never logs values.
+export function keeperAuthHeaders(env = process.env) {
+  const embed = typeof env?.[KEEPER_ENV.embedSession] === "string" && env[KEEPER_ENV.embedSession] ? env[KEEPER_ENV.embedSession] : null;
+  if (embed) return { "x-cpa-usage-keeper-embed": "cpamc", "x-cpa-usage-keeper-embed-session": embed };
+  const token = typeof env?.[KEEPER_ENV.token] === "string" && env[KEEPER_ENV.token] ? env[KEEPER_ENV.token] : null;
+  if (token) return { authorization: `Bearer ${token}` };
+  return null;
+}
+export function keeperConfigured(env = process.env) {
+  const hasUrl = typeof env?.[KEEPER_ENV.url] === "string" && !!env[KEEPER_ENV.url];
+  return hasUrl && keeperAuthHeaders(env) !== null;
+}
 export const OBSERVATIONS_CAP = 5000;
 
 // Field names below are the actual names observed in source output on
@@ -82,11 +99,11 @@ function isoTimestamp(value) {
 // measured presence (file exists / env configured); nothing here probes the
 // network, so an unmeasured source stays 'unknown', never guessed present.
 export function resolveTelemetrySources({ env = process.env, availability = {} } = {}) {
-  const keeperConfigured = Boolean(str(env[KEEPER_ENV.url]) && str(env[KEEPER_ENV.token]));
+  const isKeeperConfigured = keeperConfigured(env);
   const measured = {
     "pi-session-jsonl": availability.pi ?? "unknown",
     "agent-beacon": availability.beacon ?? "unknown",
-    "cpa-usage-keeper": availability.keeper ?? (keeperConfigured ? "unknown" : "absent"),
+    "cpa-usage-keeper": availability.keeper ?? (isKeeperConfigured ? "unknown" : "absent"),
     "cliproxyapi-gateway": availability.gateway ?? "unknown",
     engram: availability.engram ?? "unknown",
     "research-benchmark-artifacts": availability.artifacts ?? "unknown",
@@ -100,7 +117,7 @@ export function resolveTelemetrySources({ env = process.env, availability = {} }
     envVars: source.envVars,
     integrated: source.integrated,
     ...(source.reason ? { reason: source.reason } : {}),
-    ...(source.id === "cpa-usage-keeper" && !keeperConfigured
+    ...(source.id === "cpa-usage-keeper" && !isKeeperConfigured
       ? { reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token}; unauthenticated GET /api/v1/usage/events returned 401 on this host (2026-12-10 probe)` }
       : {}),
   }));
@@ -215,14 +232,14 @@ export function normalizeObservations(rawList = [], { source, since = null, limi
 // transport failure -> 'unreachable'. Records are normalized keeper rows.
 export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500 } = {}) {
   const baseUrl = str(env[KEEPER_ENV.url]);
-  const token = str(env[KEEPER_ENV.token]);
-  if (!baseUrl || !token) return { availability: "absent", records: [], total: 0, truncated: false, reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token}` };
+  const auth = keeperAuthHeaders(env);
+  if (!baseUrl || !auth) return { availability: "absent", records: [], total: 0, truncated: false, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_ENV.embedSession})` };
   const bounded = Math.min(Math.max(timeoutMs, 1), 5000);
   try {
     const url = new URL("/api/v1/usage/events", baseUrl);
     url.searchParams.set("limit", String(limit));
     const response = await fetchImpl(url.toString(), {
-      headers: { accept: "application/json", authorization: `Bearer ${token}` },
+      headers: { accept: "application/json", ...auth },
       signal: AbortSignal.timeout(bounded),
     });
     if (!response.ok) return { availability: "unreachable", records: [], total: 0, truncated: false, reason: `keeper returned HTTP ${response.status}` };

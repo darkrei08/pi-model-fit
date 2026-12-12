@@ -27,7 +27,12 @@
 // Exhaustion is explicit only: remaining===0, limitReached/allowed===false,
 // or a used-percent at 100. Fetchers never throw, are bounded by timeoutMs,
 // and report HTTP status only (never headers or bodies).
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { KEEPER_ENV } from "./telemetry-sources.mjs";
+import { cacheDir } from "./state-paths.mjs";
+import { atomicWriteJson } from "../preflight.mjs";
 
 export const KEEPER_QUOTA_INDEXES_ENV = "CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES";
 export const KEEPER_EMBED_SESSION_ENV = "CPA_USAGE_KEEPER_EMBED_SESSION";
@@ -198,8 +203,10 @@ export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = fa
   };
 }
 
-async function boundedFetch(fetchImpl, url, options, timeoutMs) {
-  return fetchImpl(url, { ...options, signal: AbortSignal.timeout(Math.min(Math.max(timeoutMs, 1), 15000)) });
+async function boundedFetch(fetchImpl, url, options, timeoutMs, externalSignal = null) {
+  const own = AbortSignal.timeout(Math.min(Math.max(timeoutMs, 1), 15000));
+  const signal = externalSignal ? AbortSignal.any([own, externalSignal]) : own;
+  return fetchImpl(url, { ...options, signal });
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -252,9 +259,12 @@ export function aggregateQuotaEntries(normalizedList) {
     const exhausted = entries.some((e) => e.exhausted === true);
     const remaining = exhausted ? 0 : overallRemainingPercent(entries.flatMap((e) => e.windows ?? []), false);
     const sag = entries.find((e) => e.exhausted) ?? entries[0];
-    byBillingPool[pool] = { ...sag, billingPool: pool, domain, credentialCount: entries.length, credentials: entries.map((e) => e.authIndex ?? null), exhausted, remaining: exhausted ? 0 : remaining, unit: exhausted || remaining !== null ? "percent" : sag.unit };
+    const poolFresh = entries.every((e) => e.acquiredInThisOperation === true && e.reusableForRouting !== false && e.stale !== true);
+    const poolEntry = { ...sag, billingPool: pool, domain, credentialCount: entries.length, credentials: entries.map((e) => e.authIndex ?? null), exhausted, remaining: exhausted ? 0 : remaining, unit: exhausted || remaining !== null ? "percent" : sag.unit, acquiredInThisOperation: poolFresh, reusableForRouting: poolFresh ? sag.reusableForRouting : false, stale: poolFresh ? sag.stale : true, freshCredentials: entries.filter((e) => e.acquiredInThisOperation === true).length, totalCredentials: entries.length };
+    // W5 D: key by domain+pool so identical pool ids in different domains never collide/overwrite.
+    byBillingPool[`${domain}\u0000${pool}`] = poolEntry;
     if (!byDomainPools.has(domain)) byDomainPools.set(domain, []);
-    byDomainPools.get(domain).push(byBillingPool[pool]);
+    byDomainPools.get(domain).push(poolEntry);
   }
   const evidence = {};
   for (const [domain, poolEntries] of byDomainPools) {
@@ -262,8 +272,10 @@ export function aggregateQuotaEntries(normalizedList) {
     const allPercent = poolEntries.every((p) => p.remaining !== null && p.remaining !== undefined);
     const remaining = exhausted ? 0 : allPercent ? Math.min(...poolEntries.map((p) => p.remaining)) : null;
     const base = poolEntries.find((p) => p.exhausted) ?? poolEntries[0];
+    const domainFresh = poolEntries.every((p) => p.acquiredInThisOperation === true && p.reusableForRouting !== false && p.stale !== true);
     evidence[domain] = {
       ...base,
+      acquiredInThisOperation: domainFresh, reusableForRouting: domainFresh ? base.reusableForRouting : false, stale: domainFresh ? base.stale : true,
       exhausted,
       remaining,
       unit: remaining !== null ? "percent" : base.unit,
@@ -282,7 +294,7 @@ export function aggregateQuotaEntries(normalizedList) {
 // auth_index, then poll each task to completion (bounded). Absent env
 // (URL, a credential form, or auth indexes) -> "absent", zero fetches.
 // Credential precedence: embed session > password login > Bearer token.
-export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs = 5000, pollMs = 250, maxPolls = 20 } = {}) {
+export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs = 5000, pollMs = 250, maxPolls = 20, signal = null } = {}) {
   const baseUrl = str(env?.[KEEPER_ENV.url]);
   const token = str(env?.[KEEPER_ENV.token]);
   // Embed transport (#19 final item): current Keeper accepts header auth
@@ -309,7 +321,7 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
       // login never reaches refresh (existing unreachable failure shape).
       const login = await boundedFetch(fetchImpl, new URL("/api/v1/auth/login", baseUrl).toString(), {
         method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ password }),
-      }, timeoutMs);
+      }, timeoutMs, signal);
       const loginOk = typeof login?.status === "number" ? login.status >= 200 && login.status < 300 : login?.ok === true;
       if (!loginOk) return { availability: "unreachable", evidence: {}, reason: `keeper quota login returned HTTP ${login?.status ?? "unknown"}` };
       const cookie = keeperSessionCookie(login);
@@ -318,7 +330,7 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
     }
     const post = await boundedFetch(fetchImpl, new URL("/api/v1/quota/refresh", baseUrl).toString(), {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ auth_indexes: indexes }),
-    }, timeoutMs);
+    }, timeoutMs, signal);
     if (!post.ok) return { availability: "unreachable", evidence: {}, reason: `keeper quota refresh returned HTTP ${post.status}` };
     const started = await post.json();
     const tasks = Array.isArray(started?.tasks) ? started.tasks.map((t) => str(t?.authIndex ?? t?.auth_index)).filter(Boolean) : [];
@@ -327,7 +339,8 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
     for (const authIndex of wanted) {
       let task = null;
       for (let attempt = 0; attempt < maxPolls; attempt += 1) {
-        const res = await boundedFetch(fetchImpl, new URL(`/api/v1/quota/refresh/${encodeURIComponent(authIndex)}`, baseUrl).toString(), { headers }, timeoutMs);
+        if (signal?.aborted) break;
+        const res = await boundedFetch(fetchImpl, new URL(`/api/v1/quota/refresh/${encodeURIComponent(authIndex)}`, baseUrl).toString(), { headers }, timeoutMs, signal);
         if (res.status === 404) { task = null; break; }
         if (!res.ok) { task = null; break; }
         task = await res.json();
@@ -339,7 +352,12 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
     }
     const agg = aggregateQuotaEntries(normalizedList);
     const present = Object.keys(agg.evidence).length > 0;
-    return { availability: present ? "present" : "unreachable", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: present ? null : "keeper quota tasks completed with no usable window set" };
+    const complete = present && normalizedList.length >= wanted.length;
+    if (present && !complete) {
+      for (const map of [agg.evidence, agg.byBillingPool, agg.byCredential]) for (const e of Object.values(map)) { if (e && typeof e === "object") { e.acquiredInThisOperation = false; e.reusableForRouting = false; e.stale = true; e.partialRefresh = true; } }
+      return { availability: "partial", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: `keeper quota refresh incomplete: ${normalizedList.length}/${wanted.length} credentials usable; evidence is diagnostics-only, not fresh authorization`, complete: false };
+    }
+    return { availability: present ? "present" : "unreachable", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: present ? null : "keeper quota tasks completed with no usable window set", complete: present };
   } catch (error) {
     return { availability: "unreachable", evidence: {}, reason: `keeper quota read failed: ${String(error?.name ?? error).split("\n")[0]}` };
   }
@@ -347,11 +365,11 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
 
 // OpenCode Go leg: GET /v1/usage with the existing OPENCODE_API_KEY env
 //(name documented in references/opencode-apis.md). Absent key -> "absent".
-export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, usageUrl = OPENCODE_GO_USAGE_URL } = {}) {
+export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, usageUrl = OPENCODE_GO_USAGE_URL, signal = null } = {}) {
   const key = str(env?.[OPENCODE_GO_KEY_ENV]);
   if (!key) return { availability: "absent", evidence: {}, reason: `requires ${OPENCODE_GO_KEY_ENV}` };
   try {
-    const res = await boundedFetch(fetchImpl, usageUrl, { headers: { accept: "application/json", authorization: `Bearer ${key}` } }, timeoutMs);
+    const res = await boundedFetch(fetchImpl, usageUrl, { headers: { accept: "application/json", authorization: `Bearer ${key}` } }, timeoutMs, signal);
     if (!res.ok) return { availability: "unreachable", evidence: {}, reason: `opencode-go usage returned HTTP ${res.status}` };
     const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true });
     return entry
@@ -362,62 +380,107 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
   }
 }
 
-// Shared quota evidence snapshot (wave-3 C): ONE acquisition path for
-// status --view quota, fit select, fit explain (doctor/dashboard read
-// the same resolved map when composed). In-process single-flight: concurrent
-// callers share one refresh. TTL-cached (default 5 min); reset-aware: an
-// entry whose windows have ALL reset by `now` is invalidated and refetched.
-// Bounded by an overall deadline; on deadline the previous snapshot (if
-// any) is returned stale-marked, never a fabricated fresh verdict.
-// Normal model selection does NOT force a synchronous upstream refresh:
-// callers pass { refresh: false } to reuse the cached snapshot, and a cold
-// cache with refresh disabled returns { availability: "cold" } with no fetch.
+// Shared quota evidence snapshot (wave-5 W5-01): ONE acquisition path for
+// status --view quota, fit select, fit explain. Persists atomically to
+// <cacheDir>/quota-snapshot.json (0600 via atomicWriteJson) so separate CLI
+// processes share evidence; in-process single-flight dedupes concurrent
+// callers in one process. TTL-cached (default 5 min); reset-aware: ANY
+// entry/window whose resetAt <= now invalidates that evidence (per-entry
+// freshness is recomputed on read, never inherited from a representative).
+// Bounded by an overall deadline wired as AbortSignal into fetch/poll; on
+// deadline/error the previous snapshot (if any) is returned stale-marked
+// with every entry sanitized stale (acquiredInThisOperation=false,
+// reusableForRouting=false) — stale fallback is diagnostics only.
+// refresh:false (status) reads memory/file only, zero network.
 let quotaSnapshotCache = null; // { snapshot, expiresAtMs, sig }
-let quotaSnapshotInFlight = null; // { sig, promise } - keyed by env signature (GGA defect 2)
+let quotaSnapshotInFlight = null; // { sig, promise }
 export const QUOTA_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
+export const QUOTA_SNAPSHOT_SCHEMA = 1;
 export function resetQuotaEvidenceCacheForTests() { quotaSnapshotCache = null; quotaSnapshotInFlight = null; }
+function quotaSnapshotPath(env, explicit) {
+  if (explicit) return explicit;
+  const override = env?.PI_MODEL_FIT_QUOTA_SNAPSHOT;
+  if (override) return override;
+  return join(cacheDir({ env }), "quota-snapshot.json");
+}
 function snapshotExpiredByReset(snapshot, nowMs) {
-  const entries = Object.values(snapshot?.evidence ?? {});
+  const entries = [
+    ...Object.values(snapshot?.evidence ?? {}),
+    ...Object.values(snapshot?.byBillingPool ?? {}),
+    ...Object.values(snapshot?.byCredential ?? {}),
+  ];
   if (!entries.length) return true;
-  return entries.every((e) => {
-    const resets = (e.windows ?? []).map((w) => Date.parse(w.resetAt ?? "")).filter(Number.isFinite);
-    return resets.length > 0 && Math.min(...resets) <= nowMs;
-  });
+  return entries.some((e) => (e.windows ?? []).some((w) => { const tt = Date.parse(w.resetAt ?? ""); return Number.isFinite(tt) && tt <= nowMs; }));
 }
-function envSignature(env) {
-  // Presence booleans only (never values): a different configured-leg set
-  // must not reuse another configuration's cached snapshot.
-  return [
-    str(env?.[KEEPER_ENV.url]) ? "keeper-url" : "",
-    str(env?.[KEEPER_ENV.token]) || str(env?.[KEEPER_EMBED_SESSION_ENV]) || str(env?.[KEEPER_PASSWORD_ENV]) ? "keeper-cred" : "",
-    String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "") ? "keeper-idx" : "",
-    str(env?.[OPENCODE_GO_KEY_ENV]) ? "go-key" : "",
-  ].join("|");
+// W5 C: identity = SHA-256 over non-secret identity inputs (url, auth mode,
+// indexes, credential *fingerprint*). Raw secrets never persisted/logged;
+// only the digest (sig) is stored in the snapshot file to isolate configs.
+function credentialFingerprint(value) {
+  if (!value) return "";
+  return createHash("sha256").update(String(value)).digest("hex").slice(0, 16);
 }
-export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null } = {}) {
+function envIdentity(env, authIndexes) {
+  const mode = str(env?.[KEEPER_EMBED_SESSION_ENV]) ? "embed" : str(env?.[KEEPER_PASSWORD_ENV]) ? "password" : str(env?.[KEEPER_ENV.token]) ? "bearer" : "none";
+  const cred = mode === "embed" ? env?.[KEEPER_EMBED_SESSION_ENV] : mode === "password" ? env?.[KEEPER_PASSWORD_ENV] : env?.[KEEPER_ENV.token];
+  const indexes = authIndexes ? String(authIndexes) : String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "");
+  return [str(env?.[KEEPER_ENV.url]) ?? "", mode, credentialFingerprint(cred), indexes, credentialFingerprint(env?.[OPENCODE_GO_KEY_ENV])].join("|");
+}
+function envSignature(env, authIndexes = null) { return credentialFingerprint(envIdentity(env, authIndexes)); }
+function sanitizeStaleSnapshot(snapshot) {
+  const clean = (v) => {
+    if (Array.isArray(v)) return v.map(clean);
+    if (v && typeof v === "object") { const o = {}; for (const [k, val] of Object.entries(v)) o[k] = (k === "acquiredInThisOperation" || k === "sameOperation" || k === "reusableForRouting" || k === "fresh") ? false : clean(val); return o; }
+    return v;
+  };
+  const s = clean(snapshot ?? {});
+  for (const map of [s.evidence, s.byBillingPool, s.byCredential]) for (const e of Object.values(map ?? {})) { if (e && typeof e === "object") { e.acquiredInThisOperation = false; e.reusableForRouting = false; e.fresh = false; } }
+  return s;
+}
+function markEntriesStale(snapshot, nowMs) {
+  const s = sanitizeStaleSnapshot(snapshot);
+  for (const map of [s.evidence, s.byBillingPool, s.byCredential]) for (const e of Object.values(map ?? {})) if (e && typeof e === "object") e.stale = true;
+  return { ...s, stale: true, staleAt: new Date(nowMs).toISOString() };
+}
+function readPersistedSnapshot(path, sig) {
+  try {
+    if (!existsSync(path)) return null;
+    const doc = JSON.parse(readFileSync(path, "utf8"));
+    if (doc?.schema !== QUOTA_SNAPSHOT_SCHEMA || doc?.sig !== sig) return null;
+    if (!doc.snapshot || typeof doc.snapshot !== "object") return null;
+    return { snapshot: doc.snapshot, expiresAtMs: Number(doc.expiresAtMs) };
+  } catch { return null; }
+}
+export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null, snapshotPath = null } = {}) {
   const nowMs = typeof now === "number" ? now : Date.parse(now);
-  const sig = envSignature(env) + "|" + (authIndexes ? String(authIndexes) : "");
-  const cached = quotaSnapshotCache && quotaSnapshotCache.sig === sig ? quotaSnapshotCache : null;
+  const sig = envSignature(env, authIndexes);
+  const path = quotaSnapshotPath(env, snapshotPath);
+  let cached = quotaSnapshotCache && quotaSnapshotCache.sig === sig ? quotaSnapshotCache : null;
+  // Injected resolveImpl is a hermetic test seam: memory-only, never touches the shared file.
+  if (!cached && !resolveImpl) { const persisted = readPersistedSnapshot(path, sig); if (persisted && Number.isFinite(persisted.expiresAtMs)) cached = { ...persisted, sig }; }
   const usable = cached && nowMs < cached.expiresAtMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
-  if (usable) return { ...cached.snapshot, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
-  if (!refresh) return cached ? { ...cached.snapshot, fromCache: true, stale: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
+  if (usable) return { ...sanitizeStaleSnapshot(cached.snapshot), stale: false, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
+  if (!refresh) return cached ? { ...markEntriesStale(cached.snapshot, nowMs), fromCache: true, cacheExpiresAt: Number.isFinite(cached.expiresAtMs) ? new Date(cached.expiresAtMs).toISOString() : null } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
   if (quotaSnapshotInFlight?.sig === sig) return quotaSnapshotInFlight.promise;
   const run = (async () => {
     const resolve = resolveImpl ?? resolveQuotaRemainingEvidence;
+    const controller = new AbortController();
     let timer = null;
     const raced = Promise.race([
-      resolve({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, usageUrl }).finally(() => { if (timer) clearTimeout(timer); }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("quota snapshot deadline exceeded")), Math.max(1, deadlineMs)); timer.unref?.(); }),
+      resolve({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, usageUrl, signal: controller.signal }),
+      new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error("quota snapshot deadline exceeded")); }, Math.max(1, deadlineMs)); timer.unref?.(); }),
     ]);
     try {
       const r = await raced;
+      if (controller.signal.aborted) throw new Error("quota snapshot deadline exceeded");
       const snapshot = { evidence: r?.evidence ?? {}, byCredential: r?.byCredential ?? {}, byBillingPool: r?.byBillingPool ?? {}, sources: r?.sources ?? {}, acquiredAt: new Date(nowMs).toISOString() };
       quotaSnapshotCache = { snapshot, expiresAtMs: nowMs + ttlMs, sig };
-      return { ...snapshot, fromCache: false };
+      if (!resolveImpl) { try { atomicWriteJson(path, { schema: QUOTA_SNAPSHOT_SCHEMA, sig, expiresAtMs: nowMs + ttlMs, snapshot }); } catch { /* cross-process sharing is best-effort; in-process cache still serves */ } }
+      return { ...snapshot, stale: false, fromCache: false };
     } catch (error) {
-      if (cached) return { ...cached.snapshot, fromCache: true, stale: true, refreshError: String(error?.message ?? error).split("\n")[0] };
+      controller.abort();
+      if (cached) return { ...markEntriesStale(cached.snapshot, nowMs), fromCache: true, refreshError: String(error?.message ?? error).split("\n")[0] };
       return { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "unreachable", reason: String(error?.message ?? error).split("\n")[0], fromCache: false };
-    } finally { if (quotaSnapshotInFlight?.promise === run) quotaSnapshotInFlight = null; }
+    } finally { if (timer) clearTimeout(timer); if (quotaSnapshotInFlight?.promise === run) quotaSnapshotInFlight = null; }
   })();
   quotaSnapshotInFlight = { sig, promise: run };
   return run;
@@ -425,9 +488,9 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
 
 // Merge both legs into one quotaEvidenceByDomain map. Keeper is primary;
 // the Go leg owns opencode-go when it emits (research recommendation).
-export async function resolveQuotaRemainingEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl } = {}) {
-  const keeper = await fetchKeeperQuotaEvidence({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls });
-  const go = await fetchOpenCodeGoQuotaEvidence({ env, fetchImpl, timeoutMs, usageUrl });
+export async function resolveQuotaRemainingEvidence({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, signal = null } = {}) {
+  const keeper = await fetchKeeperQuotaEvidence({ env, fetchImpl, authIndexes, timeoutMs, pollMs, maxPolls, signal });
+  const go = await fetchOpenCodeGoQuotaEvidence({ env, fetchImpl, timeoutMs, usageUrl, signal });
   const evidence = { ...keeper.evidence };
   if (go.evidence["opencode-go"]) evidence["opencode-go"] = go.evidence["opencode-go"];
   return {

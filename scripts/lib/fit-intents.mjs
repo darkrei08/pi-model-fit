@@ -230,8 +230,9 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
         // parity); other-pool quota never authorizes this route.
         const poolId = row?.billingPool ?? row?.billing_pool ?? null;
         if (poolId && poolMap && typeof poolMap === "object") {
-          const pEntry = poolMap[poolId];
+          const pEntry = poolEntryFor(poolMap, poolId, domain);
           if (!pEntry || typeof pEntry !== "object") return unknown(`no quota evidence for billingPool=${poolId} domain=${domain ?? "unknown"}; pool quota unknown, domain evidence from other pools never authorizes this route`);
+          if (pEntry.domain && domain && pEntry.domain !== domain) return unknown(`no quota evidence for billingPool=${poolId} domain=${domain}; pool evidence domain=${pEntry.domain} does not match route domain`);
           return judgeQuotaEntry(pEntry, `billingPool=${poolId} domain=${domain ?? "unknown"}`, quotaFreshThisOperation);
         }
         const entry = domain != null ? map[domain] : undefined;
@@ -250,6 +251,12 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
 
 // Shared quota verdict for one resolved entry (domain or billing-pool),
 // mirroring selector gate 7 without forking freshness (GGA defect 4).
+
+function poolEntryFor(map, poolId, domain) {
+  if (!map || typeof map !== "object") return undefined;
+  if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
+  return map[poolId];
+}
 function judgeQuotaEntry(entry, where, quotaFreshThisOperation) {
   const remaining = entry.remaining;
   const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
@@ -257,7 +264,9 @@ function judgeQuotaEntry(entry, where, quotaFreshThisOperation) {
   const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
   if (hasRemaining && remaining > 0) return fresh ? pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`) : unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
   if (hasRemaining) return unknown(`quota remaining=${remaining} on ${where} is not a usable headroom value; quota unknown`);
-  return fresh ? pass(`quota on ${where} re-probed this operation and emitted no exhaustion (opaque source, no remaining field)`) : unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted) and was not re-probed this operation; quota unknown`);
+  // W5 E: opaque without authoritative admission evidence never passes on freshness alone.
+  if (entry.entitlementVerified === true || entry.admissionVerified === true) return fresh ? pass(`quota on ${where} opaque with explicit authoritative admission evidence, fresh for this operation`) : unknown(`quota on ${where} opaque with admission evidence but evidence is stale; quota unknown`);
+  return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
 }
 
 function resolveFreshness(provenance, now) {

@@ -141,8 +141,9 @@ test("quota gate C3: supplied remaining evidence mirrors selector gate 7 fail-cl
   // No entry for the domain when a map was supplied: unknown, never pass.
   const noEntry = explainOne(row(), "fast-routine", { quotaEvidenceByDomain: {} });
   assert.equal(gate(noEntry, "quota-evidence").status, "unknown");
-  // Opaque entry passes only on a same-operation re-probe.
-  assert.equal(gate(withEvidence({ kind: "opaque" }, { quotaFreshThisOperation: true }), "quota-evidence").status, "pass");
+  // W5 E: opaque passes only with explicit authoritative admission evidence + freshness; freshness alone never passes.
+  assert.equal(gate(withEvidence({ kind: "opaque" }, { quotaFreshThisOperation: true }), "quota-evidence").status, "unknown");
+  assert.equal(gate(withEvidence({ kind: "opaque", entitlementVerified: true, acquiredInThisOperation: true }), "quota-evidence").status, "pass");
   assert.equal(gate(withEvidence({ kind: "opaque" }), "quota-evidence").status, "unknown");
 });
 
