@@ -12,6 +12,43 @@ const pass = (evidence) => ({ status: "pass", evidence });
 const fail = (evidence) => ({ status: "fail", evidence });
 const unknown = (evidence) => ({ status: "unknown", evidence });
 
+const isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+const RESERVATION_KEYS = ["heldPct", "activeAgents", "perTaskCapPct"];
+
+// #226 shared reservation gate (W5-05 + recorded fail-closed policy): used by
+// both the remaining>0 path and the fresh opaque+admission path whenever the
+// caller supplied quotaReservations (anything !== undefined; only undefined
+// means "no constraint supplied"). A supplied but malformed/empty container,
+// a malformed byPool map or per-pool entry, or a missing per-pool entry is
+// required-but-unevaluable -> unknown, never treated as absent. When a byPool
+// map is supplied only this pool's entry applies (same selection as before);
+// otherwise the global container applies. reservationPolicy (SYS-01 strict
+// validation, 80% ceiling) owns the arithmetic: refused -> fail,
+// unverified -> unknown, granted -> pass with reservation evidence.
+function reservationGate({ entry, where, poolId, domain, quotaReservations, context, passContext = context }) {
+  if (!isPlainObject(quotaReservations)) {
+    return unknown(`${context} but supplied quotaReservations is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  const byPoolRaw = quotaReservations.byPool;
+  if (byPoolRaw !== undefined && !isPlainObject(byPoolRaw)) {
+    return unknown(`${context} but supplied quotaReservations.byPool is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  const byPool = isPlainObject(byPoolRaw) ? byPoolRaw : undefined;
+  const perPool = poolId ? (byPool ? poolEntryFor(byPool, poolId, domain) : undefined) : undefined;
+  if (byPool && !perPool) return unknown(`${context} but held reservations for this ${poolId ? "billing pool" : "route (no billing pool named)"} are unknown; reservation ceiling cannot be evaluated, headroom unknown`);
+  if (perPool !== undefined && !isPlainObject(perPool)) {
+    return unknown(`${context} but held reservations for this billing pool are malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  const res = byPool ? perPool : quotaReservations;
+  if (!RESERVATION_KEYS.some((k) => k in res)) {
+    return unknown(`${context} but supplied quotaReservations carries no heldPct/activeAgents/perTaskCapPct fields; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  const policy = reservationPolicy({ entry, heldPct: res.heldPct, activeAgents: res.activeAgents, perTaskCapPct: res.perTaskCapPct, nowMs: res.nowMs ?? quotaReservations.nowMs });
+  if (policy.state === "refused") return fail(`quota-reservation-ceiling (${where}): ${policy.reason}`);
+  if (policy.state === "unverified") return unknown(`${context} but reservation policy is unverified: ${policy.reason}`);
+  return pass(`${passContext}, fresh for this operation; reservation ${policy.reason}`);
+}
+
 export function poolEntryFor(map, poolId, domain) {
   if (!map || typeof map !== "object") return undefined;
   if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
@@ -45,25 +82,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
     if (hasRemaining && remaining > 0) {
       if (!fresh) return unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
-      // W5-05: when the caller supplies held-lease reservations (read from
-      // the Keeper ledger, never written here), the 80% ceiling invariant
-      // is enforced before this route may be authorized: no lease available
-      // means the gate fails instead of every concurrent agent assuming
-      // the same remaining allowance.
-      if (quotaReservations && typeof quotaReservations === "object") {
-        // Per-pool held leases: a global heldPct must never authorize a
-        // route whose own pool is at its ceiling, and pool evidence from
-        // another pool never substitutes. When the caller supplies a
-        // byPool map, only this pool's entry applies; absent entry means
-        // held leases are unknown for this pool -> unknown, never pass.
-        const byPool = quotaReservations.byPool && typeof quotaReservations.byPool === "object" ? quotaReservations.byPool : undefined;
-        const perPool = poolId ? (byPool ? poolEntryFor(byPool, poolId, domain) : undefined) : undefined;
-        const res = byPool ? perPool : quotaReservations;
-        if (byPool && !perPool) return unknown(`quota remaining=${remaining} on ${where} but held reservations for this ${poolId ? "billing pool" : "route (no billing pool named)"} are unknown; reservation ceiling cannot be evaluated, headroom unknown`);
-        const policy = reservationPolicy({ entry, heldPct: res?.heldPct, activeAgents: res?.activeAgents, perTaskCapPct: res?.perTaskCapPct, nowMs: res?.nowMs ?? quotaReservations.nowMs });
-        if (policy.state === "refused") return fail(`quota-reservation-ceiling (${where}): ${policy.reason}`);
-        if (policy.state === "unverified") return unknown(`quota remaining=${remaining} on ${where} but reservation policy is unverified: ${policy.reason}`);
-        return pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation; reservation ${policy.reason}`);
+      // W5-05/#226: when the caller supplies held-lease reservations (read
+      // from the Keeper ledger, never written here), the 80% ceiling
+      // invariant is enforced before this route may be authorized: no lease
+      // available means the gate fails instead of every concurrent agent
+      // assuming the same remaining allowance. Per-pool held leases: a
+      // global heldPct must never authorize a route whose own pool is at
+      // its ceiling, and pool evidence from another pool never substitutes.
+      if (quotaReservations !== undefined) {
+        return reservationGate({ entry, where, poolId, domain, quotaReservations, context: `quota remaining=${remaining} on ${where}`, passContext: `quota remaining=${remaining} (>0) on ${where}` });
       }
       return pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`);
     }
@@ -72,7 +99,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     // W5 E: freshness alone never authorizes strict subscription inference;
     // only an explicit authoritative-admission/entitlement marker does.
     if (entry.entitlementVerified === true || entry.admissionVerified === true) {
-      return fresh ? pass(`quota on ${where} opaque with explicit authoritative admission evidence, fresh for this operation`) : unknown(`quota on ${where} opaque with admission evidence but evidence is stale/not acquired this operation; quota unknown`);
+      if (!fresh) return unknown(`quota on ${where} opaque with admission evidence but evidence is stale/not acquired this operation; quota unknown`);
+      // #226: admission evidence does not subsume supplied local reservation
+      // constraints. Only when NO quotaReservations is supplied does the
+      // pre-#226 opaque pass stand; supplied reservations go through the
+      // same reservationGate as the remaining>0 path above.
+      if (quotaReservations !== undefined) {
+        return reservationGate({ entry, where, poolId, domain, quotaReservations, context: `quota on ${where} opaque with explicit authoritative admission evidence` });
+      }
+      return pass(`quota on ${where} opaque with explicit authoritative admission evidence, fresh for this operation`);
     }
     return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
   }

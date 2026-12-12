@@ -123,6 +123,97 @@ test("#210 differential: per-pool reservations unknown for this pool is unknown 
   assert.equal(r.fit, "unknown");
 });
 
+// #226 fail-closed: explicit admission evidence must not bypass supplied
+// local reservation constraints. Opaque (no usable remaining) + fresh +
+// admission/entitlement marker: no reservations supplied -> pass preserved;
+// reservations supplied -> same reservationPolicy gate as remaining>0.
+const OPAQUE_WINDOWS = { kind: "opaque", entitlementVerified: true, acquiredInThisOperation: true, windows: [{ key: "5h", remainingPercent: 60 }] };
+const OPAQUE_NO_PERCENT = { kind: "opaque", admissionVerified: true, acquiredInThisOperation: true };
+
+test("#226: opaque admission WITHOUT reservations keeps the existing pass (pinned)", () => {
+  for (const entry of [OPAQUE_WINDOWS, OPAQUE_NO_PERCENT]) {
+    const r = bothStatus({ entry });
+    assert.equal(r.canonical, "pass");
+    assert.equal(r.fit, "pass");
+  }
+  const noMarker = bothStatus({ entry: { kind: "opaque", acquiredInThisOperation: true, windows: [{ key: "5h", remainingPercent: 60 }] }, quotaReservations: { heldPct: 0, activeAgents: 1 } });
+  assert.equal(noMarker.canonical, "unknown");
+  assert.equal(noMarker.fit, "unknown");
+});
+
+test("#226 differential: opaque + granting reservations passes both with reservation evidence", () => {
+  const r = bothStatus({ entry: OPAQUE_WINDOWS, quotaReservations: { heldPct: 5, activeAgents: 1 } });
+  assert.equal(r.canonical, "pass");
+  assert.equal(r.fit, "pass");
+  assert.match(r.canonicalEvidence, /reservation/);
+  assert.match(r.fitEvidence, /reservation/);
+});
+
+test("#226 differential: opaque + refused reservations fails both (ceiling kept)", () => {
+  const tight = { ...OPAQUE_WINDOWS, windows: [{ key: "5h", remainingPercent: 25 }] };
+  const r = bothStatus({ entry: tight, quotaReservations: { heldPct: 10, activeAgents: 1 } });
+  assert.equal(r.canonical, "fail");
+  assert.equal(r.fit, "fail");
+  assert.match(r.fitEvidence, /quota-reservation-ceiling/);
+});
+
+test("#226 differential: opaque + unverifiable reservations (no percent anywhere) is unknown in both", () => {
+  const r = bothStatus({ entry: OPAQUE_NO_PERCENT, quotaReservations: { heldPct: 0, activeAgents: 1 } });
+  assert.equal(r.canonical, "unknown");
+  assert.equal(r.fit, "unknown");
+});
+
+test("#226 differential: opaque + malformed reservation container is unknown, never treated as absent", () => {
+  for (const quotaReservations of ["held:5", [{ heldPct: 5, activeAgents: 1 }], 42]) {
+    const r = bothStatus({ entry: OPAQUE_WINDOWS, quotaReservations });
+    assert.equal(r.canonical, "unknown");
+    assert.equal(r.fit, "unknown");
+  }
+  // null is an explicitly supplied (not omitted) container at the canonical
+  // boundary: only undefined means "no reservations supplied". fit-intents
+  // normalizes null to undefined upstream (?? operator), so null is pinned
+  // at the canonical boundary only.
+  const nulled = quotaVerdict({ row: row(), domain: "opencode-go", billing: "subscription", quotaEvidenceByDomain: { "opencode-go": OPAQUE_WINDOWS }, quotaFreshThisOperation: false, quotaReservations: null });
+  assert.equal(nulled.status, "unknown");
+  // Malformed containers are likewise never absent on the remaining>0 path.
+  const positive = bothStatus({ entry: FRESH_ENTRY, quotaReservations: "held:5" });
+  assert.equal(positive.canonical, "unknown");
+  assert.equal(positive.fit, "unknown");
+});
+
+test("#226 differential: opaque + empty reservations object {} is required-but-unevaluable (unknown in both)", () => {
+  const r = bothStatus({ entry: OPAQUE_WINDOWS, quotaReservations: {} });
+  assert.equal(r.canonical, "unknown");
+  assert.equal(r.fit, "unknown");
+  const nowOnly = bothStatus({ entry: OPAQUE_WINDOWS, quotaReservations: { nowMs: 1 } });
+  assert.equal(nowOnly.canonical, "unknown");
+  assert.equal(nowOnly.fit, "unknown");
+});
+
+test("#226 differential: opaque + byPool reservations use only this pool's entry; missing pool entry stays unknown", () => {
+  const poolEntry = { ...OPAQUE_WINDOWS, domain: "opencode-go" };
+  const granted = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-a" }, quotaByBillingPool: { "pool-a": poolEntry }, quotaReservations: { byPool: { "pool-a": { heldPct: 5, activeAgents: 1 } } } });
+  assert.equal(granted.canonical, "pass");
+  assert.equal(granted.fit, "pass");
+  const missing = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-a" }, quotaByBillingPool: { "pool-a": poolEntry }, quotaReservations: { byPool: { "pool-b": { heldPct: 0, activeAgents: 1 } } } });
+  assert.equal(missing.canonical, "unknown");
+  assert.equal(missing.fit, "unknown");
+});
+
+test("#226 differential: explicit exhaustion keeps precedence over opaque+reservations (fail in both)", () => {
+  const exhaustedOpaque = { ...OPAQUE_WINDOWS, exhausted: true };
+  const r = bothStatus({ entry: exhaustedOpaque, quotaReservations: { heldPct: 0, activeAgents: 1 } });
+  assert.equal(r.canonical, "fail");
+  assert.equal(r.fit, "fail");
+});
+
+test("#226: opaque admission evidence stale stays unknown even with granting reservations", () => {
+  const stale = { kind: "opaque", entitlementVerified: true, reusableForRouting: false, windows: [{ key: "5h", remainingPercent: 60 }] };
+  const r = bothStatus({ entry: stale, quotaReservations: { heldPct: 0, activeAgents: 1 } });
+  assert.equal(r.canonical, "unknown");
+  assert.equal(r.fit, "unknown");
+});
+
 test("#210: api-billing no-entry pass stays selector-only (deliberate presentation difference, never a fit pass)", () => {
   const api = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false });
   assert.equal(api.status, "pass");
