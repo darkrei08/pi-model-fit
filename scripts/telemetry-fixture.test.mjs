@@ -57,6 +57,38 @@ test("fixture: existing scanner + normalization over 200x50 synthetic Pi JSONL, 
   assert.ok(elapsedMs < 30_000, `fixture scan took ${Math.round(elapsedMs)}ms (bound 30000ms)`);
 });
 
+test("keeper truncated sample propagates to the built observations (#202)", () => {
+  const obs = (n) => ({ source: "cpa-usage-keeper", model: "m", outputTokens: n });
+  const built = buildObservations({ pi: null, keeper: { records: [obs(2), obs(1)], total: 1200, truncated: true }, since: null });
+  assert.equal(built.count, 2);
+  assert.equal(built.total, 1200);
+  assert.equal(built.truncated, true);
+});
+
+test("keeper records outside the since window are dropped by buildObservations (#202 GGA)", () => {
+  const since = Date.parse("2026-12-11T00:00:00.000Z");
+  const keeper = { records: [
+    { source: "cpa-usage-keeper", timestamp: "2026-12-12T00:00:00.000Z" },
+    { source: "cpa-usage-keeper", timestamp: "2026-12-09T00:00:00.000Z" },
+    { source: "cpa-usage-keeper", timestamp: null },
+  ], total: 3, truncated: false };
+  const built = buildObservations({ pi: null, keeper, since });
+  assert.equal(built.count, 1);
+  assert.equal(built.total, 1);
+});
+
+test("keeper range sample reaching before since leaves the window complete (#202 GGA)", () => {
+  const since = Date.parse("2026-12-11T00:00:00.000Z");
+  const keeper = { records: [
+    { source: "cpa-usage-keeper", timestamp: "2026-12-12T00:00:00.000Z" },
+    { source: "cpa-usage-keeper", timestamp: "2026-12-09T00:00:00.000Z" },
+  ], total: 1200, truncated: true };
+  const built = buildObservations({ pi: null, keeper, since });
+  assert.equal(built.count, 1);
+  assert.equal(built.total, 1);
+  assert.equal(built.truncated, false);
+});
+
 test("fixture: small dir is complete and not truncated", () => {
   const root = mkdtempSync(join(tmpdir(), "model-fit-telemetry-small-"));
   generateFixture(root, { files: 3, perFile: 4 });

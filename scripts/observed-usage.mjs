@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 import { collectSessionObservations } from "./usage.mjs";
-import { OBSERVATIONS_CAP, defaultBeaconPresent, defaultPiSessionsPresent, normalizeObservation, resolveTelemetrySources } from "./lib/telemetry-sources.mjs";
+import { OBSERVATIONS_CAP, defaultBeaconPresent, defaultPiSessionsPresent, fetchKeeperObservations, normalizeObservation, resolveTelemetrySources } from "./lib/telemetry-sources.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -102,7 +102,30 @@ export function buildObservations({ events = [], pi = null, keeper = null, since
   }
   if (pi && !pi.missing && pi.truncated) truncated = true;
   if (pi && !pi.missing && typeof pi.entries === "number") total += Math.max(0, pi.entries - (pi.observations ?? []).length);
-  if (keeper) for (const observation of keeper.records ?? []) push(observation);
+  let keeperSawBeforeSince = false;
+  if (keeper) for (const observation of keeper.records ?? []) {
+    // Same `since` window as the other sources: the Keeper range fetch is
+    // coarser than --days (7d/30d), so out-of-window rows are dropped here.
+    if (since !== null) {
+      const ts = Date.parse(observation?.timestamp ?? "");
+      if (Number.isFinite(ts) && ts < since) keeperSawBeforeSince = true;
+      if (!Number.isFinite(ts) || ts < since) continue;
+    }
+    push(observation);
+  }
+  // #202: a Keeper sample stopped at its record/page bound arrives with
+  // truncated=true and the upstream (range-wide) total. Without a window,
+  // propagate both. With a window, the range remainder must not inflate
+  // the window total: rows arrive newest-first, so if the fetched sample
+  // already reaches before `since`, every in-window row was fetched and
+  // the window is complete; otherwise unfetched rows may be in-window,
+  // so flag truncation without inventing a window count.
+  if (keeper?.truncated === true) {
+    if (since === null) {
+      truncated = true;
+      if (Number.isFinite(keeper.total)) total += Math.max(0, keeper.total - (keeper.records?.length ?? 0));
+    } else if (!keeperSawBeforeSince) truncated = true;
+  }
   if (!keeper) unavailableSources.push("cpa-usage-keeper");
   return { records, total, count: records.length, truncated, limit, unavailableSources };
 }
@@ -124,14 +147,17 @@ if (isEntrypoint(import.meta.url)) {
   const events = readEvents();
   const rows = aggregate(events, since);
   const pi = collectSessionObservations({ days, now: Date.now(), limit: OBSERVATIONS_CAP });
+  // Same Keeper call shape as the registry usage audit (#202), so this
+  // standalone artifact surfaces pagination truncation identically.
+  const keeper = await fetchKeeperObservations({ env: process.env, range: days <= 1 ? "today" : days <= 7 ? "7d" : "30d" });
   const output = {
     generatedAt: new Date().toISOString(),
     windowDays: days,
     source: LOG_PATHS,
     note: "Observed local usage from the Beacon endpoint log. Covers this host only; a session that ran elsewhere is absent.",
     models: rows,
-    observations: buildObservations({ events, pi, since }),
-    telemetrySources: telemetrySourcesFor({ pi }),
+    observations: buildObservations({ events, pi, keeper: keeper.availability === "present" ? keeper : null, since }),
+    telemetrySources: telemetrySourcesFor({ pi, keeperAvailability: keeper.availability }),
   };
   const target = join(ROOT, "references", "observed-usage", `${new Date().toISOString().slice(0, 10)}.json`);
   mkdirSync(dirname(target), { recursive: true });
