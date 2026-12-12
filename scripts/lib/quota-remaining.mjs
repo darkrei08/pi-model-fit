@@ -417,8 +417,8 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
 // with every entry sanitized stale (acquiredInThisOperation=false,
 // reusableForRouting=false) — stale fallback is diagnostics only.
 // refresh:false (status) reads memory/file only, zero network.
-let quotaSnapshotCache = null; // { snapshot, expiresAtMs, sig }
-let quotaSnapshotInFlight = null; // { sig, promise }
+let quotaSnapshotCache = null; // { snapshot, expiresAtMs, sig, observedAtMs }
+let quotaSnapshotInFlight = null; // { sig, path, ttlMs, promise }
 export const QUOTA_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
 export const QUOTA_SNAPSHOT_SCHEMA = 1;
 export function resetQuotaEvidenceCacheForTests() { quotaSnapshotCache = null; quotaSnapshotInFlight = null; }
@@ -475,14 +475,14 @@ function readPersistedSnapshot(path, sig) {
     return { snapshot: doc.snapshot, expiresAtMs: Number(doc.expiresAtMs), observedAtMs: Number(doc.observedAtMs) };
   } catch { return null; }
 }
-// SYS-02 ordering key: source observation time (request start, carried as
-// acquiredAt/observedAtMs), never completion or persistence order. Legacy
-// docs fall back acquiredAt, then expiresAtMs; absent evidence keys as 0.
+// #234 ordering key: completion-stamped observation time (content
+// freshness), never request-start or persistence order. Legacy docs fall
+// back to acquiredAt only; a doc with neither keys as 0 — expiresAtMs is
+// observed+TTL inflated and must never order evidence.
 function snapshotObservedMs(doc) {
   if (Number.isFinite(doc?.observedAtMs)) return doc.observedAtMs;
   const acq = Date.parse(doc?.snapshot?.acquiredAt ?? "");
-  if (Number.isFinite(acq)) return acq;
-  return Number.isFinite(doc?.expiresAtMs) ? doc.expiresAtMs : 0;
+  return Number.isFinite(acq) ? acq : 0;
 }
 function cacheObservedMs(cached) {
   return Number.isFinite(cached?.observedAtMs) ? cached.observedAtMs : snapshotObservedMs({ snapshot: cached?.snapshot, expiresAtMs: cached?.expiresAtMs });
@@ -497,6 +497,7 @@ function readSnapshotDocOrEmpty(p) {
   } catch { return {}; }
 }
 export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null, snapshotPath = null } = {}) {
+  const startWallMs = Date.now();
   const nowMs = typeof now === "number" ? now : Date.parse(now);
   const sig = envSignature(env, authIndexes, usageUrl);
   const path = quotaSnapshotPath(env, snapshotPath);
@@ -509,10 +510,12 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
     const persisted = readPersistedSnapshot(path, sig);
     if (persisted && Number.isFinite(persisted.expiresAtMs) && (!cached || snapshotObservedMs(persisted) > cacheObservedMs(cached))) cached = { ...persisted, sig };
   }
-  const usable = cached && nowMs < cached.expiresAtMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
+  // #234: the caller's TTL bounds the hit (now < observed + callerTtl) in
+  // addition to the creator's expiresAtMs and the reset-aware check.
+  const usable = cached && nowMs < cached.expiresAtMs && nowMs < cacheObservedMs(cached) + ttlMs && !snapshotExpiredByReset(cached.snapshot, nowMs);
   if (usable) return { ...sanitizeStaleSnapshot(cached.snapshot), stale: false, fromCache: true, cacheExpiresAt: new Date(cached.expiresAtMs).toISOString() };
   if (!refresh) return cached ? { ...markEntriesStale(cached.snapshot, nowMs), fromCache: true, cacheExpiresAt: Number.isFinite(cached.expiresAtMs) ? new Date(cached.expiresAtMs).toISOString() : null } : { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "cold", fromCache: false };
-  if (quotaSnapshotInFlight?.sig === sig) return quotaSnapshotInFlight.promise;
+  if (quotaSnapshotInFlight?.sig === sig && quotaSnapshotInFlight?.path === path && quotaSnapshotInFlight?.ttlMs === ttlMs) return quotaSnapshotInFlight.promise;
   const run = (async () => {
     const resolve = resolveImpl ?? resolveQuotaRemainingEvidence;
     const controller = new AbortController();
@@ -524,7 +527,12 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
     try {
       const r = await raced;
       if (controller.signal.aborted) throw new Error("quota snapshot deadline exceeded");
-      const snapshot = { evidence: r?.evidence ?? {}, byCredential: r?.byCredential ?? {}, byBillingPool: r?.byBillingPool ?? {}, sources: r?.sources ?? {}, acquiredAt: new Date(nowMs).toISOString() };
+      // #234 completion stamp: observedAtMs preserves injected-now
+      // determinism while ordering by when the content actually completed;
+      // expiresAtMs/acquiredAt derive from it, never from request start.
+      const observedAtMs = nowMs + (Date.now() - startWallMs);
+      const expiresAtMs = observedAtMs + ttlMs;
+      const snapshot = { evidence: r?.evidence ?? {}, byCredential: r?.byCredential ?? {}, byBillingPool: r?.byBillingPool ?? {}, sources: r?.sources ?? {}, acquiredAt: new Date(observedAtMs).toISOString() };
       // SYS-02: a quota reset that already passed by commit time (real clock,
       // so delayed completions cannot revive reset windows) is never cached
       // or persisted as fresh; it returns stale-marked diagnostics only.
@@ -533,7 +541,6 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
       if (hasEntries && snapshotExpiredByReset(snapshot, commitMs)) {
         return { ...markEntriesStale(snapshot, commitMs), fromCache: false, ...(resolveImpl ? {} : { persisted: false, persistError: "quota reset already passed at commit; snapshot not persisted or cached as fresh" }) };
       }
-      quotaSnapshotCache = { snapshot, expiresAtMs: nowMs + ttlMs, sig, observedAtMs: nowMs };
       if (!resolveImpl) {
         // SYS-02 commit contract: bounded lock -> re-read persisted doc under
         // lock -> reject if stored observation is newer (same identity) ->
@@ -545,13 +552,25 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
         try {
           mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
           const outcome = await withFileLock(path, (current) => {
-            if (current?.sig === sig && snapshotObservedMs(current) > nowMs) return null;
-            return { schema: QUOTA_SNAPSHOT_SCHEMA, sig, observedAtMs: nowMs, expiresAtMs: nowMs + ttlMs, snapshot };
-          }, { read: readSnapshotDocOrEmpty, attempts: 40, waitMs: 25, staleMs: 30000 });
-          if (outcome && typeof outcome === "object") persisted = true;
-          else {
+            // #234 tie: first persisted wins (reject on >=, not >).
+            if (current?.sig === sig && snapshotObservedMs(current) >= observedAtMs) return null;
+            return { schema: QUOTA_SNAPSHOT_SCHEMA, sig, observedAtMs, expiresAtMs, snapshot };
+          }, { read: readSnapshotDocOrEmpty, attempts: 40, waitMs: 25, staleMs: 30000, reclaimStaleDeadOwner: true });
+          if (outcome && typeof outcome === "object") {
+            persisted = true;
+            // #234: publish the in-memory cache only after the commit
+            // outcome is known (persisted here, superseded-adoption below);
+            // a persist-failure candidate is returned uncached.
+            quotaSnapshotCache = { snapshot, expiresAtMs, sig, observedAtMs };
+          } else {
             const stored = readPersistedSnapshot(path, sig);
-            if (stored && snapshotObservedMs(stored) > nowMs) {
+            if (stored && snapshotObservedMs(stored) >= observedAtMs) {
+              // #234: adoption rechecks the stored snapshot at commit time;
+              // expired-by-TTL or reset-passed stored evidence is returned
+              // stale-marked, never fresh.
+              if (!(stored.expiresAtMs > commitMs && !snapshotExpiredByReset(stored.snapshot, commitMs))) {
+                return { ...markEntriesStale(stored.snapshot, commitMs), fromCache: true, persisted: false, supersededBy: snapshotObservedMs(stored) };
+              }
               quotaSnapshotCache = { snapshot: stored.snapshot, expiresAtMs: stored.expiresAtMs, sig, observedAtMs: snapshotObservedMs(stored) };
               return { ...sanitizeStaleSnapshot(stored.snapshot), stale: false, fromCache: true, persisted: false, supersededBy: snapshotObservedMs(stored) };
             }
@@ -560,6 +579,8 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
         } catch (error) { persistError = String(error?.message ?? error).split("\n")[0]; }
         return { ...snapshot, stale: false, fromCache: false, persisted, ...(persistError ? { persistError } : {}) };
       }
+      // Memory-only test seam: its commit is the successful resolve above.
+      quotaSnapshotCache = { snapshot, expiresAtMs, sig, observedAtMs };
       return { ...snapshot, stale: false, fromCache: false };
     } catch (error) {
       controller.abort();
@@ -567,7 +588,7 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
       return { evidence: {}, byCredential: {}, byBillingPool: {}, sources: {}, availability: "unreachable", reason: String(error?.message ?? error).split("\n")[0], fromCache: false };
     } finally { if (timer) clearTimeout(timer); if (quotaSnapshotInFlight?.promise === run) quotaSnapshotInFlight = null; }
   })();
-  quotaSnapshotInFlight = { sig, promise: run };
+  quotaSnapshotInFlight = { sig, path, ttlMs, promise: run };
   return run;
 }
 

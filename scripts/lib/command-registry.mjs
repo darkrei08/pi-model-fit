@@ -299,7 +299,7 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
       // availability "cold" with no fetch.
       let quotaRemaining = null;
       try { quotaRemaining = await resolveSharedQuota(deps, { refresh: false }); } catch { quotaRemaining = null; }
-      if (json) writeOut(`${JSON.stringify({ ...doc, quotaRemaining: quotaRemaining ? { evidence: quotaRemaining.evidence ?? {}, byBillingPool: quotaRemaining.byBillingPool ?? {}, sources: quotaRemaining.sources ?? {}, acquiredAt: quotaRemaining.acquiredAt ?? null, fromCache: quotaRemaining.fromCache ?? null } : null }, null, 2)}\n`);
+      if (json) writeOut(`${JSON.stringify({ ...doc, quotaRemaining: quotaRemaining ? { evidence: quotaRemaining.evidence ?? {}, byBillingPool: quotaRemaining.byBillingPool ?? {}, sources: quotaRemaining.sources ?? {}, acquiredAt: quotaRemaining.acquiredAt ?? null, fromCache: quotaRemaining.fromCache ?? null, persisted: quotaRemaining.persisted ?? null, persistError: quotaRemaining.persistError ?? null, supersededBy: quotaRemaining.supersededBy ?? null } : null }, null, 2)}\n`);
       else {
         writeOut(`status quota: capturedAt=${doc.capturedAt ?? "unknown"} domains=${Object.keys(doc.domains ?? {}).length} roles=${(doc.roles ?? []).length}\n`);
         for (const [domain, d] of Object.entries(doc.domains ?? {})) writeOut(`  ${domain} plan=${d.plan ?? "unknown"} kind=${d.kind ?? "unknown"} accounts=${d.accounts ?? "unknown"} chokepoint=${d.chokepoint ?? "unknown"}\n`);
@@ -307,6 +307,10 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
         const rem = quotaRemaining?.evidence ?? {};
         for (const [domain, e] of Object.entries(rem)) writeOut(`  remaining ${domain} remaining=${e.remaining ?? "unknown"} exhausted=${e.exhausted ?? "unknown"} source=${e.source ?? "unknown"}${e.multiPool ? ` pools=${(e.billingPools ?? []).join(",")}` : ""}\n`);
         if (!Object.keys(rem).length) writeOut(`  remaining: none (no remaining-quota evidence; sources=${JSON.stringify(quotaRemaining?.sources ?? {})})\n`);
+        // #234: surface the snapshot commit outcome additively (text path
+        // only when the snapshot reported one); freshness derives from
+        // stale top-level only, never downgraded by a persist failure.
+        if (quotaRemaining && (quotaRemaining.persisted != null || quotaRemaining.persistError != null || quotaRemaining.supersededBy != null)) writeOut(`  quotaCommit persisted=${quotaRemaining.persisted ?? "unknown"}${quotaRemaining.persistError != null ? ` persistError=${JSON.stringify(quotaRemaining.persistError)}` : ""}${quotaRemaining.supersededBy != null ? ` supersededBy=${quotaRemaining.supersededBy}` : ""}\n`);
       }
       return 0;
     }
@@ -664,6 +668,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
   let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   let quotaSnapshotStaleExplain = false;
+  let quotaPersistOutcomeExplain = null;
   if (quotaEvidenceByDomain === undefined) {
     try {
       const remaining = await resolveSharedQuota(deps, { refresh: false });
@@ -671,6 +676,9 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
       quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
       quotaSnapshotStaleExplain = remaining?.stale === true;
+      // #234: surface the commit outcome additively; quotaFreshThisOperation
+      // still derives from stale only (not downgraded on persist failure).
+      quotaPersistOutcomeExplain = { persisted: remaining?.persisted ?? null, persistError: remaining?.persistError ?? null, supersededBy: remaining?.supersededBy ?? null };
     } catch { quotaEvidenceByDomain = undefined; }
   }
   const result = explainFit({
@@ -686,7 +694,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, persisted: quotaPersistOutcomeExplain?.persisted ?? null, persistError: quotaPersistOutcomeExplain?.persistError ?? null, supersededBy: quotaPersistOutcomeExplain?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitExplain(result));
   // The explain succeeded even when no row is eligible: exit 0, text says unavailable.
   return 0;
@@ -1136,6 +1144,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   let quotaRemainingSources = null;
   let quotaByBillingPool = undefined;
   let quotaSnapshotStale = false;
+  let quotaPersistOutcome = null;
   if (!deps.quotaEvidenceByDomain) {
     try {
       const remaining = await resolveSharedQuota(deps);
@@ -1143,6 +1152,9 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
       quotaRemainingSources = remaining?.sources ?? null;
       quotaByBillingPool = remaining?.byBillingPool ?? undefined;
       quotaSnapshotStale = remaining?.stale === true; // cold snapshot contributes no evidence; mappedQuota (spawned this operation) keeps its own freshness
+      // #234: surface the commit outcome additively; quotaFreshThisOperation
+      // below still derives from stale only (not downgraded on persist failure).
+      quotaPersistOutcome = { persisted: remaining?.persisted ?? null, persistError: remaining?.persistError ?? null, supersededBy: remaining?.supersededBy ?? null };
     } catch { quotaEvidenceByDomain = mappedQuota; }
   }
   const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth(deps);
@@ -1213,7 +1225,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     }
     if (quotaMove) result = { ...result, quotaMove, ...(quotaMoves ? { quotaMoves } : {}) };
   }
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null, persisted: quotaPersistOutcome?.persisted ?? null, persistError: quotaPersistOutcome?.persistError ?? null, supersededBy: quotaPersistOutcome?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitSelect(result));
   // Selection completed (selected, pinned, unavailable and unknown are all
   // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,
