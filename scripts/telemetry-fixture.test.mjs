@@ -63,6 +63,24 @@ test("keeper truncated sample propagates to the built observations (#202)", () =
   assert.equal(built.count, 2);
   assert.equal(built.total, 1200);
   assert.equal(built.truncated, true);
+  assert.equal(built.reason, null);
+});
+
+test("keeper incoherent total propagates truncated + reason to the built observations", () => {
+  const obs = (n) => ({ source: "cpa-usage-keeper", model: "m", outputTokens: n });
+  const reason = "upstream total_count 300 exceeds 2 fetched records (complete walk)";
+  const built = buildObservations({ pi: null, keeper: { records: [obs(2), obs(1)], total: 300, truncated: true, reason }, since: null });
+  assert.equal(built.truncated, true);
+  assert.equal(built.reason, reason);
+  assert.match(built.reason, /300/);
+  assert.match(built.reason, /2 fetched/);
+});
+
+test("keeper complete coherent walk leaves built reason null", () => {
+  const obs = (n) => ({ source: "cpa-usage-keeper", model: "m", outputTokens: n });
+  const built = buildObservations({ pi: null, keeper: { records: [obs(2), obs(1)], total: 2, truncated: false, reason: null }, since: null });
+  assert.equal(built.truncated, false);
+  assert.equal(built.reason, null);
 });
 
 test("keeper records outside the since window are dropped by buildObservations (#202 GGA)", () => {

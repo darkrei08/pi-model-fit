@@ -57,7 +57,7 @@ records, `total=1200`, `truncated=true` in both layers.
   `maxPages` for tests). Reaching the record limit or the page cap with
   upstream rows remaining returns `truncated=true`, the upstream
   `total_count` (first non-negative value seen), and a `reason` naming the
-  bound. A failure mid-walk (HTTP error, transport error, non-advancing
+  bound. In latched page fallback the walk never passes `total_pages` even when `has_more` claims otherwise, and a completed walk whose upstream `total_count` exceeds the unique fetched rows is truncated with a reason naming both counts (propagated by `buildObservations` as `reason`). A failure mid-walk (HTTP error, transport error, non-advancing
   cursor) discards the partial walk: `availability=unreachable`, empty
   records, reason naming the failed page — never a silent partial sample.
 - Dedupe rows by stable event `id` (first occurrence wins, upstream order

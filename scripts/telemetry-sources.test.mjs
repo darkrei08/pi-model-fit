@@ -139,7 +139,7 @@ test("keeper fetch normalizes rows from a fake transport and degrades on failure
 // envelope {events,total_count,page,page_size,total_pages,next_cursor,has_more},
 // cursor_mode walk (cursor = last row id, ORDER timestamp DESC, id DESC),
 // total_count only on the first cursor request (later pages report -1 upstream).
-function keeperFake({ rows, overlap = 0, skip = 0, failAtRequest = null, pageMode = false, omitTotal = false, ignoreCursor = false, totalOverride = null, repeatCursor = false } = {}) {
+function keeperFake({ rows, overlap = 0, skip = 0, failAtRequest = null, pageMode = false, omitTotal = false, ignoreCursor = false, totalOverride = null, repeatCursor = false, hasMorePastTotalPages = false } = {}) {
   const seen = [];
   let requests = 0;
   const fetchImpl = async (url) => {
@@ -155,7 +155,7 @@ function keeperFake({ rows, overlap = 0, skip = 0, failAtRequest = null, pageMod
     if (overlap > 0 && requests > 1) start = Math.max(0, start - overlap);
     if (skip > 0 && requests > 1) start += skip;
     const pageRows = rows.slice(start, start + pageSize);
-    const hasMore = start + pageRows.length < rows.length;
+    const hasMore = pageMode && hasMorePastTotalPages ? start + pageRows.length >= rows.length : start + pageRows.length < rows.length;
     const totalCount = omitTotal ? undefined : totalOverride ?? (pageMode || ignoreCursor || requests === 1 ? rows.length : -1);
     return { ok: true, status: 200, json: async () => ({
       events: pageRows,
@@ -164,7 +164,7 @@ function keeperFake({ rows, overlap = 0, skip = 0, failAtRequest = null, pageMod
       page_size: pageSize,
       total_pages: totalCount > 0 ? Math.ceil(rows.length / pageSize) : 0,
       ...(hasMore && pageRows.length && !pageMode ? { next_cursor: repeatCursor ? rows[Math.min(pageSize, rows.length) - 1].id : pageRows[pageRows.length - 1].id } : {}),
-      has_more: pageMode || ignoreCursor ? false : hasMore,
+      has_more: pageMode ? (hasMorePastTotalPages ? hasMore : false) : ignoreCursor ? false : hasMore,
     }) };
   };
   return { fetchImpl, seen, requests: () => requests };
@@ -265,7 +265,13 @@ test("keeper pagination: page-mode server emitting next_cursor latches page fall
   assert.equal(r.records.length, 250);
   assert.equal(r.total, 250);
   assert.equal(r.truncated, false);
+  assert.equal(fake.requests(), 3);
   assert.ok(fake.seen.some((u) => u.searchParams.get("page") === "2"));
+  for (const [i, u] of fake.seen.slice(1).entries()) {
+    assert.equal(u.searchParams.get("page"), String(i + 2));
+    assert.equal(u.searchParams.get("cursor_mode"), null);
+    assert.equal(u.searchParams.get("cursor"), null);
+  }
 });
 
 test("keeper pagination: has_more=false ends a cursor walk even when an earlier total was larger", async () => {
@@ -293,7 +299,19 @@ test("keeper pagination: page fallback does not page past total_pages when drift
   assert.equal(r.records.length, 230);
   assert.equal(r.total, 250);
   assert.equal(r.truncated, true);
+  assert.match(r.reason, /upstream total_count 250 exceeds 230 fetched records \(complete walk\)/);
   assert.equal(fake.requests(), 3);
+});
+
+test("keeper pagination: page-fallback has_more past total_pages does not extend the walk (LOW-1)", async () => {
+  const fake = keeperFake({ rows: keeperRows(250), pageMode: true, hasMorePastTotalPages: true, totalOverride: 300 });
+  const r = await fetchKeeperObservations({ env: keeperEnv, fetchImpl: fake.fetchImpl });
+  assert.equal(r.availability, "present");
+  assert.equal(r.records.length, 250);
+  assert.equal(r.total, 300);
+  assert.equal(r.truncated, true);
+  assert.equal(fake.requests(), 3);
+  assert.match(r.reason, /upstream total_count 300 exceeds 250 fetched records \(complete walk\)/);
 });
 
 test("keeper pagination: legacy envelope-free payload stays a single complete page", async () => {

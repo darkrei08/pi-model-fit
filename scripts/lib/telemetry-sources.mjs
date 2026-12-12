@@ -315,9 +315,11 @@ export async function fetchKeeperObservations({ env = process.env, fetchImpl = g
       if (pages === 1 && envelope.has_more === false && moreByPages) pageFallback = true;
       // In page mode a stale/duplicated total must not page past
       // total_pages: moreByTotal only counts while pages remain or the
-      // server never reported total_pages.
+      // server never reported total_pages. Once total_pages is known,
+      // has_more must not extend a latched page-fallback walk past it.
       const moreByTotalBounded = moreByTotal && (totalPages === null || currentPage < totalPages);
-      const more = pageFallback ? (hasMore || moreByPages || moreByTotalBounded)
+      const more = pageFallback && totalPages !== null ? moreByPages
+        : pageFallback ? (hasMore || moreByPages || moreByTotalBounded)
         : typeof envelope.has_more === "boolean" ? hasMore : (moreByPages || moreByTotal);
       if (!more) break;
       if (rawRows.length >= recordCap) { boundStop = "limit"; break; }
@@ -338,12 +340,15 @@ export async function fetchKeeperObservations({ env = process.env, fetchImpl = g
     const { records } = normalizeObservations(rawRows, { source: "cpa-usage-keeper", limit: recordCap });
     const fetched = rawRows.length;
     const total = upstreamTotal ?? fetched;
-    const truncated = boundStop !== null || total > records.length || fetched > records.length;
+    const incoherentTotal = upstreamTotal !== null && upstreamTotal > fetched;
+    const truncated = boundStop !== null || total > records.length || fetched > records.length || incoherentTotal;
     const reason = boundStop === "limit" || fetched > recordCap
       ? `keeper pagination stopped at the record limit (${recordCap}); ${total} upstream events, ${fetched} fetched`
       : boundStop === "pages"
         ? `keeper pagination stopped at the hard page cap (${pageCap} pages); ${total} upstream events, ${fetched} fetched`
-        : null;
+        : incoherentTotal
+          ? `upstream total_count ${upstreamTotal} exceeds ${fetched} fetched records (complete walk)`
+          : null;
     return { availability: "present", records, total, truncated, pages, reason };
   } catch (error) {
     const detail = `keeper read failed: ${String(error?.name ?? error).split("\n")[0]}`;

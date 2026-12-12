@@ -82,6 +82,7 @@ export function buildObservations({ events = [], pi = null, keeper = null, since
   const records = [];
   let total = 0;
   let truncated = false;
+  let reason = null;
   const push = (observation) => {
     total += 1;
     if (records.length < limit) records.push(observation);
@@ -123,11 +124,15 @@ export function buildObservations({ events = [], pi = null, keeper = null, since
   if (keeper?.truncated === true) {
     if (since === null) {
       truncated = true;
+      reason = typeof keeper.reason === "string" && keeper.reason ? keeper.reason : null;
       if (Number.isFinite(keeper.total)) total += Math.max(0, keeper.total - (keeper.records?.length ?? 0));
-    } else if (!keeperSawBeforeSince) truncated = true;
+    } else if (!keeperSawBeforeSince) {
+      truncated = true;
+      reason = typeof keeper.reason === "string" && keeper.reason ? keeper.reason : null;
+    }
   }
   if (!keeper) unavailableSources.push("cpa-usage-keeper");
-  return { records, total, count: records.length, truncated, limit, unavailableSources };
+  return { records, total, count: records.length, truncated, reason, limit, unavailableSources };
 }
 
 export function telemetrySourcesFor({ env = process.env, pi = null, keeperAvailability = null } = {}) {
