@@ -26,8 +26,9 @@ jobs:
       - name: Run hermetic test suite
         run: npm test
 
-  # CP-R04 (#222): explicit runtime-compatibility gate. The hermetic job above
-  # skips the two Pi runtime harnesses where no Pi install exists; this job
+  # CP-R04 (#222) / CP-R05 (#223): explicit runtime-compatibility gate. The
+  # hermetic job above skips the Pi runtime harnesses where no Pi install
+  # exists; this job
   # installs a PINNED Pi runtime and runs both harnesses in mandatory mode
   # (PI_MODEL_FIT_REQUIRE_RUNTIME=1), so a missing/broken runtime FAILS
   # instead of silently skipping. Runs on every PR targeting dev.
@@ -55,5 +56,5 @@ jobs:
         run: |
           mkdir -p "$HOME/.pi/agent/npm"
           npm install --prefix "$HOME/.pi/agent/npm" "@earendil-works/pi-coding-agent@${PINNED_PI_VERSION}" "@sting8k/pi-vcc@${PINNED_PI_VCC_VERSION}" "@router-for-me/pi-cliproxyapi-provider@${PINNED_CLIPROXYAPI_VERSION}"
-      - name: Run both runtime harnesses in mandatory mode
-        run: node --test scripts/runtime-discovery.test.mjs scripts/compaction-runtime.test.mjs scripts/wire-budget.test.mjs
+      - name: Run all runtime harnesses in mandatory mode
+        run: node --test scripts/runtime-discovery.test.mjs scripts/compaction-runtime.test.mjs scripts/wire-budget.test.mjs scripts/agent-session-runtime.test.mjs
