@@ -433,7 +433,7 @@ async function composeUsageAudit({ args, json, deps, writeOut }) {
   if (collectPi) { try { pi = collectPi({ days, now }); } catch { pi = null; } }
   const fetchKeeper = deps.fetchKeeperObservations ?? defaultFetchKeeper;
   let keeper = null;
-  try { keeper = await fetchKeeper({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }); } catch { keeper = null; }
+  try { keeper = await fetchKeeper({ env: deps.env ?? process.env, range: days <= 1 ? "today" : days <= 7 ? "7d" : "30d", ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }); } catch { keeper = null; }
   const observations = buildObservations({ events, pi, keeper: keeper?.availability === "present" ? keeper : null, since });
   const telemetrySources = telemetrySourcesFor({ env: deps.env ?? process.env, pi, keeperAvailability: keeper?.availability ?? null });
   if (json) writeOut(`${JSON.stringify({ generatedAt: new Date(now).toISOString(), windowDays: days, source: LOG_PATHS, note: "Observed local usage from the Beacon endpoint log; audit only, no file written.", models: rows, observations, telemetrySources }, null, 2)}\n`);

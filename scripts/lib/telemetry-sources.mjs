@@ -230,14 +230,28 @@ export function normalizeObservations(rawList = [], { source, since = null, limi
 // Keeper read path: only when BOTH env vars are configured, bounded <=5s,
 // never throws. Absent env -> availability 'absent', zero records; any
 // transport failure -> 'unreachable'. Records are normalized keeper rows.
-export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500 } = {}) {
+// Keeper events contract (verified live 2026-12-12): range is REQUIRED
+// (today|7d|30d; "all"/"week" rejected) and page_size must be one of
+// 20|50|100 (5/10/500 -> 400 invalid page_size). The old limit-only query
+// therefore always failed live with 400.
+export const KEEPER_EVENT_RANGES = ["today", "7d", "30d"];
+export function keeperPageSize(limit) {
+  const n = Number(limit);
+  if (Number.isFinite(n) && n >= 100) return 100;
+  if (Number.isFinite(n) && n >= 50) return 50;
+  return 20;
+}
+export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500, range = "30d" } = {}) {
   const baseUrl = str(env[KEEPER_ENV.url]);
   const auth = keeperAuthHeaders(env);
   if (!baseUrl || !auth) return { availability: "absent", records: [], total: 0, truncated: false, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_ENV.embedSession})` };
   const bounded = Math.min(Math.max(timeoutMs, 1), 5000);
   try {
     const url = new URL("/api/v1/usage/events", baseUrl);
-    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("range", KEEPER_EVENT_RANGES.includes(range) ? range : "30d");
+    // shortcut: first page only (same scope as the previous limit fetch);
+    // upgrade to page iteration when the usage audit needs a full window.
+    url.searchParams.set("page_size", String(keeperPageSize(limit)));
     const response = await fetchImpl(url.toString(), {
       headers: { accept: "application/json", ...auth },
       signal: AbortSignal.timeout(bounded),
