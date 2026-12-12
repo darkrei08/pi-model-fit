@@ -49,9 +49,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pi-runtime"
           npm install --prefix "$RUNNER_TEMP/pi-runtime" "@earendil-works/pi-coding-agent@${PINNED_PI_VERSION}"
           echo "PI_RUNTIME_NM=$RUNNER_TEMP/pi-runtime/node_modules" >> "$GITHUB_ENV"
+      # pi-coding-agent is pinned into the providers prefix too, in the same
+      # install invocation, so pi-vcc peer resolution cannot float latest.
       - name: Install pinned harness providers (pi-vcc, cliproxyapi)
         run: |
           mkdir -p "$HOME/.pi/agent/npm"
-          npm install --prefix "$HOME/.pi/agent/npm" "@sting8k/pi-vcc@${PINNED_PI_VCC_VERSION}" "@router-for-me/pi-cliproxyapi-provider@${PINNED_CLIPROXYAPI_VERSION}"
+          npm install --prefix "$HOME/.pi/agent/npm" "@earendil-works/pi-coding-agent@${PINNED_PI_VERSION}" "@sting8k/pi-vcc@${PINNED_PI_VCC_VERSION}" "@router-for-me/pi-cliproxyapi-provider@${PINNED_CLIPROXYAPI_VERSION}"
       - name: Run both runtime harnesses in mandatory mode
-        run: node --test scripts/compaction-runtime.test.mjs scripts/wire-budget.test.mjs
+        run: node --test scripts/runtime-discovery.test.mjs scripts/compaction-runtime.test.mjs scripts/wire-budget.test.mjs

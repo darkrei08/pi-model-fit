@@ -27,6 +27,7 @@ import {
   compareSemver,
   gateRuntime,
   makeTrackedTemp,
+  parseSemver,
   preserveEnv,
   readPackageVersion,
   resolvePiRuntime,
@@ -42,6 +43,16 @@ const CLIPROXY_VERSION = readPackageVersion(join(NPM_ROOT, "@router-for-me/pi-cl
 const DEFECT_PINNED_VERSION = "1.5.1";
 const VCC_INDEX = join(NPM_ROOT, "@sting8k/pi-vcc/index.ts");
 const CLIPROXY_INDEX = join(NPM_ROOT, "@router-for-me/pi-cliproxyapi-provider/extensions/auto-compact.ts");
+// Fail-closed: an unknown/unreadable cliproxyapi version must never be
+// compared as <= the defect pin (compareSemver sorts unparseable below
+// parseable, which would silently satisfy the pin). Both DEFECT-REPRO and
+// CONTRACT assert the version is known before any pin comparison.
+function assertKnownCliproxyVersion() {
+  if (!CLIPROXY_VERSION || parseSemver(CLIPROXY_VERSION) === null) {
+    assert.fail(`cliproxyapi provider version unknown/unreadable (readPackageVersion=${CLIPROXY_VERSION ?? "null"}); fail-closed: unknown is never compared against the <= ${DEFECT_PINNED_VERSION} defect pin (upstream #62)`);
+  }
+}
+
 const CORE_NEEDED = [
   "@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js",
   "@earendil-works/pi-coding-agent/dist/core/settings-manager.js",
@@ -227,6 +238,7 @@ test("CP-R04 DEFECT-REPRO (pinned cliproxyapi 1.5.1, upstream #62): controller r
   const h = await requireController(t, rt); if (!h) return;
   const version = CLIPROXY_VERSION ?? "unknown";
   t.diagnostic(`cliproxyapi provider version: ${version}`);
+  assertKnownCliproxyVersion();
 
   // Core (with-model) trigger for this model: 272000 - 128000 = 144000, so
   // 200k is past the desired trigger regardless of the controller defect.
@@ -249,6 +261,8 @@ test("CP-R04 CONTRACT: compaction settings resolved WITH the model -> trigger at
   const rt = await loadRuntime(t); if (!rt) return;
   const h = await requireController(t, rt); if (!h) return;
   const version = CLIPROXY_VERSION ?? "unknown";
+  t.diagnostic(`cliproxyapi provider version: ${version}`);
+  assertKnownCliproxyVersion();
 
   // Desired contract at the core/manager level (independent expected values):
   // override reserve 128000 -> trigger 144000 on a 272000 window.
@@ -266,9 +280,12 @@ test("CP-R04 CONTRACT: compaction settings resolved WITH the model -> trigger at
   }
   if (h.controller.pending === undefined && compareSemver(version, DEFECT_PINNED_VERSION) <= 0) {
     // Pinned-defect state: the contract is blocked upstream (#62), not
-    // redefined here. The defect pin lives in the DEFECT-REPRO test above;
-    // this diagnostic keeps the blocked contract visible in the output.
+    // redefined here and never a plain pass. t.skip makes the block
+    // explicit and counted in TAP in BOTH ordinary and mandatory modes
+    // (mandatory CI stays green via DEFECT-REPRO while pinned); the
+    // defect pin itself lives in the DEFECT-REPRO test above.
     t.diagnostic(`CONTRACT-BLOCKED: cliproxyapi@${version} still resolves without the model (upstream #62); controller-level contract cannot pass until the fix lands — see DEFECT-REPRO test`);
+    t.skip(`CONTRACT-BLOCKED upstream #62: cliproxyapi@${version} <= ${DEFECT_PINNED_VERSION} resolves compaction settings without the model; controller-level CONTRACT cannot pass until the upstream fix lands`);
     return;
   }
   assert.fail(`controller neither conforms (threshold ${OVERRIDE_TRIGGER} at 200k) nor matches the pinned @${DEFECT_PINNED_VERSION} defect; pending=${JSON.stringify(h.controller.pending)} version=${version}`);
@@ -301,35 +318,29 @@ test("CP-R02 B/D + CP-R04 H1: synthetic overflow + WS reset, with independent pe
   assert.deepEqual(h.closedCalls, ["sess-99"], "session_compact handler closed the WS session exactly once, for sess-99 (state was reset before this event)");
 });
 
-test("CP-R04 H1 mutation control: with the close callback disabled, the recorded count stays 0 (assertion sensitivity)", async (t) => {
+test("CP-R04 H1 negative control (real handler path): session_compact with absent/wrong session id records exactly the observed ids", async (t) => {
   const rt = await loadRuntime(t); if (!rt) return;
-  if (!gateRuntime(t, PI_INFO, { needed: CORE_NEEDED, extraMissing: extrasMissing(CLIPROXY_INDEX), label: "cliproxyapi-controller harness (mutation)" })) return;
-  // Counterfactual: same controller, but NO close callback wired (removed).
-  // A recorder array exists yet is never connected to the controller, so any
-  // assertion expecting a recorded call must fail — proving the H1 assertion
-  // in the previous test is sensitive to a missing callback. (The controller
-  // constructor takes the callback optionally; disabling it is the clean
-  // in-test mutation, no source patching needed.)
-  const h = await makeController(t, rt, { withCallback: false });
-  const orphanRecorder = [];
-  void orphanRecorder;
+  const h = await requireController(t, rt); if (!h) return;
+  const sessionCompact = h.handlers.session_compact[0];
+  assert.ok(sessionCompact, "cliproxyapi controller registered session_compact");
+  // Real handler-path probe (no orphan recorder, no unwired callback): the
+  // installed handler resolves the id from ctx (sessionManager.getSessionId,
+  // then ctx.sessionId) and calls the close callback only when one resolves.
+  // Sensitivity anchor: the wrong-id expectation below is the non-empty
+  // ["sess-wrong"] actually observed through the handler, so if the handler
+  // stopped calling resetWebSocketSession the recorder stays [] and the
+  // deepEqual fails — a missing callback cannot pass. The absent-id probe
+  // alone ([] == []) would be insensitive, hence it is paired with wrong-id.
+  h.closedCalls.length = 0;
+  await sessionCompact({}, {});
+  t.diagnostic(`probe absent-id ctx: closedCalls=${JSON.stringify(h.closedCalls)}`);
+  assert.deepEqual(h.closedCalls, [], "absent resolvable session id: real handler invokes no close callback (observed)");
 
-  await h.handlers.turn_end[0](h.mkEvent(), h.mkCtx(260000));
-  assert.ok(h.controller.pending, "overflow path exercised: pending scheduled without a callback");
-  const wrapped = h.controller.wrapStreamSimple(async () => { throw new Error("real stream must not be called while pending"); });
-  const stream = wrapped(CONTROLLER_MODEL, [], { sessionId: "sess-42" });
-  for await (const e of stream) { /* drain synthetic overflow event */ }
-  // Reset the orphan recorder, then fire the second event exactly as the
-  // real H1 assertion does.
-  orphanRecorder.length = 0;
-  await h.handlers.session_compact[0]({}, h.mkCtx(0, "sess-99"));
-
-  assert.equal(orphanRecorder.length, 0, "mutation: no callback wired -> recorded count stays 0");
-  assert.throws(
-    () => assert.deepEqual(orphanRecorder, ["sess-99"]),
-    assert.AssertionError,
-    "counterfactual: the H1 assertion (deepEqual recorded calls) is RED when the callback is missing — a missing second callback cannot pass",
-  );
+  h.closedCalls.length = 0;
+  await sessionCompact({}, h.mkCtx(0, "sess-wrong"));
+  t.diagnostic(`probe wrong-id ctx: closedCalls=${JSON.stringify(h.closedCalls)}`);
+  assert.deepEqual(h.closedCalls, ["sess-wrong"], "wrong session id: real handler closes exactly the ctx-derived id (observed)");
+  assert.notDeepEqual(h.closedCalls, ["sess-99"], "wrong-id control does not satisfy the H1 positive expectation (sess-99)");
 });
 
 test("CP-R02 mutation: removing the per-model override flips the resolved trigger (harness detects reserve-source mutations)", async (t) => {

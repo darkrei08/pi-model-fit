@@ -24,23 +24,52 @@ const DEFAULT_PROBES = [
   "@earendil-works/pi-ai/dist/api/openai-completions.js",
 ];
 
+/**
+ * Parse a semver string (optional leading `v`, optional `-prerelease`,
+ * optional `+build` ignored for precedence) into
+ * { major, minor, patch, prerelease: string[] | null }; null when invalid.
+ */
 export function parseSemver(value) {
   if (typeof value !== "string") return null;
-  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value.trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(value.trim());
+  if (!m) return null;
+  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), prerelease: m[4] ? m[4].split(".") : null };
 }
 
-/** Numeric semver compare: -1/0/1. Unparseable versions sort below parseable. */
+function comparePrerelease(a, b) {
+  // SemVer precedence: a release outranks any of its prereleases; numeric
+  // identifiers compare numerically and rank below alphanumeric ones; a
+  // shorter identifier list ranks below a longer one with an equal prefix.
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i >= a.length) return -1;
+    if (i >= b.length) return 1;
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    const xNum = /^\d+$/.test(x);
+    const yNum = /^\d+$/.test(y);
+    if (xNum && yNum) return Number(x) < Number(y) ? -1 : 1;
+    if (xNum) return -1;
+    if (yNum) return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/** Numeric semver compare incl. prerelease precedence: -1/0/1. Unparseable versions sort below parseable. */
 export function compareSemver(a, b) {
   const pa = parseSemver(a);
   const pb = parseSemver(b);
   if (!pa && !pb) return 0;
   if (!pa) return -1;
   if (!pb) return 1;
-  for (let i = 0; i < 3; i++) {
-    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  for (const k of ["major", "minor", "patch"]) {
+    if (pa[k] !== pb[k]) return pa[k] < pb[k] ? -1 : 1;
   }
-  return 0;
+  return comparePrerelease(pa.prerelease, pb.prerelease);
 }
 
 /** Ascending numeric-semver sort; non-semver directory names are dropped. */
@@ -65,7 +94,8 @@ export function readPackageVersion(pkgDir) {
 /**
  * Resolve the installed Pi node_modules dir.
  * Precedence: PI_RUNTIME_NM override (verbatim) > highest semver release dir
- * under <home>/.pi/agent/install/releases that probes as a Pi install.
+ * (full semver precedence incl. prerelease) under
+ * <home>/.pi/agent/install/releases satisfying ALL required probes.
  * Returns { nm, piVersion, piAiVersion, source } with nm=null when absent.
  */
 export function resolvePiRuntime({ env = process.env, homeDir = homedir(), probes = DEFAULT_PROBES } = {}) {
@@ -81,7 +111,7 @@ export function resolvePiRuntime({ env = process.env, homeDir = homedir(), probe
   const versions = sortReleaseVersions(readdirSync(releases));
   for (const version of versions.reverse()) {
     const nm = join(releases, version, "node_modules");
-    if (probes.some((p) => existsSync(join(nm, p)))) return infoFor(nm, "releases");
+    if (probes.every((p) => existsSync(join(nm, p)))) return infoFor(nm, "releases");
   }
   return infoFor(null, "releases");
 }
