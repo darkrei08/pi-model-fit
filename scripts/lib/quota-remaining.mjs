@@ -72,13 +72,17 @@ function windowRemaining(w) {
   return null;
 }
 function windowExhausted(w) {
+  // Conservative OR across every exhaustion signal: contradictory fields
+  // (e.g. remaining>0 but percent=100) resolve to exhausted, never eligible.
   if (w?.limitReached === true || w?.allowed === false) return true;
   const remaining = num(w?.remaining);
-  if (remaining !== null) return remaining === 0;
+  if (remaining !== null && remaining === 0) return true;
   const percent = num(w?.percent);
-  if (percent !== null) return percent >= 100;
+  if (percent !== null && percent >= 100) return true;
   const usedPercent = num(w?.usedPercent);
-  return usedPercent !== null && usedPercent >= 100;
+  if (usedPercent !== null && usedPercent >= 100) return true;
+  const fraction = num(w?.remainingFraction);
+  return fraction !== null && fraction <= 0;
 }
 // One normalized window (wave-3 B fix + GGA review): native unit is
 // preserved, never collapsed across units. Percent-scale remaining is
@@ -135,10 +139,25 @@ export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false
   const provider = str(observation?.provider) ?? str(task.quota?.subscription?.provider) ?? str(task.provider);
   const domain = domainForProvider(provider);
   if (!domain) return null;
-  const windows = [
-    ...(Array.isArray(observation?.windows) ? observation.windows : []),
-    ...(Array.isArray(task.quota?.quota) ? task.quota.quota : []),
-  ];
+  // Live Keeper shape (verified 2026-12-12): observation windows may carry
+  // identity/reset only (key/label/unit/reset_at) while the remaining
+  // values live in task.quota.quota rows under the SAME key. Concatenating
+  // both sets made every such credential fail the strict incomplete-set
+  // rule below. Merge by key: a quota row fills an observation window that
+  // has no remaining fields; windows still lacking remaining after the
+  // merge keep the strict rejection (never fabricated, never unlimited).
+  const obsWindows = Array.isArray(observation?.windows) ? observation.windows : [];
+  const quotaRows = Array.isArray(task.quota?.quota) ? task.quota.quota : [];
+  const mergedWindows = obsWindows.map((w) => {
+    const k = str(w?.key);
+    const row = k ? quotaRows.find((r) => str(r?.key) === k) : undefined;
+    // Fill from the quota row when the observation window lacks remaining,
+    // and ALWAYS when the row carries exhaustion evidence: a row reporting
+    // limitReached must never be discarded behind a stale obs remaining.
+    return row && ((windowRemaining(w) === null && windowPercentRemaining(w) === null) || windowExhausted(row)) ? { ...w, ...row } : w;
+  });
+  const extraRows = quotaRows.filter((r) => { const k = str(r?.key); return !k || !obsWindows.some((o) => str(o?.key) === k); });
+  const windows = [...mergedWindows, ...extraRows];
   if (!windows.length) return null;
   const observedAt = str(observation?.observed_at ?? observation?.observedAt);
   const normWindows = windows.map((w, i) => normalizeWindow(w, i, "keeper"));
@@ -181,7 +200,9 @@ export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = fa
   const present = OPENCODE_GO_WINDOW_KEYS.filter((k) => payload[k] && typeof payload[k] === "object");
   if (!present.length) return null;
   const windows = present.map((k) => ({ key: k, ...payload[k] }));
-  const isExhausted = (w) => /exhaust|limit|exceed|block/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100);
+  // Explicit exhaustion statuses only: a bare /limit/ also matches
+  // "unlimited", which is the opposite of exhausted.
+  const isExhausted = (w) => /(exhaust|exceed|blocked|limit[_\s-]?reach|over[_\s-]?limit)/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100);
   const exhausted = windows.some(isExhausted);
   if (!exhausted && present.length < OPENCODE_GO_WINDOW_KEYS.length) return null;
   const percents = windows.map((w) => num(w.percent));
@@ -352,10 +373,14 @@ export async function fetchKeeperQuotaEvidence({ env = process.env, fetchImpl = 
     }
     const agg = aggregateQuotaEntries(normalizedList);
     const present = Object.keys(agg.evidence).length > 0;
-    const complete = present && normalizedList.length >= wanted.length;
+    // Completeness is COVERAGE of the requested indexes, not a count and
+    // not the tasks Keeper chose to return: duplicate/unexpected tasks
+    // cannot mask a requested credential with no quota evidence.
+    const covered = new Set(normalizedList.map((n) => n.entry.authIndex).filter(Boolean));
+    const complete = present && indexes.every((i) => covered.has(i));
     if (present && !complete) {
       for (const map of [agg.evidence, agg.byBillingPool, agg.byCredential]) for (const e of Object.values(map)) { if (e && typeof e === "object") { e.acquiredInThisOperation = false; e.reusableForRouting = false; e.stale = true; e.partialRefresh = true; } }
-      return { availability: "partial", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: `keeper quota refresh incomplete: ${normalizedList.length}/${wanted.length} credentials usable; evidence is diagnostics-only, not fresh authorization`, complete: false };
+      return { availability: "partial", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: `keeper quota refresh incomplete: ${covered.size}/${indexes.length} requested credentials covered (${tasks.length} tasks returned); evidence is diagnostics-only, not fresh authorization`, complete: false };
     }
     return { availability: present ? "present" : "unreachable", evidence: agg.evidence, byCredential: agg.byCredential, byBillingPool: agg.byBillingPool, reason: present ? null : "keeper quota tasks completed with no usable window set", complete: present };
   } catch (error) {
@@ -425,7 +450,7 @@ function envIdentity(env, authIndexes) {
   const indexes = authIndexes ? String(authIndexes) : String(env?.[KEEPER_QUOTA_INDEXES_ENV] ?? "");
   return [str(env?.[KEEPER_ENV.url]) ?? "", mode, credentialFingerprint(cred), indexes, credentialFingerprint(env?.[OPENCODE_GO_KEY_ENV])].join("|");
 }
-function envSignature(env, authIndexes = null) { return credentialFingerprint(envIdentity(env, authIndexes)); }
+function envSignature(env, authIndexes = null, usageUrl = undefined) { return credentialFingerprint(envIdentity(env, authIndexes) + "|" + str(usageUrl ?? OPENCODE_GO_USAGE_URL)); }
 function sanitizeStaleSnapshot(snapshot) {
   const clean = (v) => {
     if (Array.isArray(v)) return v.map(clean);
@@ -452,7 +477,7 @@ function readPersistedSnapshot(path, sig) {
 }
 export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = globalThis.fetch, authIndexes = null, timeoutMs, pollMs, maxPolls, usageUrl, ttlMs = QUOTA_SNAPSHOT_TTL_MS, now = Date.now(), refresh = true, deadlineMs = 20000, resolveImpl = null, snapshotPath = null } = {}) {
   const nowMs = typeof now === "number" ? now : Date.parse(now);
-  const sig = envSignature(env, authIndexes);
+  const sig = envSignature(env, authIndexes, usageUrl);
   const path = quotaSnapshotPath(env, snapshotPath);
   let cached = quotaSnapshotCache && quotaSnapshotCache.sig === sig ? quotaSnapshotCache : null;
   // Injected resolveImpl is a hermetic test seam: memory-only, never touches the shared file.

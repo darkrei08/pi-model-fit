@@ -178,3 +178,114 @@ test("GGA round2: partial Keeper refresh is diagnostics-only (availability parti
   assert.equal(r.evidence["openai-codex"].acquiredInThisOperation, false);
   assert.equal(quotaEntryFresh(r.evidence["openai-codex"], true), false);
 });
+
+test("W5-02 live shape: antigravity observation windows without remaining merge with quota rows by key", () => {
+  const task = {
+    authIndex: "idx-ag", status: "completed", refreshed_at: "2026-12-12T08:00:00Z",
+    observation: {
+      provider: "antigravity", status: "complete", freshness: "fresh",
+      observed_at: "2026-12-12T08:00:00Z", auth_index: "idx-ag",
+      windows: [{ key: "bucket.gemini-weekly", label: "Weekly", unit: "weekly", reset_at: "2026-12-19T08:00:00Z", reset_semantics: "absolute" }],
+    },
+    quota: {
+      subscription: { provider: "antigravity" },
+      quota: [{ key: "bucket.gemini-weekly", label: "Weekly", remainingFraction: 0.4, resetAt: "2026-12-19T08:00:00Z" }],
+    },
+  };
+  const n = normalizeKeeperQuotaTask(task, { acquiredInThisOperation: true });
+  assert.ok(n, "antigravity task must normalize from quota rows");
+  assert.equal(n.domain, "google-antigravity");
+  assert.equal(n.entry.remaining, 40);
+  assert.equal(n.entry.windows.length, 1);
+  assert.equal(n.entry.windows[0].remainingPercent, 40);
+});
+
+test("W5-02: window still lacking remaining after merge stays strictly rejected", () => {
+  const task = {
+    authIndex: "idx-x", status: "completed",
+    observation: { provider: "antigravity", status: "complete", windows: [{ key: "bucket.gemini-weekly", label: "Weekly", reset_at: "2026-12-19T08:00:00Z" }] },
+    quota: { subscription: { provider: "antigravity" }, quota: [] },
+  };
+  assert.equal(normalizeKeeperQuotaTask(task), null);
+});
+
+test("GGA: Keeper returning fewer tasks than requested indexes stays partial", async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).endsWith("/quota/refresh")) return { ok: true, status: 200, json: async () => ({ tasks: [{ authIndex: "a" }] }) };
+    return { ok: true, status: 200, json: async () => taskFor("a", 60) };
+  };
+  const env = { CPA_USAGE_KEEPER_URL: "http://k.invalid", CPA_USAGE_KEEPER_TOKEN: "t", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "a,b" };
+  const { fetchKeeperQuotaEvidence } = await import("./lib/quota-remaining.mjs");
+  const r = await fetchKeeperQuotaEvidence({ env, fetchImpl, pollMs: 0, maxPolls: 2 });
+  assert.equal(r.availability, "partial");
+  assert.equal(r.complete, false);
+});
+
+test("GGA: OpenCode Go status 'unlimited' is not exhaustion", async () => {
+  const { normalizeOpenCodeGoUsage } = await import("./lib/quota-remaining.mjs");
+  const n = normalizeOpenCodeGoUsage({ rolling: { percent: 10, status: "unlimited" }, weekly: { percent: 20, status: "active" }, monthly: { percent: 5, status: "active" } });
+  assert.ok(n);
+  assert.equal(n.exhausted, false);
+  const ex = normalizeOpenCodeGoUsage({ rolling: { percent: 10, status: "limit_reached" }, weekly: { percent: 20, status: "active" }, monthly: { percent: 5, status: "active" } });
+  assert.equal(ex.exhausted, true);
+});
+
+test("GGA: duplicate tasks cannot fake completeness coverage", async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).endsWith("/quota/refresh")) return { ok: true, status: 200, json: async () => ({ tasks: [{ authIndex: "a" }, { authIndex: "a" }] }) };
+    return { ok: true, status: 200, json: async () => taskFor("a", 60) };
+  };
+  const env = { CPA_USAGE_KEEPER_URL: "http://k.invalid", CPA_USAGE_KEEPER_TOKEN: "t", CPA_USAGE_KEEPER_QUOTA_AUTH_INDEXES: "a,b" };
+  const { fetchKeeperQuotaEvidence } = await import("./lib/quota-remaining.mjs");
+  const r = await fetchKeeperQuotaEvidence({ env, fetchImpl, pollMs: 0, maxPolls: 2 });
+  assert.equal(r.availability, "partial");
+  assert.equal(r.complete, false);
+});
+
+test("GGA: different OpenCode Go usageUrl never reuses the same snapshot signature", async () => {
+  resetQuotaEvidenceCacheForTests();
+  let calls = 0;
+  const resolveImpl = async () => { calls += 1; return { evidence: { "opencode-go": { remaining: 10, windows: [] } }, sources: {} }; };
+  await getQuotaEvidenceSnapshot({ env: {}, resolveImpl, usageUrl: "https://example.invalid/usage-a", now: 1000, ttlMs: 999999 });
+  await getQuotaEvidenceSnapshot({ env: {}, resolveImpl, usageUrl: "https://example.invalid/usage-b", now: 2000, ttlMs: 999999 });
+  assert.equal(calls, 2);
+});
+
+test("GGA: remainingFraction 0 window is exhausted, pool not selectable", () => {
+  const task = {
+    authIndex: "idx-zero", status: "completed",
+    observation: { provider: "antigravity", status: "complete", freshness: "fresh", observed_at: "2026-12-12T08:00:00Z", auth_index: "idx-zero",
+      windows: [{ key: "bucket.gemini-weekly", label: "Weekly", reset_at: "2026-12-19T08:00:00Z" }] },
+    quota: { subscription: { provider: "antigravity" },
+      quota: [{ key: "bucket.gemini-weekly", label: "Weekly", remainingFraction: 0, resetAt: "2026-12-19T08:00:00Z" }] },
+  };
+  const n = normalizeKeeperQuotaTask(task, { acquiredInThisOperation: true });
+  assert.ok(n);
+  assert.equal(n.entry.exhausted, true);
+  assert.equal(n.entry.remaining, 0);
+});
+
+test("GGA: quota-row exhaustion wins over observation remaining in merge-by-key", () => {
+  const task = {
+    authIndex: "idx-m", status: "completed",
+    observation: { provider: "codex", status: "complete", freshness: "fresh", observed_at: "2026-12-12T08:00:00Z", auth_index: "idx-m",
+      windows: [{ key: "w1", remainingFraction: 0.8, reset_at: "2026-12-19T08:00:00Z" }] },
+    quota: { subscription: { provider: "codex" },
+      quota: [{ key: "w1", remainingFraction: 0.8, limitReached: true, resetAt: "2026-12-19T08:00:00Z" }] },
+  };
+  const n = normalizeKeeperQuotaTask(task, { acquiredInThisOperation: true });
+  assert.ok(n);
+  assert.equal(n.entry.exhausted, true);
+});
+
+test("GGA: contradictory window fields resolve to exhausted (percent=100 beats remaining>0)", () => {
+  const task = {
+    authIndex: "idx-c", status: "completed",
+    observation: { provider: "codex", status: "complete", windows: [{ key: "w1", remaining: 5, percent: 100, reset_at: "2026-12-19T08:00:00Z" }] },
+    quota: { subscription: { provider: "codex" }, quota: [] },
+  };
+  const n = normalizeKeeperQuotaTask(task, { acquiredInThisOperation: true });
+  assert.ok(n);
+  assert.equal(n.entry.windows[0].exhausted, true);
+  assert.equal(n.entry.exhausted, true);
+});
