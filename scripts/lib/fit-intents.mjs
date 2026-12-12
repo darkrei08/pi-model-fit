@@ -231,7 +231,7 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
         // keeps the quota-evidence name and the provenance fallback below.
         // No billing input (matrix rows carry none), so a missing entry
         // stays unknown here, never the selector's api-billing pass.
-        return quotaVerdict({ row, domain, billing: undefined, quotaEvidenceByDomain: map, quotaFreshThisOperation, quotaByBillingPool: quotaByBillingPool ?? ctx?.quotaByBillingPool ?? undefined, quotaReservations: quotaReservations ?? ctx?.quotaReservations ?? undefined });
+        return quotaVerdict({ row, domain, billing: undefined, quotaEvidenceByDomain: map, quotaFreshThisOperation, quotaByBillingPool: quotaByBillingPool ?? ctx?.quotaByBillingPool ?? undefined, quotaReservations: quotaReservations !== undefined ? quotaReservations : ctx?.quotaReservations });
       }
       // cache-policy.mjs: quota evidence is reusable for routing only when
       // freshly acquired in this operation. Stale/absent => unknown, never pass.
@@ -283,7 +283,7 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     contextWindows: contextWindows ?? {},
     quotaEvidenceByDomain: quotaEvidenceByDomain ?? null,
     quotaByBillingPool: quotaByBillingPool ?? null,
-    quotaReservations: quotaReservations ?? null,
+    quotaReservations,
   };
   // Caller may also fold plans/contextWindows/quotaEvidenceByDomain into a ctx-shaped provenance arg; explicit params win.
   if (provenance && typeof provenance === "object") {
@@ -292,10 +292,10 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (benchmarks === undefined && provenance.benchmarks) ctx.benchmarks = provenance.benchmarks;
     if (quotaEvidenceByDomain === undefined && (provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence)) ctx.quotaEvidenceByDomain = provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence;
     if (quotaByBillingPool === undefined && provenance.quotaByBillingPool) ctx.quotaByBillingPool = provenance.quotaByBillingPool;
-    if (quotaReservations === undefined && provenance.quotaReservations) ctx.quotaReservations = provenance.quotaReservations;
+    if (quotaReservations === undefined && Object.hasOwn(provenance, "quotaReservations")) ctx.quotaReservations = provenance.quotaReservations;
   }
   const freshness = resolveFreshness(provenance, now);
-  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations ?? undefined)];
+  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations)];
   const pinByRole = pinMap(pins);
 
   const wanted = role != null ? rows.filter((r) => r.role === role || r.role === `alias:${role}`) : rows;

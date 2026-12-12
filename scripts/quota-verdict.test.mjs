@@ -169,12 +169,6 @@ test("#226 differential: opaque + malformed reservation container is unknown, ne
     assert.equal(r.canonical, "unknown");
     assert.equal(r.fit, "unknown");
   }
-  // null is an explicitly supplied (not omitted) container at the canonical
-  // boundary: only undefined means "no reservations supplied". fit-intents
-  // normalizes null to undefined upstream (?? operator), so null is pinned
-  // at the canonical boundary only.
-  const nulled = quotaVerdict({ row: row(), domain: "opencode-go", billing: "subscription", quotaEvidenceByDomain: { "opencode-go": OPAQUE_WINDOWS }, quotaFreshThisOperation: false, quotaReservations: null });
-  assert.equal(nulled.status, "unknown");
   // Malformed containers are likewise never absent on the remaining>0 path.
   const positive = bothStatus({ entry: FRESH_ENTRY, quotaReservations: "held:5" });
   assert.equal(positive.canonical, "unknown");
@@ -198,6 +192,56 @@ test("#226 differential: opaque + byPool reservations use only this pool's entry
   const missing = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-a" }, quotaByBillingPool: { "pool-a": poolEntry }, quotaReservations: { byPool: { "pool-b": { heldPct: 0, activeAgents: 1 } } } });
   assert.equal(missing.canonical, "unknown");
   assert.equal(missing.fit, "unknown");
+});
+
+test("#226 differential: explicit null reservation container is unknown in both, remaining>0 and opaque (parity pin)", () => {
+  // Parity pin (B1): only undefined means "no reservations supplied" at the
+  // canonical boundary, and fit-intents must preserve an explicit null
+  // through its param, ctx, and provenance paths instead of erasing it to
+  // undefined via ??.
+  for (const entry of [FRESH_ENTRY, OPAQUE_WINDOWS]) {
+    const r = bothStatus({ entry, quotaReservations: null });
+    assert.equal(r.canonical, "unknown");
+    assert.equal(r.fit, "unknown");
+  }
+  const viaProvenance = explainFit({ rows: [row()], intent: "fast-routine", pins: {}, provenance: { ...FRESH, quotaReservations: null }, plans: {}, quotaEvidenceByDomain: { "opencode-go": FRESH_ENTRY } });
+  assert.equal(viaProvenance.candidates[0].gates.find((g) => g.gate === "quota-evidence").status, "unknown");
+});
+
+test("#226 differential: JSON round-tripped Infinity heldPct becomes null and is unverified unknown in both", () => {
+  const roundTripped = JSON.parse(JSON.stringify({ heldPct: Infinity, activeAgents: 1 }));
+  assert.equal(roundTripped.heldPct, null);
+  for (const entry of [FRESH_ENTRY, OPAQUE_WINDOWS]) {
+    const r = bothStatus({ entry, quotaReservations: roundTripped });
+    assert.equal(r.canonical, "unknown");
+    assert.equal(r.fit, "unknown");
+  }
+});
+
+test("#226 differential: malformed byPool (string, array, null) is unknown in both", () => {
+  for (const byPool of ["pool-a", [{ heldPct: 0, activeAgents: 1 }], null]) {
+    for (const entry of [FRESH_ENTRY, OPAQUE_WINDOWS]) {
+      const r = bothStatus({ entry, quotaReservations: { byPool } });
+      assert.equal(r.canonical, "unknown");
+      assert.equal(r.fit, "unknown");
+    }
+  }
+});
+
+test("#226 differential: malformed per-pool entry (string, array, null) is unknown in both", () => {
+  for (const bad of ["held", [{ heldPct: 0, activeAgents: 1 }], null]) {
+    for (const base of [FRESH_ENTRY, OPAQUE_WINDOWS]) {
+      const r = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-a" }, quotaByBillingPool: { "pool-a": { ...base, domain: "opencode-go" } }, quotaReservations: { byPool: { "pool-a": bad } } });
+      assert.equal(r.canonical, "unknown");
+      assert.equal(r.fit, "unknown");
+    }
+  }
+});
+
+test("#226 differential: {} reservations on a remaining>0 percent-window entry is unknown in both", () => {
+  const r = bothStatus({ entry: FRESH_ENTRY, quotaReservations: {} });
+  assert.equal(r.canonical, "unknown");
+  assert.equal(r.fit, "unknown");
 });
 
 test("#226 differential: explicit exhaustion keeps precedence over opaque+reservations (fail in both)", () => {
