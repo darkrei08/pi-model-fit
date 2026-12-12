@@ -21,7 +21,8 @@
 // as the `pins` argument (role -> route) built by the caller from those
 // existing authorities, and this module never writes and never emits a route
 // that is not present in `rows`.
-import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
+import { assessFreshness } from "./cache-policy.mjs";
+import { quotaVerdict } from "./quota-verdict.mjs";
 import { readPolicy } from "../context-policy.mjs";
 
 // Long-context threshold: `preferredOperationalTokens` from
@@ -217,28 +218,20 @@ export const INTENTS = {
 // quotaEntryFresh owns the rule): explicit exhaustion fails even when stale,
 // fresh remaining>0 passes, stale/opaque/absent never passes. Without a
 // supplied map the legacy provenance-freshness verdict applies unchanged.
-function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperation = false, quotaByBillingPool = undefined) {
+function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperation = false, quotaByBillingPool = undefined, quotaReservations = undefined) {
   return {
     name: "quota-evidence",
     check(row, ctx) {
       const map = quotaEvidenceByDomain ?? ctx?.quotaEvidenceByDomain ?? null;
-      const poolMap = quotaByBillingPool ?? ctx?.quotaByBillingPool ?? null;
       if (map != null && typeof map === "object") {
         const domain = row?.domain ?? (String(row?.route ?? "").includes("/") ? String(row.route).split("/")[0] : null);
-        // Wave-3 A/D + GGA defect 4: a row naming its billing pool is judged
-        // ONLY on that pool when per-pool evidence is supplied (selector
-        // parity); other-pool quota never authorizes this route.
-        const poolId = row?.billingPool ?? row?.billing_pool ?? null;
-        if (poolId && poolMap && typeof poolMap === "object") {
-          const pEntry = poolEntryFor(poolMap, poolId, domain);
-          if (!pEntry || typeof pEntry !== "object") return unknown(`no quota evidence for billingPool=${poolId} domain=${domain ?? "unknown"}; pool quota unknown, domain evidence from other pools never authorizes this route`);
-          if (pEntry.domain && domain && pEntry.domain !== domain) return unknown(`no quota evidence for billingPool=${poolId} domain=${domain}; pool evidence domain=${pEntry.domain} does not match route domain`);
-          return judgeQuotaEntry(pEntry, `billingPool=${poolId} domain=${domain ?? "unknown"}`, quotaFreshThisOperation);
-        }
-        const entry = domain != null ? map[domain] : undefined;
-        if (entry?.multiPool === true && !poolId && entry.exhausted !== true && entry.remaining !== 0) return unknown(`quota on domain=${domain} spans multiple billing pools; pool the gateway selects is unproven, other-pool quota never authorizes this route`);
-        if (!entry || typeof entry !== "object") return unknown(`no quota evidence for domain=${domain ?? "unknown"} (no entry emitted by its source); quota unknown`);
-        return judgeQuotaEntry(entry, `domain=${domain ?? "unknown"}`, quotaFreshThisOperation);
+        // Compatibility Adapter (#210): eligibility is the canonical
+        // quota-verdict rule (pool/domain identity, exhaustion, freshness,
+        // reservation ceiling) shared with selector gate 7 — this gate only
+        // keeps the quota-evidence name and the provenance fallback below.
+        // No billing input (matrix rows carry none), so a missing entry
+        // stays unknown here, never the selector's api-billing pass.
+        return quotaVerdict({ row, domain, billing: undefined, quotaEvidenceByDomain: map, quotaFreshThisOperation, quotaByBillingPool: quotaByBillingPool ?? ctx?.quotaByBillingPool ?? undefined, quotaReservations: quotaReservations ?? ctx?.quotaReservations ?? undefined });
       }
       // cache-policy.mjs: quota evidence is reusable for routing only when
       // freshly acquired in this operation. Stale/absent => unknown, never pass.
@@ -247,26 +240,6 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
         : unknown(`stale/absent quota evidence (reusableForRouting=${freshness?.reusableForRouting === false ? "false" : "absent"}, state=${freshness?.state ?? "unknown"}${freshness?.reason ? `, reason=${freshness.reason}` : ""})`);
     },
   };
-}
-
-// Shared quota verdict for one resolved entry (domain or billing-pool),
-// mirroring selector gate 7 without forking freshness (GGA defect 4).
-
-function poolEntryFor(map, poolId, domain) {
-  if (!map || typeof map !== "object") return undefined;
-  if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
-  return map[poolId];
-}
-function judgeQuotaEntry(entry, where, quotaFreshThisOperation) {
-  const remaining = entry.remaining;
-  const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
-  if (entry.exhausted === true || (hasRemaining && remaining === 0)) return fail(`quota-exhausted (remaining=${hasRemaining ? remaining : "exhausted=true"}, ${where}): explicit exhaustion closes this route`);
-  const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
-  if (hasRemaining && remaining > 0) return fresh ? pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`) : unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
-  if (hasRemaining) return unknown(`quota remaining=${remaining} on ${where} is not a usable headroom value; quota unknown`);
-  // W5 E: opaque without authoritative admission evidence never passes on freshness alone.
-  if (entry.entitlementVerified === true || entry.admissionVerified === true) return fresh ? pass(`quota on ${where} opaque with explicit authoritative admission evidence, fresh for this operation`) : unknown(`quota on ${where} opaque with admission evidence but evidence is stale; quota unknown`);
-  return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
 }
 
 function resolveFreshness(provenance, now) {
@@ -301,7 +274,7 @@ function eligibilityOf(row, ctx) {
   };
 }
 
-export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, quotaEvidenceByDomain = undefined, quotaByBillingPool = undefined, quotaFreshThisOperation = false, now = undefined } = {}) {
+export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, quotaEvidenceByDomain = undefined, quotaByBillingPool = undefined, quotaReservations = undefined, quotaFreshThisOperation = false, now = undefined } = {}) {
   const spec = INTENTS[intent];
   if (!spec) throw new Error(`unknown intent: ${intent} (expected one of: ${Object.keys(INTENTS).join(", ")})`);
   const ctx = {
@@ -310,6 +283,7 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     contextWindows: contextWindows ?? {},
     quotaEvidenceByDomain: quotaEvidenceByDomain ?? null,
     quotaByBillingPool: quotaByBillingPool ?? null,
+    quotaReservations: quotaReservations ?? null,
   };
   // Caller may also fold plans/contextWindows/quotaEvidenceByDomain into a ctx-shaped provenance arg; explicit params win.
   if (provenance && typeof provenance === "object") {
@@ -318,9 +292,10 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (benchmarks === undefined && provenance.benchmarks) ctx.benchmarks = provenance.benchmarks;
     if (quotaEvidenceByDomain === undefined && (provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence)) ctx.quotaEvidenceByDomain = provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence;
     if (quotaByBillingPool === undefined && provenance.quotaByBillingPool) ctx.quotaByBillingPool = provenance.quotaByBillingPool;
+    if (quotaReservations === undefined && provenance.quotaReservations) ctx.quotaReservations = provenance.quotaReservations;
   }
   const freshness = resolveFreshness(provenance, now);
-  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined)];
+  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations ?? undefined)];
   const pinByRole = pinMap(pins);
 
   const wanted = role != null ? rows.filter((r) => r.role === role || r.role === `alias:${role}`) : rows;
