@@ -19,7 +19,7 @@ Exports: 8 (`LIVE_AVAILABILITY_TTL_MS`, `CACHE_CLASSES`,
 `INVALIDATION_REASONS`, `classifyCacheClass`, `ttlForClass`,
 `assessFreshness`, `assessCacheFreshness` alias, `quotaEntryFresh`).
 
-Production callers: 3 of 8 exports have any.
+Production callers: 2 of 8 exports have code callers (assessFreshness, quotaEntryFresh); a third (LIVE_AVAILABILITY_TTL_MS) appears only in a comment.
 
 | Export | Prod files (refs) | Test files (refs) |
 | --- | --- | --- |

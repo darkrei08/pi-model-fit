@@ -49,7 +49,7 @@ the test citing this ADR.
    - `pi-model-fit@0.4.5` has no `dist.attestations`. RELEASE_NOTES v0.4.5
      records that npm rejected provenance at v0.4.4 "because the GitHub
      source repository is private". The repository is public now
-     (`visibility: public`), and every version from 0.4.17 on attests, so
+     (`visibility: public`), and every checked version from 0.4.17 on attests, so
      the 0.4.5 gap is explained by that earlier private-repo state, not by
      a missing flag on the current setup.
 5. Release ownership constraint (CONTRIBUTING.md): maintainers own

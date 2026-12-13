@@ -1,6 +1,6 @@
 # 0010 - Keeper events pagination: cursor walk to the record limit, truncation surfaced (#202)
 
-Status: accepted, implemented on the ticket worktree branch (not yet merged).
+Status: accepted, delivered via PR #239 (merged to dev).
 
 ## Context
 

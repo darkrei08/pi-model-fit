@@ -1,6 +1,6 @@
 # 0009 - AgentSession lifecycle harness (CP-R05, #223)
 
-Status: accepted, delivered on the CP-R05 worktree branch (not yet merged).
+Status: accepted, delivered via PR #238 (merged to dev).
 
 ## Context
 
