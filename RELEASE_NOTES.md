@@ -1,3 +1,25 @@
+# v0.7.1
+
+Release data: 2026-12-13 (UTC). Correctness release from Wayfinder #199: quota verdict/snapshot fixes, Keeper pagination, verified compaction-runtime harnesses. Patch release: zero `feat:` commits since v0.7.0; every user-visible change is a defect fix.
+
+## Contents
+
+- Opaque quota admission (#226): opaque routes require supplied reservation evidence; malformed/null/empty reservations fail closed to UNKNOWN on both `fit select` and `fit explain` (CLI parity completed in #232).
+- Quota snapshot contract (SYS-02 #220, residuals #234, sweep #244): completion-stamped ordering, superseded-writer adoption with caller-TTL recheck, deferred cache publish, opt-in dead-owner lock reclaim; post-merge sweep found and fixed the CLI wiring that had kept persistence memory-only (snapshot file now actually written by the default CLI path, covered by a handler-level integration test).
+- Keeper events pagination (#202): cursor walk to the existing record limit (default 500, cap 5000) with loud `truncated` + upstream total + reason in audit JSON; previously the first 100-row page was reported as complete (0.64% of a 7d range).
+- Compaction runtime verification (CP-R02 #212, CP-R03 #213, CP-R04 #222, CP-R05 #223): harnesses driving real installed Pi 1.10.0 classes — trigger math, wire budgets across two serializers, AgentSession lifecycle (exactly-once, resume/fork, model switch, failure/abort injection, disposal order). Upstream defects pinned invertibly and filed: pi#13067, pi#13070, cliproxyapi#62.
+- Quota-move extraction (#221): transaction moved verbatim to `scripts/lib/quota-move.mjs` with characterization tests; zero behavior change. Module splits for quota-remaining/cache-policy deferred with measured audits (ADR-0011/0012).
+- Release process (#203, #204): provenance decision recorded (ADR-0014 — trusted publishing attests; no `--provenance` flag), RELEASE_NOTES continuity restored for v0.5.0/v0.6.0, and a pinned CI runtime-compatibility gate (mandatory mode, PRs to dev).
+- Context-policy drift preview (ADR-0013): 8 GPT routes previewed (changes=8, invalid=0); `--apply` deferred to operator decision. No settings were changed by this release.
+
+## Verified
+
+- `npm test`: 667 tests, 666 pass, 1 skipped (CONTRACT-BLOCKED, upstream cliproxyapi#62), 0 fail.
+- Mandatory runtime gate on this candidate: pinned harness set 39 pass / 1 skip (same CONTRACT-BLOCKED), exit 0; empty-runtime mandatory run fails as designed.
+- `npm run package:check`: passed. Publish workflow gate logic simulated (tag==version, skip-if-published) against the live registry.
+- GGA review passed on each merged change of the #199 campaign.
+- NOT RUN in this release: actual publish (the `v0.7.1` tag triggers it), live Keeper walk, live 128k gateway admission, real pi-high-availability.
+
 # v0.7.0
 
 Release data: 2026-12-12 (UTC). CMIAR Wave 5: quota snapshot correctness, reservation policy, live Keeper activation.
