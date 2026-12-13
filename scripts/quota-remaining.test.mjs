@@ -599,7 +599,7 @@ test("fit select --apply: restored primary executes the return write-back (#19 C
     const { mkdirSync } = await import("node:fs");
     mkdirSync(join(dir, "reports"), { recursive: true });
     writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
-    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage", billingPool: "workspace:ws-test", billingPoolId: "workspace:ws-test", identityVerified: true }, ...freshCodex };
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
@@ -625,7 +625,7 @@ test("fit select --apply: restored primary without decision records never return
     const modelsPath = join(dir, "models.json");
     const before = `${JSON.stringify({ "gentle-ai-worker": { model: "openai-codex/gpt-x" } }, null, 2)}\n`;
     writeFileSync(modelsPath, before);
-    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage", billingPool: "workspace:ws-test", billingPoolId: "workspace:ws-test", identityVerified: true }, ...freshCodex };
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
@@ -655,7 +655,7 @@ test("fit select --apply: three recorded alternations block the return (hysteres
       sw("2026-12-08T00:00:00.000Z", "return", "openai-codex/gpt-x", "cliproxyapi/go/deepseek-v4.1-flash"),
       sw("2026-12-09T00:00:00.000Z", "move", "cliproxyapi/go/deepseek-v4.1-flash", "openai-codex/gpt-x"),
     ].join("\n") + "\n");
-    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage", billingPool: "workspace:ws-test", billingPoolId: "workspace:ws-test", identityVerified: true }, ...freshCodex };
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
@@ -773,7 +773,7 @@ test("fit select --apply: return targets the last move record's from-route even 
     const { mkdirSync } = await import("node:fs");
     mkdirSync(join(dir, "reports"), { recursive: true });
     writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
-    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage", billingPool: "workspace:ws-test", billingPoolId: "workspace:ws-test", identityVerified: true }, ...freshCodex };
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
@@ -798,7 +798,7 @@ test("fit select --apply: recovery is blocked when the former primary fails anot
     const { mkdirSync } = await import("node:fs");
     mkdirSync(join(dir, "reports"), { recursive: true });
     writeFileSync(recordsPath, `${JSON.stringify({ recordedAt: "2026-12-09T00:00:00.000Z", date: "2026-12-09", action: "move", role: "developer", family: "opencode-go", from: "cliproxyapi/go/deepseek-v4.1-flash", to: "openai-codex/gpt-x" })}\n`);
-    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage" }, ...freshCodex };
+    const restored = { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "opencode-go-usage", billingPool: "workspace:ws-test", billingPoolId: "workspace:ws-test", identityVerified: true }, ...freshCodex };
     const c = collector();
     const code = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true, apply: true,
@@ -909,7 +909,8 @@ test("fit select wires the remaining adapter: fake go fetch feeds quota gate, ab
     assert.equal(code1, 0);
     const p1 = JSON.parse(c1.out.join(""));
     assert.equal(p1.quotaEvidenceByDomain["opencode-go"].remaining, 80);
-    assert.equal(p1.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "pass");
+    assert.equal(p1.quotaEvidenceByDomain["opencode-go"].billingPoolId, null);
+    assert.equal(p1.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
     const c2 = collector();
     const code2 = await runCommand({
       command: fitSelect(), args: ["--role", "developer"], json: true,
@@ -927,7 +928,7 @@ test("#244-4 fit select handler: deps-injected unmarked evidence defaults quotaF
   try {
     const run = async (deps) => {
       const c = collector();
-      const code = await runCommand({ command: fitSelect(), args: ["--role", "developer"], json: true, deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { "opencode-go": { remaining: 40 } }, ...deps }) } });
+      const code = await runCommand({ command: fitSelect(), args: ["--role", "developer"], json: true, deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { "opencode-go": { remaining: 40, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } }, ...deps }) } });
       assert.equal(code, 0);
       return JSON.parse(c.out.join("")).candidates[0].gates.find((g) => g.gate === "quota-policy").status;
     };

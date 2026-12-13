@@ -386,7 +386,7 @@ test("#244-4 fit explain handler: deps-injected unmarked evidence defaults quota
   const execImpl = () => ({ stdout: JSON.stringify({ capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] }) });
   const quotaGate = async (deps) => {
     const c = collector();
-    const code = await runCommand({ command: byName("fit explain"), args: ["--intent", "fast-routine", "--role", "developer"], json: true, deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, quotaEvidenceByDomain: { "opencode-go": { remaining: 40 } }, ...deps } });
+    const code = await runCommand({ command: byName("fit explain"), args: ["--intent", "fast-routine", "--role", "developer"], json: true, deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, quotaEvidenceByDomain: { "opencode-go": { remaining: 40, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } }, ...deps } });
     assert.equal(code, 0);
     return JSON.parse(c.out.join("")).candidates[0].gates.find((g) => g.gate === "quota-evidence");
   };

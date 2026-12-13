@@ -728,6 +728,11 @@ function mapQuotaEvidence(doc, deps) {
     if (typeof source.remaining === "number" && Number.isFinite(source.remaining)) target.remaining = source.remaining;
     if (typeof source.exhausted === "boolean") target.exhausted = source.exhausted;
     if (source.costEquivUsd !== undefined) target.costEquivUsd = source.costEquivUsd;
+    // #252: billing-pool identity fields pass through only when literally
+    // emitted (strict identityVerified===true, string billingPoolId).
+    if (typeof source.billingPoolId === "string" && source.billingPoolId) target.billingPoolId = source.billingPoolId;
+    if (typeof source.billingPool === "string" && source.billingPool) target.billingPool = source.billingPool;
+    if (source.identityVerified === true) target.identityVerified = true;
   };
   for (const [domain, entry] of Object.entries(doc?.domains ?? {})) {
     const mapped = { source: "quota-command-same-operation", capturedAt: entry?.capturedAt ?? doc?.capturedAt ?? null };

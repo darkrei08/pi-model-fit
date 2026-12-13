@@ -137,7 +137,7 @@ test("quota gate C3: supplied remaining evidence mirrors selector gate 7 fail-cl
   // Explicit exhaustion fails even on stale evidence (selector gate 7 order).
   assert.equal(gate(withEvidence({ remaining: 0, reusableForRouting: false }), "quota-evidence").status, "fail");
   assert.equal(gate(withEvidence({ remaining: 40, reusableForRouting: false }), "quota-evidence").status, "unknown");
-  assert.equal(gate(withEvidence({ remaining: 40, acquiredInThisOperation: true }), "quota-evidence").status, "pass");
+  assert.equal(gate(withEvidence({ remaining: 40, acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true }), "quota-evidence").status, "pass");
   // No entry for the domain when a map was supplied: unknown, never pass.
   const noEntry = explainOne(row(), "fast-routine", { quotaEvidenceByDomain: {} });
   assert.equal(gate(noEntry, "quota-evidence").status, "unknown");

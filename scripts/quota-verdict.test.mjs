@@ -51,7 +51,7 @@ function bothStatus({ entry, rowOver = {}, quotaByBillingPool, quotaReservations
   return { canonical: canonical.status, fit: fit.status, canonicalEvidence: canonical.evidence, fitEvidence: fit.evidence };
 }
 
-const FRESH_ENTRY = { remaining: 40, unit: "percent", windows: [{ key: "5h", remainingPercent: 60 }], acquiredInThisOperation: true };
+const FRESH_ENTRY = { remaining: 40, unit: "percent", windows: [{ key: "5h", remainingPercent: 60 }], acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true };
 
 test("#210 differential: fresh positive quota passes both, with and without granted reservations", () => {
   const plain = bothStatus({ entry: FRESH_ENTRY });
@@ -256,6 +256,29 @@ test("#226: opaque admission evidence stale stays unknown even with granting res
   const r = bothStatus({ entry: stale, quotaReservations: { heldPct: 0, activeAgents: 1 } });
   assert.equal(r.canonical, "unknown");
   assert.equal(r.fit, "unknown");
+});
+
+test("#252 gate: opencode-go fresh positive quota with unverified/absent pool identity is unknown in both, exhausted still fails", () => {
+  const unverified = { ...FRESH_ENTRY, billingPool: "opencode-go:unresolved:abcd1234", billingPoolId: null, identityVerified: false };
+  const r1 = bothStatus({ entry: unverified });
+  assert.equal(r1.canonical, "unknown");
+  assert.equal(r1.fit, "unknown");
+  assert.match(r1.canonicalEvidence, /billing-pool identity is unverified/);
+  const { billingPoolId, identityVerified, billingPool, ...absent } = FRESH_ENTRY;
+  const r2 = bothStatus({ entry: absent });
+  assert.equal(r2.canonical, "unknown");
+  assert.equal(r2.fit, "unknown");
+  const exhausted = { ...unverified, remaining: 0, exhausted: true };
+  const r3 = bothStatus({ entry: exhausted });
+  assert.equal(r3.canonical, "fail");
+  assert.equal(r3.fit, "fail");
+  // Verified identity but named pool does not match the entry pool.
+  const mismatch = bothStatus({ entry: FRESH_ENTRY, rowOver: { billingPool: "pool-b" }, quotaByBillingPool: { "pool-b": { ...FRESH_ENTRY } } });
+  assert.equal(mismatch.canonical, "unknown");
+  assert.equal(mismatch.fit, "unknown");
+  // Other domains keep legacy fresh-positive pass without identity fields.
+  const other = quotaVerdict({ row: row({ domain: "openai-codex" }), domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { remaining: 40, acquiredInThisOperation: true } }, quotaFreshThisOperation: false });
+  assert.equal(other.status, "pass");
 });
 
 test("review #266: api-billing no-entry path honors supplied reservations (explicit invalid is unknown, never pass)", () => {
