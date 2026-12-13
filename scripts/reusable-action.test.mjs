@@ -27,10 +27,13 @@ test("documents checking out the repository before using the action", () => {
   assert.match(readme, /uses: darkrei08\/pi-model-fit@main/);
 });
 
-test("publish workflow uses the reusable action for its existing checks", () => {
-  assert.match(workflow, /uses: \.\//);
-  assert.doesNotMatch(workflow, /uses: actions\/setup-node@v4/);
-  assert.doesNotMatch(workflow, /npm install --global npm@11\.5\.1/);
-  assert.doesNotMatch(workflow, /run: npm run package:check/);
-  assert.doesNotMatch(workflow, /run: npm test/);
+// #269: publish.yml no longer delegates to the reusable composite action;
+// it inlines setup-node, the npm>=11.15 pin, and package:check + npm test
+// at the peeled tag commit. The composite action itself stays for external
+// consumers (tests 1-2 above). See publish-workflow.test.mjs.
+test("publish workflow inlines its checks under the staged-aware contract (#269)", () => {
+  assert.doesNotMatch(workflow, /uses: \.\//);
+  assert.match(workflow, /uses: actions\/setup-node@v4/);
+  assert.match(workflow, /npm install --global "npm@\^11\.15\.0"/);
+  assert.match(workflow, /Run package checks and tests at peeled commit[\s\S]*?npm run package:check[\s\S]*?npm test/);
 });

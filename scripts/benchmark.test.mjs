@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -117,6 +117,17 @@ test("renders a credentials-free SkillOpt command and memory directive", () => {
   assert.match(directive, /model-fit evidence directive/i);
   assert.match(directive, /entitlement UNKNOWN/);
   assert.doesNotMatch(directive, /token|Bearer|secret/i);
+});
+
+test("benchmark taxonomy doc pins grades, nine families, gaps, and NOT RUN scope", () => {
+  const doc = readFileSync(new URL("../references/research/2026-12-13-benchmark-taxonomy.md", import.meta.url), "utf8");
+  assert.match(doc, /Benchmark claims vary by model version, effort, prompt, route, tools, context, contamination and sample size; naive ranking misleads routing\./);
+  for (const grade of ["Grade A", "Grade B", "Grade U"]) assert.ok(doc.includes(grade), `missing ${grade}`);
+  for (const family of ["navigation", "small fixes", "debugging", "architecture", "review", "tests", "docs", "retrieval", "long-context"]) assert.ok(doc.includes(family), `missing family ${family}`);
+  assert.ok((doc.match(/\| GAP \|/g) ?? []).length >= 3, "expected explicit GAP rows in the taxonomy");
+  assert.match(doc, /NOT RUN/);
+  assert.match(doc, /Routing-relevant conclusions/);
+  assert.match(doc, /no raw-score ranking/i);
 });
 
 console.log("model benchmark, history, and SkillOpt seams passed");

@@ -53,7 +53,7 @@ export const TELEMETRY_SOURCES = [
     transport: "http",
     envVars: [KEEPER_ENV.url, KEEPER_ENV.token],
     integrated: true,
-    fields: ["provider", "model", "reasoning_effort", "timestamp", "ttft_ms", "latency_ms", "input_tokens", "output_tokens", "cache_read_tokens", "cache_creation_tokens", "total_tokens", "cost_usd", "cost_available", "failed", "status_code"],
+    fields: ["provider", "model", "reasoning_effort", "reasoning_effort_sent", "reasoning_tokens", "request_id", "session_id", "trace_id", "is_compaction", "timestamp", "ttft_ms", "latency_ms", "input_tokens", "output_tokens", "cache_read_tokens", "cache_creation_tokens", "total_tokens", "cost_usd", "cost_available", "failed", "status_code"],
   },
   {
     id: "cliproxyapi-gateway",
@@ -174,6 +174,19 @@ export function normalizeObservation(raw, { source } = {}) {
   else if (num(raw.status_code) !== null && raw.status_code >= 400) error = `status_code=${raw.status_code}`;
 
   const costValue = firstNum(cost.total, usage.cost_usd, raw.cost_usd);
+  // Correlation / sent-effort fields (#253 OI-07): each maps ONLY from a
+  // field a source literally emits per repo evidence. Keeper
+  // reasoning_effort_sent is the per-request post-clamp sent level
+  // (sent1 patch, references/sent-effort-observations.json perRequest);
+  // Pi thinkingLevel stays `effort` (requested, pre-clamp) and never
+  // becomes sentEffort. Reasoning-token counts are consequences, never
+  // an effort level. Ids are exact join keys only; no fuzzy composite.
+  const sentEffort = source === "cpa-usage-keeper" ? firstStr(raw.reasoning_effort_sent) : null;
+  const reasoningTokens = firstNum(usage.reasoning, raw.reasoning_tokens, usage.reasoning?.output_tokens);
+  const requestId = firstStr(raw.request_id);
+  const sessionId = firstStr(raw.session_id, raw.session?.id);
+  const traceId = firstStr(raw.trace_id);
+  const isCompaction = typeof raw.is_compaction === "boolean" ? raw.is_compaction : null;
   const providerAccountedTokens = firstNum(usage.totalTokens, usage.total_tokens, raw.total_tokens);
   const providerAccounted = {};
   if (providerAccountedTokens !== null) providerAccounted.tokens = providerAccountedTokens;
@@ -201,14 +214,51 @@ export function normalizeObservation(raw, { source } = {}) {
     error,
     providerAccounted: Object.keys(providerAccounted).length ? providerAccounted : null,
     pricingBasis,
+    sentEffort,
+    reasoningTokens,
+    requestId,
+    sessionId,
+    traceId,
+    isCompaction,
     missingFields: [],
   };
   observation.missingFields = [
     "provider", "model", "effort", "role", "timestamp", "ttftMs", "outputTps",
     "durationMs", "inputUncached", "outputTokens", "cacheRead", "cacheWrite",
-    "retries", "providerAccounted", "pricingBasis",
+    "retries", "providerAccounted", "pricingBasis", "sentEffort", "reasoningTokens",
+    "requestId", "sessionId", "traceId", "isCompaction",
   ].filter((k) => observation[k] === null);
   return observation;
+}
+
+// Exact correlation keys for one normalized observation (#253 OI-07).
+// Ladder: request id (per-request, Keeper) > session id (Beacon
+// session.id, Keeper session_id) > trace id (Keeper). A timestamp/model/
+// token composite is a fuzzy candidate only and is NEVER returned here:
+// primaryCorrelationKey returns null when no exact id exists.
+export function correlationKeys(observation) {
+  if (!observation || typeof observation !== "object") return { requestId: null, sessionId: null, traceId: null };
+  return { requestId: str(observation.requestId), sessionId: str(observation.sessionId), traceId: str(observation.traceId) };
+}
+export function primaryCorrelationKey(observation) {
+  const keys = correlationKeys(observation);
+  if (keys.requestId) return `request:${keys.requestId}`;
+  if (keys.sessionId) return `session:${keys.sessionId}`;
+  if (keys.traceId) return `trace:${keys.traceId}`;
+  return null;
+}
+// Effort provenance for one normalized observation. HARD RULE (#253,
+// #92): effort is NEVER inferred from reasoning tokens alone, and a sent
+// level is never relabelled verified. `verified` stays null until a
+// backend-applied carrier exists (none in this stack, 2026-12-08 #92).
+export function effortProvenance(observation) {
+  return {
+    requested: str(observation?.effort),
+    sent: str(observation?.sentEffort),
+    verified: null,
+    reasoningTokens: num(observation?.reasoningTokens),
+    inferredFromReasoningTokens: false,
+  };
 }
 
 // Bound a raw list into normalized records. `total` counts every input row;

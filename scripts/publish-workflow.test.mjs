@@ -6,49 +6,60 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const workflow = readFileSync(`${root}/.github/workflows/publish.yml`, "utf8");
-const action = readFileSync(`${root}/action.yml`, "utf8");
 
-test("publishes through npm Trusted Publishing on Node.js 24", () => {
+// Pins for the staged-aware resumable contract (#269, supersedes the
+// reusable-action pins of #203/#199 Wave F). Trusted publishing still
+// auto-generates provenance attestations (.ai/decisions/0014), but #269
+// requires the explicit --provenance flag on both publish paths for an
+// auditable, mode-uniform command line; see
+// .ai/decisions/0015-explicit-provenance-staged-contract.md.
+
+test("publishes through npm Trusted Publishing in direct and staged modes", () => {
   assert.match(workflow, /tags:\s*[\s\S]*- "v\*"/);
+  assert.match(workflow, /workflow_dispatch:[\s\S]*?mode:[\s\S]*?- direct[\s\S]*?- staged/);
   assert.match(workflow, /id-token:\s+write/);
-  assert.match(action, /node-version:\s+"24\.x"/);
-  assert.doesNotMatch(action, /package-manager-cache/);
+  assert.match(workflow, /uses: actions\/setup-node@v4/);
+  assert.match(workflow, /node-version: 22/);
+  assert.match(workflow, /registry-url: "https:\/\/registry\.npmjs\.org"/);
+  assert.match(workflow, /npm install --global "npm@\^11\.15\.0"/);
   assert.match(workflow, /environment:\s*\n\s+name:\s+npm-publish/);
+  assert.match(workflow, /concurrency:\s*\n\s+group:\s+npm-publish/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
-  assert.match(workflow, /uses: \.\//);
-  assert.match(workflow, /npm publish --access public/);
-  // No --provenance: npm trusted publishing auto-generates provenance
-  // attestations without the flag (docs.npmjs.org/generating-provenance-statements/),
-  // and every checked publish since v0.4.17 carries dist.attestations on the registry.
-  // See .ai/decisions/0014-publish-provenance-via-trusted-publishing.md (#203).
-  assert.doesNotMatch(workflow, /--provenance/);
+  assert.doesNotMatch(workflow, /uses: \.\//);
+  assert.match(workflow, /npm publish "\$TARBALL" --access public --provenance/);
+  assert.match(workflow, /npm stage publish "\$TARBALL" --access public --provenance/);
 });
 
-test("checks the registry before publishing and skips an existing version", () => {
-  const check = workflow.indexOf("npm view");
-  const publish = workflow.indexOf("npm publish --access public");
+test("classifies the registry before submitting and blocks on shasum mismatch", () => {
+  const check = workflow.indexOf("dist.shasum");
+  const submit = workflow.indexOf("npm stage publish");
   assert.notEqual(check, -1);
-  assert.ok(check < publish);
-  assert.match(workflow, /publish=false/);
-  assert.match(workflow, /steps\.package-status\.outputs\.publish == 'true'/);
+  assert.ok(check < submit);
+  assert.match(workflow, /release-classify\.mjs classify/);
+  assert.match(workflow, /BLOCKED_UNVERIFIED/);
+  assert.match(workflow, /refusing to submit/);
+  assert.match(workflow, /steps\.pre\.outputs\.state == 'PUBLICATION_REQUESTED'/);
 });
 
-test("creates an idempotent GitHub Release linked to the tag after verification", () => {
+test("creates the GitHub Release only after NPM_PUBLISHED and ARTIFACT_VERIFIED", () => {
   assert.match(workflow, /contents:\s+write/);
   assert.match(workflow, /GH_TOKEN:\s+\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
-  assert.match(workflow, /gh release view "\$GITHUB_REF_NAME"/);
-  assert.match(workflow, /gh release create "\$GITHUB_REF_NAME" --generate-notes/);
-  const verify = workflow.indexOf("uses: ./");
-  const publish = workflow.indexOf("npm publish --access public");
+  assert.match(workflow, /gh release view "\$TAG"/);
+  assert.match(workflow, /gh release create "\$TAG"[^\n]*--verify-tag/);
+  const publish = workflow.indexOf("npm publish");
+  const verify = workflow.indexOf("Verify artifact against registry shasum");
   const release = workflow.indexOf("gh release view");
-  assert.ok(verify < publish);
-  assert.ok(publish < release);
+  assert.ok(publish > -1 && publish < verify && verify < release);
+  assert.match(workflow, /if: steps\.verify\.outputs\.state == 'ARTIFACT_VERIFIED'/);
+  assert.match(workflow, /AWAITING_OPERATOR_2FA/);
+  assert.match(workflow, /no GitHub Release will be created/);
 });
 
 test("fails when the tag does not match the package version, before publish", () => {
-  assert.match(workflow, /Verify tag matches package version/);
-  assert.match(workflow, /GITHUB_REF_NAME" != "v\$PACKAGE_VERSION"/);
-  const verify = workflow.indexOf("Verify tag matches package version");
-  const publish = workflow.indexOf("npm publish --access public");
-  assert.ok(verify > -1 && verify < publish);
+  assert.match(workflow, /Bind peeled tag commit and resolve mode/);
+  assert.match(workflow, /\$TAG\^\{commit\}/);
+  assert.match(workflow, /package\.json version .* != tag version/);
+  const bind = workflow.indexOf("Bind peeled tag commit and resolve mode");
+  const submit = workflow.indexOf("npm stage publish");
+  assert.ok(bind > -1 && bind < submit);
 });

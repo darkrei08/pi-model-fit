@@ -1,5 +1,7 @@
 # 0014 - npm provenance comes from trusted publishing; no explicit --provenance flag (#203)
 
+> SUPERSEDED (pin only) by [0015-explicit-provenance-staged-contract.md](./0015-explicit-provenance-staged-contract.md) via #269 on 2026-12-13: publish.yml now passes --provenance explicitly on both publish paths. The factual basis below (trusted publishing auto-generates attestations) still stands.
+
 ## Context
 
 `.github/workflows/publish.yml` publishes on `v*` tags with OIDC trusted

@@ -29,6 +29,15 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
   if (!isPlainObject(quotaReservations)) {
     return unknown(`${context} but supplied quotaReservations is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
   }
+  // Review finding: a container-level invalid/malformed valid marker
+  // dominates per-pool selection — {valid:false, byPool:{...valid...}}
+  // is contradictory strict-contract evidence, never a per-pool pass.
+  if (quotaReservations.valid === false) {
+    return unknown(`${context} but supplied quotaReservations container is explicitly invalid${typeof quotaReservations.reason === "string" && quotaReservations.reason ? `: ${quotaReservations.reason}` : ""}; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  if ("valid" in quotaReservations && quotaReservations.valid !== true && !("byPool" in quotaReservations && quotaReservations.valid === undefined)) {
+    return unknown(`${context} but supplied quotaReservations container carries a malformed valid marker (must be exactly true or absent); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
   const byPoolRaw = quotaReservations.byPool;
   if (byPoolRaw !== undefined && !isPlainObject(byPoolRaw)) {
     return unknown(`${context} but supplied quotaReservations.byPool is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
@@ -40,6 +49,23 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
     return unknown(`${context} but held reservations for this billing pool are malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
   }
   const res = byPool ? perPool : quotaReservations;
+  // #250: an explicit invalid held-lease verdict (heldPctFromLeases)
+  // is unknown evidence, never an evaluable reservation input.
+  if (res.valid === false) {
+    return unknown(`${context} but supplied held-lease evidence is explicitly invalid${typeof res.reason === "string" && res.reason ? `: ${res.reason}` : ""}; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  // R4: a present-but-malformed valid marker ("no", 1, null, ...) is not
+  // legacy absence of the field — it is strict-contract evidence that
+  // fails closed. Legacy callers omitting `valid` entirely keep the
+  // pre-#250 heldPct-only path below. A claimed-valid verdict must also
+  // carry a finite non-negative heldPct; adapters must never let
+  // invalid evidence default to heldPct 0.
+  if ("valid" in res && res.valid !== true) {
+    return unknown(`${context} but supplied reservation evidence carries a malformed valid marker (must be exactly true or absent); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  if (res.valid === true && !(typeof res.heldPct === "number" && Number.isFinite(res.heldPct) && res.heldPct >= 0)) {
+    return unknown(`${context} but supplied reservation evidence claims valid with missing or invalid heldPct; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
   if (!RESERVATION_KEYS.some((k) => k in res)) {
     return unknown(`${context} but supplied quotaReservations carries no heldPct/activeAgents/perTaskCapPct fields; reservation ceiling cannot be evaluated, headroom unknown`);
   }
@@ -82,6 +108,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
     if (hasRemaining && remaining > 0) {
       if (!fresh) return unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
+      // #252 (tutor review): OpenCode Go quota authorizes only with a
+      // VERIFIED, ATTRIBUTED billing pool. A credential fingerprint is
+      // not a pool: with identityVerified!==true or no billingPoolId the
+      // actual pool (workspace allowance) is UNKNOWN, so fresh positive
+      // quota is unknown headroom, never a pass. Exhaustion above still
+      // fails closed; other domains keep legacy semantics.
+      if (domain === "opencode-go" && !(entry.identityVerified === true && typeof entry.billingPoolId === "string" && entry.billingPoolId && (!poolId || entry.billingPool === poolId || entry.billingPoolId === poolId))) {
+        return unknown(`quota remaining=${remaining} on ${where} but opencode-go billing-pool identity is unverified or unattributed (identityVerified=${entry.identityVerified === true}, billingPoolId=${typeof entry.billingPoolId === "string" && entry.billingPoolId ? entry.billingPoolId : "unknown"}); pool quota unknown, credential quota never authorizes as a workspace pool`);
+      }
       // W5-05/#226: when the caller supplies held-lease reservations (read
       // from the Keeper ledger, never written here), the 80% ceiling
       // invariant is enforced before this route may be authorized: no lease
@@ -111,6 +146,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     }
     return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
   }
-  if (billing === "api") return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
+  // Review finding: supplied reservations are a constraint on EVERY path,
+  // including api billing with no entry — an explicit invalid verdict
+  // must never pass here. Only unsupplied reservations keep the
+  // pre-existing api pass.
+  if (billing === "api") {
+    if (quotaReservations !== undefined) {
+      return reservationGate({ entry: {}, where, poolId, domain, quotaReservations, context: `no quota entry emitted for ${where}; api billing has no included capacity to exhaust` });
+    }
+    return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
+  }
   return unknown(`no quota evidence for ${where} (no entry emitted by its source); quota unknown`);
 }

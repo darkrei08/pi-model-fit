@@ -203,3 +203,21 @@ test("CP-R04 W10 OBSERVED pin: anthropic-messages serializer divergence — zero
   const cap = await captureAnthropicWire(loaded.anthropic, zero, ctxWithChars(100));
   assert.equal(cap.body.max_tokens, 0, "OBSERVED: anthropic-messages wire carries max_tokens=0 verbatim");
 });
+
+test("OI-08 W11 CONTRACT: explicit smaller task budgets (8000/16000/32768) reach the wire verbatim below model.maxTokens and below remaining room", async (t) => {
+  const loaded = await loadApi(t); if (!loaded) return;
+  // Pin for references/research/2026-12-13-generation-budgets.md: the pi-ai
+  // seam honours a positive finite caller budget smaller than both the
+  // registered model.maxTokens (393216 here) and the remaining room
+  // (~window - 4096 at this tiny input). This proves the serializer/clamp
+  // mechanism only; no caller in the cited evidence passes a role budget.
+  const model = baseModel();
+  for (const budget of [8000, 16000, 32768]) {
+    const cap = await captureWire(loaded.api, model, ctxWithChars(100), { maxTokens: budget });
+    assert.equal(cap.body.max_completion_tokens, budget, `openai-completions wire carries explicit budget ${budget} verbatim`);
+    assert.ok(budget < model.maxTokens, "budget is smaller than the advertised model maximum");
+  }
+  const anthropicModel = baseModel({ api: "anthropic-messages" });
+  const capA = await captureAnthropicWire(loaded.anthropic, anthropicModel, ctxWithChars(100), { maxTokens: 8000 });
+  assert.equal(capA.body.max_tokens, 8000, "anthropic-messages wire carries explicit budget 8000 verbatim");
+});
