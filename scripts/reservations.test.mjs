@@ -360,6 +360,43 @@ test("R4: malformed valid markers through selector are unknown, never pass; lega
   assert.equal(gateOf({ valid: true, heldPct: 5, activeAgents: 1 }).status, "pass");
 });
 
+test("residual: malformed opts.poolId/opts.domain invalidate instead of disabling filtering", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const otherPool = { amountPct: 10, state: "held", expiresAt: fut, poolId: "other" };
+  for (const opts of [{ poolId: 123 }, { poolId: "" }, { poolId: null }, { poolId: {} }, { domain: 42 }, { domain: "" }, null, []] ) {
+    const r = heldPctFromLeases([otherPool], now, opts);
+    assert.equal(r.valid, false, JSON.stringify(opts));
+    assert.equal(r.heldPct, null);
+  }
+  // Absent/undefined keys keep the legacy unscoped path.
+  assert.equal(heldPctFromLeases([otherPool], now).heldPct, 10);
+  assert.equal(heldPctFromLeases([otherPool], now, {}).heldPct, 10);
+  assert.equal(heldPctFromLeases([otherPool], now, { poolId: undefined }).heldPct, 10);
+  assert.equal(heldPctFromLeases([otherPool], now, { poolId: "pb" }).heldPct, 0);
+});
+
+test("residual: conflicting domain/billingDomain aliases are invalid evidence", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const base = { amountPct: 10, state: "held", expiresAt: fut, poolId: "pb" };
+  const conflict = heldPctFromLeases([{ ...base, domain: "openai-codex", billingDomain: "anthropic" }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(conflict.valid, false);
+  const agree = heldPctFromLeases([{ ...base, domain: "openai-codex", billingDomain: "openai-codex" }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(agree.heldPct, 10);
+  const malformed = heldPctFromLeases([{ ...base, billingDomain: 42 }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(malformed.valid, false);
+});
+
+test("residual: invalid nowMs is invalid evidence, never silently treated as unexpired", () => {
+  const lease = { amountPct: 10, state: "held", expiresAt: "2020-01-01T00:00:00Z" };
+  for (const bad of [NaN, Infinity, "2026-12-13", null, {}, []]) {
+    const r = heldPctFromLeases([lease], bad);
+    assert.equal(r.valid, false, `nowMs=${String(bad)}`);
+    assert.equal(r.heldPct, null);
+  }
+});
+
 test("#250: explicit invalid verdict through selector is unknown quota gate, never pass", () => {
   const now = Date.parse("2026-12-12T00:00:00Z");
   const verdict = heldPctFromLeases([{ amountPct: "10", state: "held", expiresAt: "2026-12-12T06:00:00Z" }], now);

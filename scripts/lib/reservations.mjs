@@ -53,6 +53,16 @@ export function heldPctFromLeases(leases, nowMs = Date.now(), opts = {}) {
   let activeCount = 0;
   let expiredCount = 0;
   let invalidCount = 0;
+  // Residual boundary (source review): a PRESENT but malformed
+  // opts.poolId/opts.domain must invalidate the verdict, never silently
+  // disable filtering (which would count every pool's leases). Absent
+  // or explicitly undefined keys keep the unscoped legacy path.
+  const optsMalformed = opts === null || typeof opts !== "object" || Array.isArray(opts)
+    || (("poolId" in opts && opts.poolId !== undefined) && !(typeof opts.poolId === "string" && opts.poolId))
+    || (("domain" in opts && opts.domain !== undefined) && !(typeof opts.domain === "string" && opts.domain));
+  if (optsMalformed || !isFiniteNumber(nowMs)) {
+    return { valid: false, heldPct: null, activeCount, expiredCount, invalidCount: 0, reason: "reservation filter opts or nowMs malformed; held leases unknown, never read as unfiltered" };
+  }
   const poolId = typeof opts?.poolId === "string" && opts.poolId ? opts.poolId : null;
   const domain = typeof opts?.domain === "string" && opts.domain ? opts.domain : null;
   if (!Array.isArray(leases)) {
@@ -66,9 +76,9 @@ export function heldPctFromLeases(leases, nowMs = Date.now(), opts = {}) {
       if (aliases[0] !== poolId) continue;
     }
     if (domain !== null) {
-      const leaseDomain = lease.domain ?? lease.billingDomain ?? null;
-      if (typeof leaseDomain !== "string" || leaseDomain === "") { invalidCount += 1; continue; }
-      if (leaseDomain !== domain) continue;
+      const domainAliases = [lease.domain, lease.billingDomain].filter((v) => v !== undefined && v !== null);
+      if (domainAliases.length === 0 || domainAliases.some((v) => typeof v !== "string" || v === "") || new Set(domainAliases).size > 1) { invalidCount += 1; continue; }
+      if (domainAliases[0] !== domain) continue;
     }
     const state = String(lease.state ?? "held").toLowerCase();
     if (TERMINAL_LEASE_STATES.has(state)) continue;
