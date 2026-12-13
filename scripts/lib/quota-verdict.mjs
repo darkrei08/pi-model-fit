@@ -108,6 +108,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
     if (hasRemaining && remaining > 0) {
       if (!fresh) return unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
+      // #252 (tutor review): OpenCode Go quota authorizes only with a
+      // VERIFIED, ATTRIBUTED billing pool. A credential fingerprint is
+      // not a pool: with identityVerified!==true or no billingPoolId the
+      // actual pool (workspace allowance) is UNKNOWN, so fresh positive
+      // quota is unknown headroom, never a pass. Exhaustion above still
+      // fails closed; other domains keep legacy semantics.
+      if (domain === "opencode-go" && !(entry.identityVerified === true && typeof entry.billingPoolId === "string" && entry.billingPoolId && (!poolId || entry.billingPool === poolId || entry.billingPoolId === poolId))) {
+        return unknown(`quota remaining=${remaining} on ${where} but opencode-go billing-pool identity is unverified or unattributed (identityVerified=${entry.identityVerified === true}, billingPoolId=${typeof entry.billingPoolId === "string" && entry.billingPoolId ? entry.billingPoolId : "unknown"}); pool quota unknown, credential quota never authorizes as a workspace pool`);
+      }
       // W5-05/#226: when the caller supplies held-lease reservations (read
       // from the Keeper ledger, never written here), the 80% ceiling
       // invariant is enforced before this route may be authorized: no lease

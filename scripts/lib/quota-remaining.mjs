@@ -195,14 +195,72 @@ export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false
 // unlimited) unless a window is explicitly exhausted. Missing/!percent
 // values are malformed under strict policy. resetsAt is preserved.
 export const OPENCODE_GO_WINDOW_KEYS = ["rolling", "weekly", "monthly"];
-export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false, observedAt = null } = {}) {
+// #252 identity model (corrected): a key fingerprint identifies a
+// CREDENTIAL, never an independent billing pool. Official docs: Go and
+// Go Plus cover the subscriber and the workspace's API keys (one shared
+// allowance across all workspace keys); Go Teams gives each MEMBER a
+// separate allowance; service accounts are not covered by Go Teams.
+// GET /console/api/v2/me (any valid key) reports workspace id plus the
+// credential kind and the member/service account it acts as. The billing
+// pool is therefore resolved from workspace (+ member for Teams) when
+// that identity evidence is supplied, and stays UNKNOWN (null) otherwise:
+// several keys can share one workspace allowance, and credential rotation
+// must not manufacture quota capacity.
+export function openCodeGoCredentialId(key) {
+  const k = str(key);
+  return k ? createHash("sha256").update(k).digest("hex").slice(0, 8) : null;
+}
+// Legacy per-credential fingerprint id, kept for direct callers/tests.
+// It is a credential placeholder, NOT an authoritative billing pool.
+export function openCodeGoPoolId(key) {
+  const fp = openCodeGoCredentialId(key);
+  return fp ? `opencode-go:${fp}` : "opencode-go";
+}
+const GO_CREDENTIAL_KINDS = new Set(["service_key", "personal_key", "session"]);
+function goIdentity({ credentialId = null, apiKey = null, workspaceId = null, principalId = null, credentialKind = null, entitlement = null, billingPool = null } = {}) {
+  const valid = (v) => (typeof v === "string" && v ? v : null);
+  const credId = valid(credentialId) ?? openCodeGoCredentialId(apiKey);
+  const wsId = valid(workspaceId);
+  const princId = valid(principalId);
+  const kind = GO_CREDENTIAL_KINDS.has(credentialKind) ? credentialKind : null;
+  const ent = valid(entitlement);
+  const memberScoped = Boolean(wsId && princId && ent === "go-teams" && kind !== "service_key");
+  const billingPoolId = wsId ? (memberScoped ? `workspace:${wsId}:member:${princId}` : `workspace:${wsId}`) : null;
+  return {
+    credentialId: credId,
+    workspaceId: wsId,
+    principalId: princId,
+    credentialKind: kind,
+    entitlement: ent,
+    billingPoolId,
+    identityVerified: Boolean(wsId),
+    identityProvenance: wsId ? "console-me" : credId ? "credential-fingerprint" : "unknown",
+    billingPool: billingPoolId ?? valid(billingPool) ?? (credId ? `opencode-go:unresolved:${credId}` : "opencode-go"),
+  };
+}
+
+export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false, observedAt = null, billingPool = null, credentialId = null, apiKey = null, workspaceId = null, principalId = null, credentialKind = null, entitlement = null } = {}) {
   if (!payload || typeof payload !== "object") return null;
-  const present = OPENCODE_GO_WINDOW_KEYS.filter((k) => payload[k] && typeof payload[k] === "object");
+  // Documented envelope: { usage: { rolling, weekly, monthly } }. The
+  // historical flat top-level shape is retained only when unambiguous:
+  // if both shapes carry a window they must agree (percent + status),
+  // otherwise the payload is contradictory and rejected, never guessed.
+  const wrapped = payload.usage && typeof payload.usage === "object" && !Array.isArray(payload.usage) ? payload.usage : null;
+  const flatPresent = OPENCODE_GO_WINDOW_KEYS.filter((k) => payload[k] && typeof payload[k] === "object");
+  const wrappedPresent = wrapped ? OPENCODE_GO_WINDOW_KEYS.filter((k) => wrapped[k] && typeof wrapped[k] === "object") : [];
+  if (flatPresent.length && wrappedPresent.length) {
+    for (const k of wrappedPresent) {
+      if (!flatPresent.includes(k)) continue;
+      if (num(payload[k].percent) !== num(wrapped[k].percent) || String(payload[k].status ?? "") !== String(wrapped[k].status ?? "")) return null;
+    }
+  }
+  const src = wrappedPresent.length ? wrapped : payload;
+  const present = OPENCODE_GO_WINDOW_KEYS.filter((k) => src[k] && typeof src[k] === "object");
   if (!present.length) return null;
-  const windows = present.map((k) => ({ key: k, ...payload[k] }));
+  const windows = present.map((k) => ({ key: k, ...src[k] }));
   // Explicit exhaustion statuses only: a bare /limit/ also matches
   // "unlimited", which is the opposite of exhausted.
-  const isExhausted = (w) => /(exhaust|exceed|blocked|limit[_\s-]?reach|over[_\s-]?limit)/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100);
+  const isExhausted = (w) => /(exhaust|exceed|blocked|limit[_\s-]?reach|rate[_\s-]?limit|over[_\s-]?limit)/i.test(String(w.status ?? "")) || (num(w.percent) !== null && num(w.percent) >= 100);
   const exhausted = windows.some(isExhausted);
   if (!exhausted && present.length < OPENCODE_GO_WINDOW_KEYS.length) return null;
   const percents = windows.map((w) => num(w.percent));
@@ -217,7 +275,7 @@ export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = fa
     exhausted,
     source: "opencode-go-usage",
     unit: "percent",
-    billingPool: "opencode-go",
+    ...goIdentity({ credentialId, apiKey, workspaceId, principalId, credentialKind, entitlement, billingPool }),
     observedAt: observedAt ?? str(payload.observedAt ?? payload.observed_at),
     acquiredInThisOperation: acquiredInThisOperation === true,
     windows: normWindows,
@@ -396,9 +454,9 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
   try {
     const res = await boundedFetch(fetchImpl, usageUrl, { headers: { accept: "application/json", authorization: `Bearer ${key}` } }, timeoutMs, signal);
     if (!res.ok) return { availability: "unreachable", evidence: {}, reason: `opencode-go usage returned HTTP ${res.status}` };
-    const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true });
+    const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true, credentialId: openCodeGoCredentialId(key) });
     return entry
-      ? { availability: "present", evidence: { "opencode-go": entry }, byCredential: {}, byBillingPool: { "opencode-go": entry }, reason: null }
+      ? { availability: "present", evidence: { "opencode-go": entry }, byCredential: {}, byBillingPool: { [entry.billingPool]: entry }, reason: null }
       : { availability: "unreachable", evidence: {}, reason: "opencode-go usage payload carried no usable window set" };
   } catch (error) {
     return { availability: "unreachable", evidence: {}, reason: `opencode-go usage read failed: ${String(error?.name ?? error).split("\n")[0]}` };

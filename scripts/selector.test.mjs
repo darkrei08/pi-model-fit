@@ -8,7 +8,7 @@ import { selectRoute, GATE_ORDER } from "./lib/selector.mjs";
 // marker and quota evidence the corresponding gates demand.
 const FRESH_LISTING = { reusableForRouting: true, state: "fresh" };
 const STALE_LISTING = { reusableForRouting: false, state: "stale" };
-const FRESH_QUOTA = { "opencode-go": { remaining: 500, acquiredInThisOperation: true } };
+const FRESH_QUOTA = { "opencode-go": { remaining: 500, acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } };
 
 const row = (over = {}) => ({
   role: "developer",
@@ -161,7 +161,7 @@ test("gate 7 quota: exhausted blocks paid routes too, stale blocks, same-operati
   assert.equal(gateOf(markedStale, "quota-policy").status, "unknown");
   assert.equal(stale.status, "unknown");
   // Same-operation fresh with remaining>0 passes, via flag or entry marker.
-  const viaFlag = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 500, capturedAt: "2026-11-22" } }, quotaFreshThisOperation: true }));
+  const viaFlag = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 500, capturedAt: "2026-11-22", billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } }, quotaFreshThisOperation: true }));
   assert.equal(gateOf(viaFlag, "quota-policy").status, "pass");
   assert.equal(viaFlag.status, "selected");
   const viaEntry = selectRoute(base());
@@ -175,7 +175,7 @@ test("gate 7 quota: opaque entry without this-operation re-probe is unknown; api
   assert.equal(gateOf(noEntry, "quota-policy").status, "unknown");
   const apiNoEntry = selectRoute(base({ requirements: { billing: "api" }, quotaEvidenceByDomain: {} }));
   assert.equal(gateOf(apiNoEntry, "quota-policy").status, "pass");
-  const withCost = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 10, acquiredInThisOperation: true, costEquivUsd: 1.25 } } }));
+  const withCost = selectRoute(base({ quotaEvidenceByDomain: { "opencode-go": { remaining: 10, acquiredInThisOperation: true, costEquivUsd: 1.25, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } } }));
   assert.equal(withCost.status, "selected");
   assert.equal(withCost.explanation.quotaEvidence.costEquivUsd, 1.25);
   assert.equal(withCost.explanation.quotaEvidence.remaining, 10);
@@ -292,7 +292,7 @@ test("absent pin: reported as pinNotice, never emitted, selection proceeds from 
 test("ranking: quality axis follows matrix order by design (permuting rows permutes the pick)", () => {
   const a = row({ role: "a", route: "p/aaa" });
   const b = row({ role: "b", route: "p/bbb" });
-  const quota = { "opencode-go": { remaining: 500, acquiredInThisOperation: true }, p: { remaining: 500, acquiredInThisOperation: true } };
+  const quota = { "opencode-go": { remaining: 500, acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true }, p: { remaining: 500, acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } };
   const ab = selectRoute(base({ rows: [a, b], quotaEvidenceByDomain: quota }));
   const ba = selectRoute(base({ rows: [b, a], quotaEvidenceByDomain: quota }));
   assert.equal(ab.selected.route, "p/aaa");
@@ -338,7 +338,7 @@ test("ranking: context and quotaPreservation axes use emitted evidence only", ()
   const poor = row({ role: "d", route: "p/poor", domain: "p" });
   const byQuota = selectRoute(base({
     rows: [poor, rich],
-    quotaEvidenceByDomain: { p: { remaining: 5, acquiredInThisOperation: true }, "opencode-go": { remaining: 999, acquiredInThisOperation: true } },
+    quotaEvidenceByDomain: { p: { remaining: 5, acquiredInThisOperation: true }, "opencode-go": { remaining: 999, acquiredInThisOperation: true, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } },
     priority: ["quotaPreservation"],
   }));
   assert.equal(byQuota.selected.route, "p/rich");
@@ -416,7 +416,7 @@ const liveLikeQuota = {
 };
 const freshQuota = {
   capturedAt: "2026-11-22",
-  domains: { "opencode-go": { kind: "dollar-metered", plan: "unknown", remaining: 42 } },
+  domains: { "opencode-go": { kind: "dollar-metered", plan: "unknown", remaining: 42, billingPool: "pool-a", billingPoolId: "pool-a", identityVerified: true } },
   roles: [],
 };
 
