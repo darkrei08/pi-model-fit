@@ -381,6 +381,19 @@ test("#232 fit explain forwards deps.quotaReservations like fit select (opaque a
   assert.match(granted.evidence, /reservation/);
 });
 
+test("#244-4 fit explain handler: deps-injected unmarked evidence defaults quotaFreshThisOperation false", async () => {
+  const row = { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "Go", price: "-", tps: 182.1, coding: 56.6, floor: "n/a" };
+  const execImpl = () => ({ stdout: JSON.stringify({ capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] }) });
+  const quotaGate = async (deps) => {
+    const c = collector();
+    const code = await runCommand({ command: byName("fit explain"), args: ["--intent", "fast-routine", "--role", "developer"], json: true, deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, quotaEvidenceByDomain: { "opencode-go": { remaining: 40 } }, ...deps } });
+    assert.equal(code, 0);
+    return JSON.parse(c.out.join("")).candidates[0].gates.find((g) => g.gate === "quota-evidence");
+  };
+  assert.equal((await quotaGate({})).status, "unknown", "unmarked injected evidence is not same-operation fresh by default");
+  assert.equal((await quotaGate({ quotaFreshThisOperation: true })).status, "pass", "explicit flag still honored");
+});
+
 test("#244-2 fit explain handler: supplied reservations without evidence map gate unknown (legacy pass kept)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-244-2-"));
   try {

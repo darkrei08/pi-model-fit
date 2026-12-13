@@ -807,6 +807,20 @@ test("fit select wires the remaining adapter: fake go fetch feeds quota gate, ab
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("#244-4 fit select handler: deps-injected unmarked evidence defaults quotaFreshThisOperation false", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-244-4-"));
+  try {
+    const run = async (deps) => {
+      const c = collector();
+      const code = await runCommand({ command: fitSelect(), args: ["--role", "developer"], json: true, deps: { ...c.deps, ...moveDeps(dir, { quotaEvidenceByDomain: { "opencode-go": { remaining: 40 } }, ...deps }) } });
+      assert.equal(code, 0);
+      return JSON.parse(c.out.join("")).candidates[0].gates.find((g) => g.gate === "quota-policy").status;
+    };
+    assert.equal(await run({}), "unknown", "unmarked injected evidence is not same-operation fresh by default");
+    assert.equal(await run({ quotaFreshThisOperation: true }), "pass", "explicit flag still honored");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("#244-3 fit select forwards deps.quotaByBillingPool independently of injected domain evidence", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-244-3-"));
   try {

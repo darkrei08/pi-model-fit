@@ -673,10 +673,12 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
   let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   let quotaSnapshotStaleExplain = false;
+  let quotaAcquiredExplain = false;
   let quotaPersistOutcomeExplain = null;
   if (quotaEvidenceByDomain === undefined) {
     try {
       const remaining = await resolveSharedQuota(deps, { refresh: false });
+      quotaAcquiredExplain = true;
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
       quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
@@ -695,7 +697,9 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     plans,
     benchmarks: deps.benchmarks,
     contextWindows,
-    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStaleExplain } : {}),
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; acquired evidence keeps the stale-derived default.
+    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (quotaAcquiredExplain ? !quotaSnapshotStaleExplain : false) } : {}),
     ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
@@ -977,7 +981,9 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     // emitted remaining field is same-operation fresh (capturedAt still
     // passes through untouched). Live quota emits no remaining field,
     // so the mapped evidence is {} and the gate stays unknown.
-    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStale,
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; snapshot-acquired/mapped keeps the stale-derived default.
+    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (deps.quotaEvidenceByDomain ? false : !quotaSnapshotStale),
     ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     contextWindows,
     capabilitiesByRoute,
