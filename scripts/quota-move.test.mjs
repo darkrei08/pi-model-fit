@@ -136,6 +136,7 @@ test("persistQuotaMove: fresh exhausted move persists models.json, dated backup,
     assert.equal(saved["gentle-ai-worker"].model, "openai-codex/gpt-x");
     assert.equal(saved["gentle-ai-worker"].thinking, "high");
     assert.ok(existsSync(out.backup));
+    assert.match(out.backup, /\.bak-agent-routing-[\dTZ-]+$/, "backup name carries the dated agent-routing suffix");
     assert.equal(readFileSync(out.backup, "utf8"), savedModels());
     const records = readRecords(recordsPath);
     assert.equal(records.length, 1);
@@ -151,6 +152,8 @@ test("persistQuotaMove: fresh exhausted move persists models.json, dated backup,
     assert.equal(records[0].cooldown.maxMovesPerFamilyPerOperation, 1);
     assert.equal(records[0].cooldown.alternations, 0);
     assert.ok(records[0].gateResults.some((g) => g.gate === "quota-policy" && g.status === "pass"));
+    assert.ok(records[0].gateResults.every((g) => g.status === "pass"), "move record gates all pass");
+    assert.equal(records[0].backup, out.backup);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -170,6 +173,7 @@ test("persistQuotaMove: malformed decision-record lines are ignored, valid histo
       evidence: { "opencode-go": { remaining: 55, exhausted: false, acquiredInThisOperation: true, source: "s" }, "openai-codex": { remaining: 75, acquiredInThisOperation: true, source: "s" } },
     }));
     assert.equal(out.action, "return");
+    assert.match(readRecords(recordsPath).at(-1).why?.reason ?? "", /primary restored/, "restored-branch reason pins the recovery path");
     assert.equal(out.to, "cliproxyapi/go/deepseek-v4.1-flash");
     assert.equal(JSON.parse(readFileSync(modelsPath, "utf8"))["gentle-ai-worker"].model, "cliproxyapi/go/deepseek-v4.1-flash");
     const records = readRecords(recordsPath);
@@ -189,6 +193,7 @@ test("persistQuotaMove: malformed models.json blocks the move, records blocked, 
     assert.equal(records.length, 1);
     assert.equal(records[0].action, "blocked");
     assert.equal(records[0].writer, null);
+    assert.equal(records[0].backup, null);
     assert.equal(records[0].cooldown.movesThisOperation, 0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

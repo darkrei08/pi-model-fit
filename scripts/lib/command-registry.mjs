@@ -57,7 +57,7 @@ import { fetchKeeperObservations as defaultFetchKeeper } from "./telemetry-sourc
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 import { explainFit, INTENTS } from "./fit-intents.mjs";
 import { deriveLifecycle, lifecycleCounts } from "./lifecycle.mjs";
-import { selectRoute, quotaFresh, BILLING_TYPES } from "./selector.mjs";
+import { selectRoute, BILLING_TYPES } from "./selector.mjs";
 import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining, getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
 import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
