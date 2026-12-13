@@ -137,10 +137,10 @@ test("CP-R02 A: prepareCompaction tokensBefore follows last usage; missing usage
   assert.ok(estimated && estimated.tokensBefore > 0, `projection estimate used when usage missing (tokensBefore=${estimated?.tokensBefore})`);
 });
 
-function loadJiti() {
+function loadJiti(alias) {
   const require = createRequire(import.meta.url);
   const { createJiti } = require(join(PI_NM, "jiti/lib/jiti.cjs"));
-  return createJiti(import.meta.url);
+  return alias ? createJiti(import.meta.url, { alias }) : createJiti(import.meta.url);
 }
 
 function stubPackages(t) {
@@ -168,7 +168,14 @@ test("CP-R02 C: pi-vcc handler rewrites deterministically via core preparation, 
   const writeVccConfig = (cfg) => writeFileSync(vccConfig, JSON.stringify({ overrideDefaultCompaction: true, smartKeepTail: true, summarizeBranches: true, debug: false, skipForProviders: [], skipCustomTypes: [], trackCommands: [], ...cfg }));
   writeVccConfig({});
   process.env.PI_VCC_CONFIG_PATH = vccConfig;
-  const jiti = loadJiti();
+  // pi-vcc (settings.ts) runtime-imports getAgentDir from the bare
+  // specifier "@earendil-works/pi-coding-agent". Under real Pi the
+  // extension loader resolves that alias natively; plain jiti from this
+  // harness does not (the package is not under the agent npm root), so
+  // alias it to the real installed package in the resolved Pi runtime.
+  // Negative control (#267): dropping this alias reproduces
+  // MODULE_NOT_FOUND from @sting8k/pi-vcc/src/core/settings.ts.
+  const jiti = loadJiti({ "@earendil-works/pi-coding-agent": join(PI_NM, "@earendil-works/pi-coding-agent") });
   const handlers = {};
   const fakePi = { on: (ev, fn) => { (handlers[ev] ??= []).push(fn); }, registerCommand: () => {}, registerTool: () => {}, registerShortcut: () => {} };
   const vcc = jiti(join(NPM_ROOT, "@sting8k/pi-vcc/index.ts"));
