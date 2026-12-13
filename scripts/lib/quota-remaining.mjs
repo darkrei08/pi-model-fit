@@ -195,7 +195,18 @@ export function normalizeKeeperQuotaTask(task, { acquiredInThisOperation = false
 // unlimited) unless a window is explicitly exhausted. Missing/!percent
 // values are malformed under strict policy. resetsAt is preserved.
 export const OPENCODE_GO_WINDOW_KEYS = ["rolling", "weekly", "monthly"];
-export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false, observedAt = null } = {}) {
+// #252: per-credential pool identity for the Go leg. Two different API
+// keys (accounts) must never share one billingPool id: quota observed
+// under key A must not authorize a route billable to key B. The pool id
+// is a non-secret fingerprint (sha256 prefix) of the credential,
+// mirroring the Keeper leg's per-credential fallback (authIndex).
+// Absent key keeps the legacy constant for direct normalize callers.
+export function openCodeGoPoolId(key) {
+  const k = str(key);
+  return k ? `opencode-go:${createHash("sha256").update(k).digest("hex").slice(0, 8)}` : "opencode-go";
+}
+
+export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = false, observedAt = null, billingPool = null } = {}) {
   if (!payload || typeof payload !== "object") return null;
   const present = OPENCODE_GO_WINDOW_KEYS.filter((k) => payload[k] && typeof payload[k] === "object");
   if (!present.length) return null;
@@ -217,7 +228,7 @@ export function normalizeOpenCodeGoUsage(payload, { acquiredInThisOperation = fa
     exhausted,
     source: "opencode-go-usage",
     unit: "percent",
-    billingPool: "opencode-go",
+    billingPool: typeof billingPool === "string" && billingPool ? billingPool : "opencode-go",
     observedAt: observedAt ?? str(payload.observedAt ?? payload.observed_at),
     acquiredInThisOperation: acquiredInThisOperation === true,
     windows: normWindows,
@@ -396,9 +407,9 @@ export async function fetchOpenCodeGoQuotaEvidence({ env = process.env, fetchImp
   try {
     const res = await boundedFetch(fetchImpl, usageUrl, { headers: { accept: "application/json", authorization: `Bearer ${key}` } }, timeoutMs, signal);
     if (!res.ok) return { availability: "unreachable", evidence: {}, reason: `opencode-go usage returned HTTP ${res.status}` };
-    const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true });
+    const entry = normalizeOpenCodeGoUsage(await res.json(), { acquiredInThisOperation: true, billingPool: openCodeGoPoolId(key) });
     return entry
-      ? { availability: "present", evidence: { "opencode-go": entry }, byCredential: {}, byBillingPool: { "opencode-go": entry }, reason: null }
+      ? { availability: "present", evidence: { "opencode-go": entry }, byCredential: {}, byBillingPool: { [entry.billingPool]: entry }, reason: null }
       : { availability: "unreachable", evidence: {}, reason: "opencode-go usage payload carried no usable window set" };
   } catch (error) {
     return { availability: "unreachable", evidence: {}, reason: `opencode-go usage read failed: ${String(error?.name ?? error).split("\n")[0]}` };

@@ -13,6 +13,7 @@ import {
   fetchOpenCodeGoQuotaEvidence,
   normalizeKeeperQuotaTask,
   normalizeOpenCodeGoUsage,
+  openCodeGoPoolId,
   resolveQuotaRemainingEvidence,
   resetQuotaEvidenceCacheForTests,
 } from "./lib/quota-remaining.mjs";
@@ -291,6 +292,32 @@ test("opencode-go: normalize usage payload, absent key performs zero fetches", a
   const absent = await fetchOpenCodeGoQuotaEvidence({ env: {}, fetchImpl: async () => { calls += 1; } });
   assert.equal(absent.availability, "absent");
   assert.equal(calls, 0);
+});
+
+test("#252: opencode-go pool identity is per-credential fingerprint, stable per key, distinct across keys", async () => {
+  assert.equal(openCodeGoPoolId("key-a"), openCodeGoPoolId("key-a"));
+  assert.notEqual(openCodeGoPoolId("key-a"), openCodeGoPoolId("key-b"));
+  assert.match(openCodeGoPoolId("key-a"), /^opencode-go:[0-9a-f]{8}$/);
+  assert.equal(openCodeGoPoolId(""), "opencode-go");
+  assert.equal(openCodeGoPoolId(null), "opencode-go");
+  // Fingerprint must not leak the credential itself.
+  assert.ok(!openCodeGoPoolId("key-a-secret").includes("secret"));
+  const okPayload = { rolling: { percent: 80, status: "active" }, weekly: { percent: 30, status: "active" }, monthly: { percent: 10, status: "active" } };
+  const viaFetch = (key) => fetchOpenCodeGoQuotaEvidence({
+    env: { OPENCODE_API_KEY: key },
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => okPayload }),
+  });
+  const a = await viaFetch("key-a");
+  const b = await viaFetch("key-b");
+  assert.equal(a.availability, "present");
+  assert.equal(a.evidence["opencode-go"].billingPool, openCodeGoPoolId("key-a"));
+  assert.deepEqual(Object.keys(a.byBillingPool), [openCodeGoPoolId("key-a")]);
+  assert.deepEqual(Object.keys(b.byBillingPool), [openCodeGoPoolId("key-b")]);
+  assert.notEqual(a.evidence["opencode-go"].billingPool, b.evidence["opencode-go"].billingPool);
+  // Direct normalize callers keep the legacy constant pool id.
+  assert.equal(normalizeOpenCodeGoUsage(okPayload).billingPool, "opencode-go");
+  assert.equal(normalizeOpenCodeGoUsage(okPayload, { billingPool: "opencode-go:deadbeef" }).billingPool, "opencode-go:deadbeef");
+  assert.equal(normalizeOpenCodeGoUsage(okPayload, { billingPool: "" }).billingPool, "opencode-go");
 });
 
 test("resolve merge: keeper primary, go leg owns opencode-go, absent both is empty", async () => {
