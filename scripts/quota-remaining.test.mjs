@@ -14,6 +14,7 @@ import {
   normalizeKeeperQuotaTask,
   normalizeOpenCodeGoUsage,
   resolveQuotaRemainingEvidence,
+  resetQuotaEvidenceCacheForTests,
 } from "./lib/quota-remaining.mjs";
 import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
 import { buildHealthSnapshot, writeHealthArtifact } from "./health-probe.mjs";
@@ -804,4 +805,42 @@ test("fit select wires the remaining adapter: fake go fetch feeds quota gate, ab
     assert.equal(p2.quotaRemainingSources["opencode-go-usage"].availability, "absent");
     assert.equal(p2.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("#244-1 default fit select wiring persists snapshot through runCommand (fake fetch, no injected resolver)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-244snap-"));
+  try {
+    resetQuotaEvidenceCacheForTests();
+    const snap = join(dir, "quota-snapshot.json");
+    let fetches = 0;
+    const fakeFetch = async () => {
+      fetches += 1;
+      return {
+        ok: true, status: 200,
+        json: async () => ({ rolling: { percent: 10, status: "active" }, weekly: { percent: 20, status: "active" }, monthly: { percent: 5, status: "active" } }),
+      };
+    };
+    const depsFor = () => ({
+      ...moveDeps(dir),
+      env: { OPENCODE_API_KEY: "test-key-244-1", XDG_CACHE_HOME: dir },
+      fetchImpl: fakeFetch,
+      snapshotPath: snap,
+      quotaEvidenceByDomain: undefined,
+    });
+    const c1 = collector();
+    const code1 = await runCommand({ command: fitSelect(), args: ["--role", "developer"], json: true, deps: { ...c1.deps, ...depsFor() } });
+    assert.equal(code1, 0);
+    const p1 = JSON.parse(c1.out.join(""));
+    assert.equal(p1.quotaEvidenceByDomain["opencode-go"].remaining, 80);
+    assert.equal(p1.persisted, true, `default wiring must persist: persisted=${p1.persisted} err=${p1.persistError}`);
+    assert.equal(existsSync(snap), true, "snapshot file written by the default CLI path");
+    assert.equal(fetches, 1);
+    // Second call reads the persisted/cached evidence without refetching.
+    const c2 = collector();
+    const code2 = await runCommand({ command: fitSelect(), args: ["--role", "developer"], json: true, deps: { ...c2.deps, ...depsFor() } });
+    assert.equal(code2, 0);
+    const p2 = JSON.parse(c2.out.join(""));
+    assert.equal(fetches, 1, "second call served from snapshot, no refetch");
+    assert.equal(p2.quotaEvidenceByDomain["opencode-go"].remaining, 80);
+  } finally { resetQuotaEvidenceCacheForTests(); rmSync(dir, { recursive: true, force: true }); }
 });

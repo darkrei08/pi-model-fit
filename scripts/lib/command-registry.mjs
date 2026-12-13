@@ -58,7 +58,7 @@ import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir a
 import { explainFit, INTENTS } from "./fit-intents.mjs";
 import { deriveLifecycle, lifecycleCounts } from "./lifecycle.mjs";
 import { selectRoute, BILLING_TYPES } from "./selector.mjs";
-import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining, getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
+import { getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
 import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
 import { persistQuotaMove } from "./quota-move.mjs";
@@ -269,9 +269,13 @@ export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
 // tests, wrapped as the snapshot resolveImpl) > default snapshot.
 async function resolveSharedQuota(deps, { refresh } = {}) {
   const getSnap = deps.getQuotaEvidenceSnapshot ?? defaultGetQuotaSnapshot;
-  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}) };
+  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}), ...(deps.snapshotPath !== undefined ? { snapshotPath: deps.snapshotPath } : {}) };
   if (deps.getQuotaEvidenceSnapshot) return getSnap(extra);
-  return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining });
+  // #244-1: only an explicitly injected resolver is the memory-only seam;
+  // the default CLI path passes NO resolveImpl so the snapshot re-read,
+  // commit and adoption contract in quota-remaining.mjs actually runs.
+  if (deps.resolveQuotaRemainingEvidence) return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence });
+  return getSnap(extra);
 }
 
 async function spawnStatusDelegateJson(deps, writeErr, script, view) {
