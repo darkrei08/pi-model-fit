@@ -32,6 +32,28 @@ const atelierWarmToolChoice = (model) =>
 // only "auto" is supported for tool_choice on OpenCode Go.
 const OPENCODE_GO_SUPPORTED_TOOL_CHOICES = new Set(["auto"]);
 
+// --- Actual installed sources (drift-checked reconstruction) -----------
+// The tests above mirror upstream constants by hand. The tests below read
+// the ACTUAL installed pi-atelier source and pi-ai provider source and
+// extract the decision + serialization, so an upstream change fails here
+// loudly instead of silently invalidating the repro. A full live
+// streamSimple execution with injected transport is NOT RUN: it would
+// need a constructed ModelRegistry harness; the request-params step
+// (toolChoice -> tool_choice) is reproduced exactly as pi-ai does it.
+function findInstalledFile(candidates) {
+  for (const p of candidates) if (existsSync(p)) return p;
+  return null;
+}
+function atelierSourcePath() {
+  return findInstalledFile([
+    "/root/.pi/agent/npm/node_modules/.ignored_pi-atelier/src/session-recap-runner.ts",
+    "/root/.pi/agent/npm/node_modules/pi-atelier/src/session-recap-runner.ts",
+  ]);
+}
+function piAiResponsesPath() {
+  const p = findPiAiCatalog();
+  return p ? p.replace(/providers\/data\/opencode\.json$/, "api/openai-responses.js") : null;
+}
 function findPiAiCatalog() {
   const releasesDir = "/root/.pi/agent/install/releases";
   if (!existsSync(releasesDir)) return null;
@@ -70,6 +92,33 @@ test("OI-15 REPRO: OpenCode Go supported set rejects the warm-path tool_choice",
   const sent = atelierWarmToolChoice(model);
   assert.equal(sent, "none");
   assert.equal(OPENCODE_GO_SUPPORTED_TOOL_CHOICES.has(sent), false, "none must be incompatible: gateway accepts only auto (HTTP 400 observed)");
+});
+
+test("OI-15 ACTUAL SOURCE: installed pi-atelier decides toolChoice=none for openai-responses", (t) => {
+  const p = atelierSourcePath();
+  if (!p) return t.skip("pi-atelier not installed on this host");
+  const src = readFileSync(p, "utf8");
+  const setMatch = src.match(/TOOLS_OFF_KEEPS_CACHE_APIS[^;]*?new Set\(\[([^\]]+)\]\)/s);
+  assert.ok(setMatch, "TOOLS_OFF_KEEPS_CACHE_APIS set found in actual atelier source");
+  assert.ok(setMatch[1].includes('"openai-responses"'), "openai-responses is in the actual set");
+  assert.ok(src.includes('toolChoice: "none"'), "warm path sends toolChoice none in actual source");
+  // The extracted actual set must drive the same decision as mirrored above.
+  const actualSet = new Set([...setMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  assert.equal(actualSet.has("openai-responses"), true);
+  assert.equal(atelierWarmToolChoice({ api: "openai-responses" }), "none");
+});
+
+test("OI-15 ACTUAL SOURCE: installed pi-ai serializes options.toolChoice to params.tool_choice", (t) => {
+  const p = piAiResponsesPath();
+  if (!p || !existsSync(p)) return t.skip("pi-ai openai-responses provider not found on this host");
+  const src = readFileSync(p, "utf8");
+  assert.ok(/params\.tool_choice\s*=\s*options\.toolChoice/.test(src), "pi-ai maps toolChoice -> tool_choice verbatim");
+  // Transport-step reproduction: options as atelier sends them -> params.
+  const options = { toolChoice: "none" };
+  const params = {};
+  if (options.toolChoice !== undefined) params.tool_choice = options.toolChoice;
+  assert.equal(params.tool_choice, "none");
+  assert.equal(OPENCODE_GO_SUPPORTED_TOOL_CHOICES.has(params.tool_choice), false, "gateway {auto}-only validation rejects");
 });
 
 test("OI-15 compatibility rule (desired upstream behavior): non-auto modes need capability support", () => {
