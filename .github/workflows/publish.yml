@@ -25,6 +25,14 @@ jobs:
       - name: Verify package
         uses: ./
 
+      - name: Verify tag matches package version
+        run: |
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$PACKAGE_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version v$PACKAGE_VERSION; refusing to publish."
+            exit 1
+          fi
+
       - name: Check whether package version is already published
         id: package-status
         run: |

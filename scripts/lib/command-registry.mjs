@@ -34,6 +34,7 @@
 //   research          deferred no research CLI exists (the Pi prompt /model-fit-refresh drives an agent; `doctor` states stack readiness)
 //   sources check     compose  sources.mjs loadCatalogs() status per public catalog
 //   bench             delegate bench-baseline.mjs (not read-only: cases may write temp outputs)
+//   report            compose  alias of `report latest` (CMIAR-13 primary six; bare `report` = newest dated report)
 //   report latest     compose  newest dated report: user reports dir first (state-paths), legacy package reports/ fallback; never report.mjs (that generates and writes)
 //   refresh           delegate preflight.mjs --refresh (cache file only; never weekly-refresh.mjs, which commits and pushes)
 //   restore           deferred no in-repo restore engine exists (backups are host-level)
@@ -42,7 +43,7 @@
 // Aliases were evaluated and deliberately left empty: one canonical spelling
 // per command keeps help, completions and docs mechanically identical.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,10 +56,12 @@ import { collectSessionObservations as defaultCollectSessionObservations } from 
 import { fetchKeeperObservations as defaultFetchKeeper } from "./telemetry-sources.mjs";
 import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir as resolveLegacyReportsDir } from "./state-paths.mjs";
 import { explainFit, INTENTS } from "./fit-intents.mjs";
-import { selectRoute, quotaFresh, BILLING_TYPES } from "./selector.mjs";
-import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining } from "./quota-remaining.mjs";
-import { computeDesiredAssignments, effectiveSavedRouting, parseRoute, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
+import { deriveLifecycle, lifecycleCounts } from "./lifecycle.mjs";
+import { selectRoute, BILLING_TYPES } from "./selector.mjs";
+import { getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
+import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
+import { persistQuotaMove } from "./quota-move.mjs";
 
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = join(LIB_DIR, "..");
@@ -98,7 +101,7 @@ export const COMMANDS = [
   { name: "research", aliases: [], description: "Deferred: research is agent-driven (/model-fit-refresh); doctor states readiness", readOnly: true, ...deferred("no research CLI exists in this repo; run /model-fit-refresh in Pi for an agent-driven refresh, or `model-fit doctor` for stack readiness") },
   { name: "sources check", aliases: [], description: "Public catalog reachability and record counts (sources.mjs loadCatalogs)", readOnly: true, ...compose("sourcesCheck") },
   { name: "bench", aliases: [], description: "Performance baseline cases (bench-baseline.mjs)", readOnly: false, ...delegate("bench-baseline.mjs") },
-  { name: "report latest", aliases: [], description: "Newest dated report (user reports dir, legacy package reports/ fallback), read-only", readOnly: true, ...compose("reportLatest") },
+  { name: "report latest", aliases: ["report"], description: "Newest dated report (user reports dir, legacy package reports/ fallback), read-only; bare `report` is the primary spelling", readOnly: true, ...compose("reportLatest") },
   { name: "refresh", aliases: [], description: "Refresh the preflight catalog snapshot (preflight.mjs --refresh; cache file only)", readOnly: false, ...delegate("preflight.mjs", { inject: ["--refresh"] }) },
   { name: "restore", aliases: [], description: "Deferred: no in-repo restore engine (backups are host-level)", readOnly: true, ...deferred("no in-repo restore engine exists; backups are host-level and owned by the runtime domain") },
   { name: "completions", aliases: [], description: "Shell completions generated from this registry: completions bash|zsh|fish|powershell", readOnly: true, ...compose("completions") },
@@ -122,18 +125,30 @@ export function groupHint(tokens = []) {
   return members.length ? `model-fit ${group}: choose one of ${members.join(", ")}` : null;
 }
 
-export function formatHelp() {
+export const PRIMARY_COMMANDS = ["status", "refresh", "fit", "doctor", "bench", "report"];
+
+export function formatHelp({ advanced = false } = {}) {
   const lines = [
     "model-fit - evaluate models, routes, context budgets and workflow-role fit",
     "",
     "Usage: model-fit <command> [options]",
     "       model-fit --help | --version",
     "",
-    "Commands:",
+    "Primary commands:",
   ];
-  for (const c of COMMANDS) {
+  const lineFor = (c) => {
     const suffix = c.kind === "deferred" ? " (deferred)" : c.applyCapable ? " (writes only with --apply)" : "";
-    lines.push(`  ${c.name.padEnd(18)} ${c.description}${suffix}`);
+    return `  ${c.name.padEnd(18)} ${c.description}${suffix}`;
+  };
+  for (const name of PRIMARY_COMMANDS) {
+    const c = COMMANDS.find((x) => x.name === name || x.aliases.includes(name));
+    if (c) lines.push(lineFor(c));
+  }
+  if (advanced) {
+    lines.push("", "Advanced commands:");
+    for (const c of COMMANDS) if (!PRIMARY_COMMANDS.includes(c.name) && !c.aliases.some((a) => PRIMARY_COMMANDS.includes(a))) lines.push(lineFor(c));
+  } else {
+    lines.push("", "Advanced commands: model-fit --help advanced (all legacy commands keep identical behavior, flags and exit codes).");
   }
   lines.push("", "Registry flags: --help, --version, --json (passed through to delegates), --apply (only on apply commands).", "Unknown commands exit 2. Delegates keep their own flags, output and exit codes.");
   return `${lines.join("\n")}\n`;
@@ -208,7 +223,7 @@ export function completions(shell) {
 }
 
 // Flags whose following token is a value, never a positional (for compose handlers).
-const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--billing", "--min-context", "--min-output", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input"]);
+const VALUE_FLAGS = new Set(["--width", "--days", "--cache", "--ha-config", "--pi-dir", "--timeout-ms", "--session", "--out", "--role", "--intent", "--billing", "--min-context", "--min-output", "--layer", "--settings", "--threshold-policy", "--inventory", "--preflight", "--runs", "--only", "--deployed", "--root", "--backup-dir", "--url", "--token-env", "--input", "--view", "--diff"]);
 export function positionals(args = []) {
   const out = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -246,7 +261,118 @@ const modelLines = (label, row) => [
   ...["provider", "model", "context", "maxOut", "thinking", "images"].map((k) => `  ${k}: ${row[k] ?? "UNKNOWN"}`),
 ];
 
+export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
+
+// Shared quota snapshot (wave-3 C): one TTL/single-flight/deadline-bounded
+// acquisition path for status, fit select and fit explain. deps seams:
+// getQuotaEvidenceSnapshot (tests) > resolveQuotaRemainingEvidence (legacy
+// tests, wrapped as the snapshot resolveImpl) > default snapshot.
+async function resolveSharedQuota(deps, { refresh } = {}) {
+  const getSnap = deps.getQuotaEvidenceSnapshot ?? defaultGetQuotaSnapshot;
+  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}), ...(deps.snapshotPath !== undefined ? { snapshotPath: deps.snapshotPath } : {}) };
+  if (deps.getQuotaEvidenceSnapshot) return getSnap(extra);
+  // #244-1: only an explicitly injected resolver is the memory-only seam;
+  // the default CLI path passes NO resolveImpl so the snapshot re-read,
+  // commit and adoption contract in quota-remaining.mjs actually runs.
+  if (deps.resolveQuotaRemainingEvidence) return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence });
+  return getSnap(extra);
+}
+
+async function spawnStatusDelegateJson(deps, writeErr, script, view) {
+  const { doc, code, error } = spawnDelegateJson(deps, script, ["--json"]);
+  if (!doc) {
+    writeErr(`model-fit status: --view ${view} delegate ${script} failed (${String(error?.message ?? error).split("\n", 1)[0]})\n`);
+    return { code: typeof code === "number" ? code : 1 };
+  }
+  return { doc };
+}
+
 async function composeStatus({ args, json, deps, writeOut, writeErr }) {
+  const viewEq = args.find((a) => a.startsWith("--view="));
+  const at = args.indexOf("--view");
+  const view = viewEq ? viewEq.slice("--view=".length) : (at >= 0 ? args[at + 1] : undefined);
+  const hasView = viewEq !== undefined || at >= 0;
+  if (hasView) {
+    if (typeof view !== "string" || view === "" || view.startsWith("--")) { writeErr(`model-fit status: --view requires a value (expected one of: ${STATUS_VIEWS.join(", ")})\n`); return 2; }
+    if (!STATUS_VIEWS.includes(view)) { writeErr(`model-fit status: unknown --view ${view} (expected one of: ${STATUS_VIEWS.join(", ")})\n`); return 2; }
+    if (view === "quota") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "quota.mjs", view);
+      if (!doc) return code;
+      // Wave-3 C + GGA defect 3: status is read-only; reuse the cached
+      // snapshot with refresh:false, never force a live Keeper refresh
+      // (Keeper POST mutates its observation state). Cold cache reports
+      // availability "cold" with no fetch.
+      let quotaRemaining = null;
+      try { quotaRemaining = await resolveSharedQuota(deps, { refresh: false }); } catch { quotaRemaining = null; }
+      if (json) writeOut(`${JSON.stringify({ ...doc, quotaRemaining: quotaRemaining ? { evidence: quotaRemaining.evidence ?? {}, byBillingPool: quotaRemaining.byBillingPool ?? {}, sources: quotaRemaining.sources ?? {}, acquiredAt: quotaRemaining.acquiredAt ?? null, fromCache: quotaRemaining.fromCache ?? null, persisted: quotaRemaining.persisted ?? null, persistError: quotaRemaining.persistError ?? null, supersededBy: quotaRemaining.supersededBy ?? null } : null }, null, 2)}\n`);
+      else {
+        writeOut(`status quota: capturedAt=${doc.capturedAt ?? "unknown"} domains=${Object.keys(doc.domains ?? {}).length} roles=${(doc.roles ?? []).length}\n`);
+        for (const [domain, d] of Object.entries(doc.domains ?? {})) writeOut(`  ${domain} plan=${d.plan ?? "unknown"} kind=${d.kind ?? "unknown"} accounts=${d.accounts ?? "unknown"} chokepoint=${d.chokepoint ?? "unknown"}\n`);
+        for (const r of (doc.roles ?? []).slice(0, 21)) writeOut(`  ${r.role} domain=${r.domain ?? "unknown"} model=${r.model ?? "unknown"} allowance=${r.allowance?.kind ?? "unknown"} monthlyUsd=${r.allowance?.monthlyUsd ?? "unknown"}\n`);
+        const rem = quotaRemaining?.evidence ?? {};
+        for (const [domain, e] of Object.entries(rem)) writeOut(`  remaining ${domain} remaining=${e.remaining ?? "unknown"} exhausted=${e.exhausted ?? "unknown"} source=${e.source ?? "unknown"}${e.multiPool ? ` pools=${(e.billingPools ?? []).join(",")}` : ""}\n`);
+        if (!Object.keys(rem).length) writeOut(`  remaining: none (no remaining-quota evidence; sources=${JSON.stringify(quotaRemaining?.sources ?? {})})\n`);
+        // #234: surface the snapshot commit outcome additively (text path
+        // only when the snapshot reported one); freshness derives from
+        // stale top-level only, never downgraded by a persist failure.
+        if (quotaRemaining && (quotaRemaining.persisted != null || quotaRemaining.persistError != null || quotaRemaining.supersededBy != null)) writeOut(`  quotaCommit persisted=${quotaRemaining.persisted ?? "unknown"}${quotaRemaining.persistError != null ? ` persistError=${JSON.stringify(quotaRemaining.persistError)}` : ""}${quotaRemaining.supersededBy != null ? ` supersededBy=${quotaRemaining.supersededBy}` : ""}\n`);
+      }
+      return 0;
+    }
+    if (view === "routes") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "agent-routing.mjs", view);
+      if (!doc) return code;
+      if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+      else {
+        const rows = doc.rows ?? [];
+        const counts = {};
+        for (const r of rows) counts[r.status ?? "unknown"] = (counts[r.status ?? "unknown"] ?? 0) + 1;
+        writeOut(`status routes: rows=${rows.length} ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(" ") || "none"} unmapped=${(doc.unmapped ?? []).length} mode=${doc.routingMode ?? "unknown"}\n`);
+        for (const r of rows.slice(0, 21)) writeOut(`  ${r.agent} role=${r.role} status=${r.status} projected=${r.projected?.model ?? "-"} gentle=${r.gentle?.model ?? "-"}\n`);
+      }
+      return 0;
+    }
+    if (view === "candidates") {
+      const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "matrix.mjs", view);
+      if (!doc) return code;
+      // Wave-3 Track 4: lifecycle derived over the SAME matrix rows (no
+      // second catalog). Evidence sets come from row fields: indexed =
+      // route present, priced = non-placeholder price, benchmarked =
+      // measured tps/coding, capable = context declared and floor not
+      // FAIL. validated/approved stay empty here (no replay evidence in
+      // matrix rows), so rows cap at candidate until a refresh records
+      // replay evidence — assignment alone never validates.
+      const rawRows = doc.rows ?? [];
+      const ids = rawRows.map((r, i) => String(r.route ?? `row-${i}`));
+      const lifecycle = deriveLifecycle({
+        previous: rawRows.map((r, i) => ({ id: ids[i] })),
+        current: rawRows.map((r, i) => ({ id: ids[i], assigned: false, routed: false })),
+        indexedIds: new Set(ids),
+        pricedIds: new Set(ids.filter((_, i) => rawRows[i].price && !/^[—-]$/.test(String(rawRows[i].price).trim()) && String(rawRows[i].price).toUpperCase() !== "UNKNOWN")),
+        benchmarkedIds: new Set(ids.filter((_, i) => /[0-9]/.test(String(rawRows[i].tps ?? "")) || /[0-9]/.test(String(rawRows[i].coding ?? "")))),
+        capableIds: new Set(ids.filter((_, i) => (rawRows[i].contextWindow != null || rawRows[i].context != null) && !/FAIL/i.test(String(rawRows[i].floor ?? "")))),
+        validatedIds: new Set(),
+        approvedIds: new Set(),
+        confirmedRemovedIds: new Set(),
+      });
+      const rows = rawRows.map((r, i) => ({ ...r, lifecycle: lifecycle[ids[i]] ?? "unknown" }));
+      if (json) writeOut(`${JSON.stringify({ view, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, evidence: doc.evidence ?? null, lifecycleCounts: lifecycleCounts(lifecycle), rows }, null, 2)}\n`);
+      else {
+        writeOut(`status candidates: rows=${rows.length} capturedAt=${doc.capturedAt ?? "unknown"} lifecycle=${JSON.stringify(lifecycleCounts(lifecycle))}\n`);
+        for (const r of rows.slice(0, 21)) writeOut(`  ${r.role ?? "unknown"} route=${r.route ?? "unknown"} effort=${r.effort ?? "unknown"} domain=${r.domain ?? "unknown"} plan=${r.plan ?? "unknown"} lifecycle=${r.lifecycle}\n`);
+      }
+      return 0;
+    }
+    // usage
+    const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "usage.mjs", view);
+    if (!doc) return code;
+    if (json) writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+    else {
+      writeOut(`status usage: days=${doc.days ?? "unknown"} entries=${doc.entries ?? "unknown"} routes=${(doc.routes ?? []).length} domains=${Object.keys(doc.domains ?? {}).length}\n`);
+      for (const p of (doc.planFit ?? []).slice(0, 10)) writeOut(`  ${p.domain} plan=${p.plan ?? "unknown"} kind=${p.kind ?? "unknown"} 5h=${p.cell5h ?? "unknown"} week=${p.cellWeek ?? "unknown"}\n`);
+    }
+    return 0;
+  }
   const getSnapshot = deps.getSnapshot ?? getInventorySnapshot;
   const cachePath = flagValue(args, "--cache");
   const { inventory, preflight } = await getSnapshot({ refresh: false, ...(cachePath ? { cachePath } : {}) });
@@ -316,7 +442,7 @@ async function composeUsageAudit({ args, json, deps, writeOut }) {
   if (collectPi) { try { pi = collectPi({ days, now }); } catch { pi = null; } }
   const fetchKeeper = deps.fetchKeeperObservations ?? defaultFetchKeeper;
   let keeper = null;
-  try { keeper = await fetchKeeper({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }); } catch { keeper = null; }
+  try { keeper = await fetchKeeper({ env: deps.env ?? process.env, range: days <= 1 ? "today" : days <= 7 ? "7d" : "30d", ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }); } catch { keeper = null; }
   const observations = buildObservations({ events, pi, keeper: keeper?.availability === "present" ? keeper : null, since });
   const telemetrySources = telemetrySourcesFor({ env: deps.env ?? process.env, pi, keeperAvailability: keeper?.availability ?? null });
   if (json) writeOut(`${JSON.stringify({ generatedAt: new Date(now).toISOString(), windowDays: days, source: LOG_PATHS, note: "Observed local usage from the Beacon endpoint log; audit only, no file written.", models: rows, observations, telemetrySources }, null, 2)}\n`);
@@ -366,7 +492,13 @@ async function composeCacheStatus({ json, deps, writeOut }) {
   return fresh ? 0 : 1;
 }
 
-async function composeReportLatest({ json, deps, writeOut, writeErr }) {
+async function composeReportLatest({ args = [], json, deps, writeOut, writeErr }) {
+  // Unknown positionals/flags never silently succeed (PR #191 review #1):
+  // `report bogus` and `report --diff models` exit 2 until implemented.
+  const unknownPos = positionals(args);
+  if (unknownPos.length) { writeErr(`model-fit report: unknown subcommand ${unknownPos[0]} (expected: report | report latest)\n`); return 2; }
+  const unsupported = args.find((a) => a.startsWith("--") && !["--json", "--apply"].includes(a.split("=")[0]));
+  if (unsupported) { writeErr(`model-fit report: unsupported flag ${unsupported.split("=")[0]} (not implemented; use report | report latest)\n`); return 2; }
   // Explicit deps pin the search dirs for tests; otherwise the user reports
   // dir (state-paths) is searched first and the legacy package reports/ is a
   // read-only fallback. Nothing here ever writes.
@@ -539,12 +671,21 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   // (tests) or resolved here exactly as fit select does; absent env emits
   // nothing and explainFit keeps its legacy provenance verdict.
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
+  let quotaSnapshotStaleExplain = false;
+  let quotaAcquiredExplain = false;
+  let quotaPersistOutcomeExplain = null;
   if (quotaEvidenceByDomain === undefined) {
     try {
-      const resolveRemaining = deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining;
-      const remaining = await resolveRemaining({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) });
+      const remaining = await resolveSharedQuota(deps, { refresh: false });
+      quotaAcquiredExplain = true;
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
+      quotaSnapshotStaleExplain = remaining?.stale === true;
+      // #234: surface the commit outcome additively; quotaFreshThisOperation
+      // still derives from stale only (not downgraded on persist failure).
+      quotaPersistOutcomeExplain = { persisted: remaining?.persisted ?? null, persistError: remaining?.persistError ?? null, supersededBy: remaining?.supersededBy ?? null };
     } catch { quotaEvidenceByDomain = undefined; }
   }
   const result = explainFit({
@@ -556,10 +697,14 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     plans,
     benchmarks: deps.benchmarks,
     contextWindows,
-    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true } : {}),
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; acquired evidence keeps the stale-derived default.
+    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (quotaAcquiredExplain ? !quotaSnapshotStaleExplain : false) } : {}),
+    ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
+    ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, persisted: quotaPersistOutcomeExplain?.persisted ?? null, persistError: quotaPersistOutcomeExplain?.persistError ?? null, supersededBy: quotaPersistOutcomeExplain?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitExplain(result));
   // The explain succeeded even when no row is eligible: exit 0, text says unavailable.
   return 0;
@@ -759,212 +904,6 @@ function deriveRuntimeHealth(deps) {
   return runtimeHealthFromSnapshot(snapshot);
 }
 
-// --- Quota-exhaustion move (#19): composing handler only; selector stays
-// pure. A move fires ONLY under --apply, when the verdict selected a
-// different eligible route because the per-family primary (pin if present,
-// else first matrix row for the role) fails quota-policy with an explicit
-// quota-exhausted verdict on FRESH evidence (selector's own quotaFresh
-// rule). With --role at most that role is evaluated; without --role every
-// family's current primary is evaluated (#19 C10) and only explicitly
-// exhausted primaries move (same guards/cooldown/log). Persistence goes
-// through agent-routing's exported computeDesiredAssignments into gentle-pi
-// models.json with the same dated-backup and pin/active-profile guards its
-// --apply main enforces.
-// Every applied/blocked outcome appends one dated JSONL
-// decision record under the user reports dir (state-paths, never the
-// repo). Hysteresis: every role on an exhausted family moves its own
-// agents, but a family is never returned in the same operation as a move
-// away from it (families written this operation are tracked); the record
-// carries movesThisOperation and lastMoveAt read back from prior records.
-// Executed recovery (#19 C11): fresh restored evidence executes
-// the return move write-back (action=return) through the same owner ONLY
-// when decision records exist, the last switch for the family is strictly
-// older than this operation, and fewer than 3 move/return alternations are
-// recorded for the family — the >=3-alternation hysteresis trigger named
-// in selector.mjs. Absent/thin history, same-operation, or >=3 alternations
-// blocks the return with no write.
-function quotaDecisionsPath(deps) {
-  return deps.quotaDecisionRecordsPath ?? join(resolveReportsDir({ env: deps.env ?? process.env, packageRoot: ROOT }), "quota-move-decisions.jsonl");
-}
-function readDecisionRecords(path) {
-  try {
-    return readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
-  } catch { return []; }
-}
-function pinRouteOf(pin) {
-  if (pin == null) return null;
-  return typeof pin === "string" ? pin : pin.route ?? pin.model ?? null;
-}
-function quotaEntrySummary(entry) {
-  if (!entry || typeof entry !== "object") return null;
-  return { remaining: entry.remaining ?? null, exhausted: entry.exhausted ?? null, source: entry.source ?? null, provider: entry.provider ?? null, authIndex: entry.authIndex ?? null, acquiredAt: entry.acquiredAt ?? entry.capturedAt ?? null };
-}
-function planQuotaMove({ result, role, pins, evidence, freshThisOperation, records, nowMs = undefined, movedFamiliesThisOperation = [] }) {
-  const mine = result.candidates.filter((c) => !role || c.role === role || c.role === `alias:${role}`);
-  const primaryRoute = pinRouteOf(pins?.[role]) ?? mine[0]?.route ?? null;
-  const from = primaryRoute ? mine.find((c) => String(c.route) === String(primaryRoute)) ?? mine[0] : mine[0];
-  if (!from) return { action: "none", reason: "no candidate for role" };
-  const family = from.domain;
-  const entry = evidence?.[family] ?? null;
-  const fresh = quotaFresh(entry, freshThisOperation);
-  const quotaGate = from.gates.find((g) => g.gate === "quota-policy");
-  const lastMoveAt = records.filter((r) => r.action === "move" && r.role === role && r.family === family).map((r) => r.recordedAt).filter(Boolean).sort().at(-1) ?? null;
-  const switches = records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.family === family).map((r) => r.recordedAt).filter(Boolean).sort();
-  const lastSwitchAt = switches.at(-1) ?? null;
-  const now = nowMs ?? Date.now();
-  const base = { role, family, from: from.route, lastMoveAt, lastSwitchAt, alternations: switches.length, movesThisOperation: 0 };
-  const familyWritten = movedFamiliesThisOperation.includes(family);
-  // Record-based recovery (#19 C11): after a move, saved models.json names
-  // the replacement and pins derive from it, so the current primary is the
-  // move target. The authoritative restored route is the last move
-  // record's `from` for this role; recover that route when its family
-  // evidence is fresh-positive again, under the same hysteresis guards.
-  const roleSwitches = records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.recordedAt).sort((a, b) => String(a.recordedAt).localeCompare(String(b.recordedAt)));
-  const lastSwitchRec = roleSwitches.at(-1) ?? null;
-  if (lastSwitchRec?.action === "move" && lastSwitchRec.from) {
-    const target = mine.find((c) => String(c.route) === String(lastSwitchRec.from));
-    if (target) {
-      const targetFamily = target.domain;
-      const targetEntry = evidence?.[targetFamily] ?? null;
-      const targetGate = target.gates.find((g) => g.gate === "quota-policy");
-      const targetSwitches = roleSwitches.filter((r) => r.family === targetFamily);
-      const targetBase = { role, family: targetFamily, from: lastSwitchRec.to ?? from.route, lastMoveAt: lastSwitchRec.recordedAt, lastSwitchAt: targetSwitches.at(-1)?.recordedAt ?? null, alternations: targetSwitches.length, movesThisOperation: 0 };
-      if (quotaFresh(targetEntry, freshThisOperation) && typeof targetEntry?.remaining === "number" && targetEntry.remaining > 0 && targetGate?.status === "pass") {
-        // Recovery must restore a route that answers on EVERY gate, not
-        // only quota: a former primary failing health/listing/etc. stays moved.
-        if (!target.gates.every((g) => g.status === "pass")) return { ...targetBase, action: "none", reason: "former primary does not pass all eligibility gates; no return" };
-        if (movedFamiliesThisOperation.includes(targetFamily)) return { ...targetBase, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
-        const lastMs = Date.parse(targetBase.lastSwitchAt ?? "");
-        if (!Number.isFinite(lastMs) || lastMs >= now) return { ...targetBase, action: "none", reason: "last recorded switch is not older than this operation; no return" };
-        if (targetSwitches.length >= 3) return { ...targetBase, action: "none", reason: ">=3 move/return alternations in decision history; hysteresis blocks return" };
-        return { ...targetBase, action: "return", to: target.route, quotaGate: targetGate, entry: targetEntry, reason: "fresh evidence shows the moved primary restored; return executed through the same apply owner" };
-      }
-    }
-  }
-  if (quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence)) {
-    if (!fresh) return { ...base, action: "none", reason: "primary quota-exhausted evidence is not fresh this operation; no move" };
-    // No per-family write ban for moves: every role on an exhausted family
-    // must move its own agents (C10). The same-operation ban applies only
-    // to returns (never return in the operation of a move away, C11).
-    if (result.status !== "selected" || !result.selected) return { ...base, action: "none", reason: `primary is quota-exhausted but no eligible replacement was selected (status=${result.status})` };
-    if (String(result.selected.route) === String(from.route)) return { ...base, action: "none", reason: "selected route is the exhausted primary (pin override); no move without a selected replacement" };
-    return { ...base, action: "move", to: result.selected.route, quotaGate, entry };
-  }
-  if (fresh && typeof entry?.remaining === "number" && entry.remaining > 0 && quotaGate?.status === "pass") {
-    // Executed recovery (#19 C11) hysteresis: a prior move record must exist,
-    // the last switch must be strictly older than this operation, and fewer
-    // than 3 recorded alternations may exist for this family (selector.mjs
-    // >=3-alternation trigger). Never return in the operation of a move away.
-    if (familyWritten) return { ...base, action: "none", reason: "family already moved this operation; no return in the same operation as a move away" };
-    if (!from.gates.every((g) => g.status === "pass")) return { ...base, action: "none", reason: "primary does not pass all eligibility gates; no return" };
-    if (lastMoveAt === null) return { ...base, action: "none", reason: "no prior move record for this family; no return without decision-record history" };
-    const lastSwitchMs = Date.parse(lastSwitchAt ?? "");
-    if (!Number.isFinite(lastSwitchMs) || lastSwitchMs >= now) return { ...base, action: "none", reason: "last recorded switch is not older than this operation; no return" };
-    if (switches.length >= 3) return { ...base, action: "none", reason: ">=3 move/return alternations in decision history; hysteresis blocks return" };
-    if (switches.at(-1) && records.filter((r) => (r.action === "move" || r.action === "return") && r.role === role && r.family === family).sort((a, b) => String(a.recordedAt).localeCompare(String(b.recordedAt))).at(-1)?.action === "return") return { ...base, action: "none", reason: "primary already returned by the last recorded switch; no return" };
-    return { ...base, action: "return", to: from.route, quotaGate, entry, reason: "fresh evidence shows the primary restored; return executed through the same apply owner" };
-  }
-  return { ...base, action: "none", reason: "primary is not quota-exhausted on fresh evidence" };
-}
-function persistQuotaMove({ result, role, pins, evidence, freshThisOperation, deps, nowMs, movedFamiliesThisOperation = [] }) {
-  const now = nowMs ?? deps.now ?? Date.now();
-  const recordedAt = new Date(now).toISOString();
-  const path = quotaDecisionsPath(deps);
-  const records = readDecisionRecords(path);
-  const plan = planQuotaMove({ result, role, pins, evidence, freshThisOperation, records, nowMs: now, movedFamiliesThisOperation });
-  if (plan.action === "none") return { action: "none", role: plan.role ?? role, family: plan.family ?? null, from: plan.from ?? null, to: null, reason: plan.reason };
-  const fromCandidate = result.candidates.find((c) => String(c.route) === String(plan.from));
-  const selectedCandidate = result.candidates.find((c) => result.selected && String(c.route) === String(result.selected.route));
-  const record = {
-    recordedAt,
-    date: recordedAt.slice(0, 10),
-    action: plan.action,
-    role,
-    family: plan.family,
-    domain: plan.family,
-    from: plan.from,
-    to: plan.to ?? null,
-    applyGate: "--apply",
-    writer: "agent-routing computeDesiredAssignments -> gentle-pi models.json",
-    backup: null,
-    why: {
-      detector: plan.quotaGate ? `quota-policy ${plan.quotaGate.status}: ${plan.quotaGate.evidence}` : null,
-      quotaEvidence: quotaEntrySummary(plan.entry),
-      reason: plan.reason ?? null,
-    },
-    gateResults: (selectedCandidate?.gates ?? fromCandidate?.gates ?? []).map((g) => ({ gate: g.gate, status: g.status })),
-    cooldown: { movesThisOperation: plan.action === "move" || plan.action === "return" ? 1 : 0, maxMovesPerFamilyPerOperation: 1, lastMoveAt: plan.lastMoveAt, lastSwitchAt: plan.lastSwitchAt ?? null, alternations: plan.alternations ?? 0 },
-  };
-  const writeRecord = () => { mkdirSync(dirname(path), { recursive: true }); appendFileSync(path, `${JSON.stringify(record)}\n`); };
-  const configHome = deps.configHome ?? process.env.GENTLE_PI_CONFIG_HOME ?? join(homedir(), ".pi", "gentle-ai");
-  const cwd = deps.cwd ?? process.cwd();
-  const store = readProfilesStore(configHome);
-  const routing = resolveProfileRouting(readProfilePins(cwd), store);
-  const savedPath = join(configHome, "models.json");
-  const savedFile = readJsonFile(savedPath);
-  const modelsMalformed = existsSync(savedPath) && savedFile === null;
-  const blocked = modelsMalformed
-    ? `${savedPath} is not valid JSON; fix or remove it, then retry`
-    : routing.winner
-    ? `gentle-pi routes through pick ${routing.winner.source} "${routing.winner.profile}"; models.json is inert here`
-    : store.active
-      ? `gentle-pi has the active profile "${store.active}"; models.json is inert here`
-      : savedFile !== null && (typeof savedFile !== "object" || Array.isArray(savedFile))
-        ? `${savedPath} is not a JSON object; fix or remove it, then retry`
-        : null;
-  const mapping = readJsonFile(join(ROOT, "references", "agent-routing.json"))?.agents ?? {};
-  const agents = Object.entries(mapping).filter(([, r]) => r === role).map(([agent]) => agent);
-  const parsed = parseRoute(String(plan.to));
-  const targetCandidate = result.candidates.find((c) => String(c.route) === String(plan.to));
-  const fallbackEffort = plan.action === "return" ? (targetCandidate?.row?.effort ?? fromCandidate?.row?.effort ?? result.selected?.effort) : result.selected?.effort;
-  const effort = parsed.thinking ?? (fallbackEffort && fallbackEffort !== "unknown" ? fallbackEffort : null);
-  if (!blocked && !agents.length) record.why.reason = `no gentle-pi agent maps to role ${role} in references/agent-routing.json; ${plan.action === "return" ? "return" : "move"} not persisted`;
-  if (blocked || !agents.length) {
-    record.action = "blocked";
-    record.cooldown.movesThisOperation = 0;
-    record.why.reason = blocked ?? record.why.reason;
-    record.writer = null;
-    writeRecord();
-    return { ...record, record: path, reason: record.why.reason };
-  }
-  const { next } = computeDesiredAssignments(agents.map((agent) => ({ agent, projected: { model: parsed.model, thinking: effort } })), savedFile ?? {});
-  mkdirSync(configHome, { recursive: true });
-  if (existsSync(savedPath)) {
-    record.backup = `${savedPath}.bak-agent-routing-${recordedAt.replace(/[:.]/g, "")}`;
-    writeFileSync(record.backup, `${JSON.stringify(savedFile, null, 2)}\n`);
-  }
-  // Transaction: atomic publish (temp + rename, never a partial file),
-  // then the decision record append. If the append fails, the routing
-  // change is rolled back from the dated backup (or removed when there
-  // was no prior file) and the outcome reports blocked: no recorded move
-  // that did not occur, and no unrecorded move left in place.
-  const tempPath = `${savedPath}.tmp-${process.pid}`;
-  try {
-    writeFileSync(tempPath, `${JSON.stringify(next, null, 2)}\n`);
-    renameSync(tempPath, savedPath);
-  } catch (error) {
-    try { unlinkSync(tempPath); } catch { /* temp may not exist */ }
-    throw error;
-  }
-  try {
-    writeRecord();
-  } catch (error) {
-    let rolledBack = false;
-    try {
-      if (record.backup && existsSync(record.backup)) {
-        const rollbackTemp = `${savedPath}.tmp-${process.pid}`;
-        writeFileSync(rollbackTemp, readFileSync(record.backup));
-        renameSync(rollbackTemp, savedPath);
-      } else if (!record.backup) {
-        unlinkSync(savedPath);
-      }
-      rolledBack = true;
-    } catch { rolledBack = false; }
-    return { ...record, action: "blocked", record: null, reason: `decision record append failed (${String(error?.message ?? error).split("\n", 1)[0]}); routing change ${rolledBack ? "rolled back" : "rollback FAILED - restore from " + (record.backup ?? "scratch")}` };
-  }
-  return { ...record, record: path };
-}
-
 async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr }) {
   const intent = flagValue(args, "--intent") ?? undefined;
   const role = flagValue(args, "--role") ?? null;
@@ -1007,12 +946,21 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   const mappedQuota = mapQuotaEvidence(quota.doc, deps);
   let quotaEvidenceByDomain = mappedQuota;
   let quotaRemainingSources = null;
+  // #244-3: an injected pool map forwards independently of domain-evidence
+  // injection (explain already did); snapshot fills only when not injected.
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
+  let quotaSnapshotStale = false;
+  let quotaPersistOutcome = null;
   if (!deps.quotaEvidenceByDomain) {
-    const resolveRemaining = deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining;
     try {
-      const remaining = await resolveRemaining({ env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) });
+      const remaining = await resolveSharedQuota(deps);
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
+      quotaSnapshotStale = remaining?.stale === true; // cold snapshot contributes no evidence; mappedQuota (spawned this operation) keeps its own freshness
+      // #234: surface the commit outcome additively; quotaFreshThisOperation
+      // below still derives from stale only (not downgraded on persist failure).
+      quotaPersistOutcome = { persisted: remaining?.persisted ?? null, persistError: remaining?.persistError ?? null, supersededBy: remaining?.supersededBy ?? null };
     } catch { quotaEvidenceByDomain = mappedQuota; }
   }
   const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth(deps);
@@ -1033,12 +981,16 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     // emitted remaining field is same-operation fresh (capturedAt still
     // passes through untouched). Live quota emits no remaining field,
     // so the mapped evidence is {} and the gate stays unknown.
-    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? true,
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; snapshot-acquired/mapped keeps the stale-derived default.
+    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (deps.quotaEvidenceByDomain ? false : !quotaSnapshotStale),
+    ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     contextWindows,
     capabilitiesByRoute,
     benchmarks: deps.benchmarks,
     ...(runtimeHealthByDomain !== undefined ? { runtimeHealthByDomain } : {}),
     ...(runtimeHealthByRoute !== undefined ? { runtimeHealthByRoute } : {}),
+    ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now: deps.now,
   });
   let result;
@@ -1051,8 +1003,10 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   // --role every family's current primary is evaluated (C10), moving or
   // returning only explicitly exhausted/restored primaries through the same
   // persistQuotaMove owner (guards, cooldown, decision log). Without
-  // --apply fit select writes nothing (adapters above only read, plus the
-  // optional health snapshot file read, never a probe run).
+  // Without --apply fit select performs no routing writes: the quota
+  // adapter may acquire evidence and update the shared snapshot cache file
+  // (quota-snapshot.json), which is evidence cache, not routing state.
+  // Routing moves happen only in the --apply block below.
   let quotaMove = null;
   let quotaMoves = null;
   if (apply) {
@@ -1079,7 +1033,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     }
     if (quotaMove) result = { ...result, quotaMove, ...(quotaMoves ? { quotaMoves } : {}) };
   }
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null, persisted: quotaPersistOutcome?.persisted ?? null, persistError: quotaPersistOutcome?.persistError ?? null, supersededBy: quotaPersistOutcome?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitSelect(result));
   // Selection completed (selected, pinned, unavailable and unknown are all
   // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,

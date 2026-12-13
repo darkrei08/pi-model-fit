@@ -1,0 +1,29 @@
+{
+  "authIndex": "idx-amt",
+  "status": "completed",
+  "refreshed_at": "2026-12-12T08:00:00Z",
+  "observation": {
+    "provider": "codex",
+    "status": "complete",
+    "freshness": "fresh",
+    "observed_at": "2026-12-12T08:00:00Z",
+    "auth_index": "idx-amt",
+    "windows": [
+      {
+        "key": "w1",
+        "reset_at": "2026-12-19T08:00:00Z"
+      }
+    ]
+  },
+  "quota": {
+    "subscription": { "provider": "codex" },
+    "quota": [
+      {
+        "key": "w1",
+        "remaining": 500,
+        "limit": 1000,
+        "resetAt": "2026-12-19T08:00:00Z"
+      }
+    ]
+  }
+}

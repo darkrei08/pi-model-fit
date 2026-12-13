@@ -1,0 +1,42 @@
+{
+  "syncedAt": "2026-12-11T12:27:23.000Z",
+  "sources": {
+    "official": {
+      "url": "https://opencode.ai/inference/go/v1/models",
+      "status": 200,
+      "matchedModels": 37
+    },
+    "modelsDev": {
+      "url": "https://models.dev/api.json",
+      "provider": "opencode-go",
+      "status": 200,
+      "fillModels": [
+        "hy3",
+        "hy4-preview"
+      ],
+      "label": "models.dev third-party-claim"
+    }
+  },
+  "modelCount": 39,
+  "files": [
+    "catalog.json",
+    "sync.json"
+  ],
+  "derivedFrom": {
+    "sourceUrl": "https://opencode.ai/inference/go/v1/models",
+    "capturedAt": "2026-12-11T12:27:23.000Z",
+    "rawSha256": "a3bb7882a08fe174b18cfb88fa7b27e3c472e5e3b5c1479af74f6b4e9d427543",
+    "modelsDev": {
+      "sourceUrl": "https://models.dev/api.json",
+      "provider": "opencode-go",
+      "capturedAt": "2026-12-11T12:27:23.000Z",
+      "rawSha256": "6643fab0748ae381a23f7bbfb37e08cfde0d6eb12fc7f4b490677e7d1299f216",
+      "label": "models.dev third-party-claim"
+    },
+    "fillModels": [
+      "hy3",
+      "hy4-preview"
+    ],
+    "fillLabel": "models.dev third-party-claim"
+  }
+}

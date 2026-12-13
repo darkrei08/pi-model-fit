@@ -7,7 +7,24 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const KEEPER_ENV = { url: "CPA_USAGE_KEEPER_URL", token: "CPA_USAGE_KEEPER_TOKEN" };
+export const KEEPER_ENV = { url: "CPA_USAGE_KEEPER_URL", token: "CPA_USAGE_KEEPER_TOKEN", embedSession: "CPA_USAGE_KEEPER_EMBED_SESSION", password: "CPA_USAGE_KEEPER_PASSWORD" };
+// W5-02: ONE Keeper configuration for quota + telemetry. Precedence mirrors
+// quota-remaining (embed > password-cookie > Bearer). Returns null when no
+// credential leg is configured; callers needing a cookie login (quota
+// refresh POST) perform it themselves — GET telemetry either sends the
+// embed/Bearer headers directly or, for password-only config, reports
+// absent here and lets the quota leg own login. Never logs values.
+export function keeperAuthHeaders(env = process.env) {
+  const embed = typeof env?.[KEEPER_ENV.embedSession] === "string" && env[KEEPER_ENV.embedSession] ? env[KEEPER_ENV.embedSession] : null;
+  if (embed) return { "x-cpa-usage-keeper-embed": "cpamc", "x-cpa-usage-keeper-embed-session": embed };
+  const token = typeof env?.[KEEPER_ENV.token] === "string" && env[KEEPER_ENV.token] ? env[KEEPER_ENV.token] : null;
+  if (token) return { authorization: `Bearer ${token}` };
+  return null;
+}
+export function keeperConfigured(env = process.env) {
+  const hasUrl = typeof env?.[KEEPER_ENV.url] === "string" && !!env[KEEPER_ENV.url];
+  return hasUrl && keeperAuthHeaders(env) !== null;
+}
 export const OBSERVATIONS_CAP = 5000;
 
 // Field names below are the actual names observed in source output on
@@ -82,11 +99,11 @@ function isoTimestamp(value) {
 // measured presence (file exists / env configured); nothing here probes the
 // network, so an unmeasured source stays 'unknown', never guessed present.
 export function resolveTelemetrySources({ env = process.env, availability = {} } = {}) {
-  const keeperConfigured = Boolean(str(env[KEEPER_ENV.url]) && str(env[KEEPER_ENV.token]));
+  const isKeeperConfigured = keeperConfigured(env);
   const measured = {
     "pi-session-jsonl": availability.pi ?? "unknown",
     "agent-beacon": availability.beacon ?? "unknown",
-    "cpa-usage-keeper": availability.keeper ?? (keeperConfigured ? "unknown" : "absent"),
+    "cpa-usage-keeper": availability.keeper ?? (isKeeperConfigured ? "unknown" : "absent"),
     "cliproxyapi-gateway": availability.gateway ?? "unknown",
     engram: availability.engram ?? "unknown",
     "research-benchmark-artifacts": availability.artifacts ?? "unknown",
@@ -100,7 +117,7 @@ export function resolveTelemetrySources({ env = process.env, availability = {} }
     envVars: source.envVars,
     integrated: source.integrated,
     ...(source.reason ? { reason: source.reason } : {}),
-    ...(source.id === "cpa-usage-keeper" && !keeperConfigured
+    ...(source.id === "cpa-usage-keeper" && !isKeeperConfigured
       ? { reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token}; unauthenticated GET /api/v1/usage/events returned 401 on this host (2026-12-10 probe)` }
       : {}),
   }));
@@ -213,24 +230,131 @@ export function normalizeObservations(rawList = [], { source, since = null, limi
 // Keeper read path: only when BOTH env vars are configured, bounded <=5s,
 // never throws. Absent env -> availability 'absent', zero records; any
 // transport failure -> 'unreachable'. Records are normalized keeper rows.
-export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500 } = {}) {
+// Keeper events contract (verified live 2026-12-12): range is REQUIRED
+// (today|7d|30d; "all"/"week" rejected) and page_size must be one of
+// 20|50|100 (5/10/500 -> 400 invalid page_size). The old limit-only query
+// therefore always failed live with 400.
+export const KEEPER_EVENT_RANGES = ["today", "7d", "30d"];
+export function keeperPageSize(limit) {
+  const n = Number(limit);
+  if (Number.isFinite(n) && n >= 100) return 100;
+  if (Number.isFinite(n) && n >= 50) return 50;
+  return 20;
+}
+// Pagination (#202, decision .ai/decisions/0010-keeper-pagination.md): the
+// pinned Keeper serves cursor pages (cursor_mode + next_cursor, envelope
+// total_count/total_pages/has_more, ORDER timestamp DESC, id DESC). Walk
+// pages until the window is exhausted, the caller's record limit stops the
+// walk, or the hard page cap binds; an unfinished walk is truncated=true
+// with the upstream total surfaced, never a silent first page. Rows are
+// deduped by their stable event id (first occurrence wins, upstream order
+// preserved); a failure mid-walk is unreachable with the failed page named.
+// A legacy envelope-free payload has no continuation signal and stays one
+// page. total_count is -1 on cursor continuations upstream, so the first
+// non-negative total wins.
+export const KEEPER_PAGINATION_MAX_PAGES = 50;
+const finiteNonNegative = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+
+export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500, range = "30d", maxPages = KEEPER_PAGINATION_MAX_PAGES } = {}) {
   const baseUrl = str(env[KEEPER_ENV.url]);
-  const token = str(env[KEEPER_ENV.token]);
-  if (!baseUrl || !token) return { availability: "absent", records: [], total: 0, truncated: false, reason: `requires ${KEEPER_ENV.url} + ${KEEPER_ENV.token}` };
+  const auth = keeperAuthHeaders(env);
+  if (!baseUrl || !auth) return { availability: "absent", records: [], total: 0, truncated: false, truncationKind: null, pages: 0, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_ENV.embedSession})` };
   const bounded = Math.min(Math.max(timeoutMs, 1), 5000);
+  const limitNum = Number(limit);
+  const recordCap = Number.isFinite(limitNum) && limitNum > 0 ? Math.min(Math.ceil(limitNum), OBSERVATIONS_CAP) : OBSERVATIONS_CAP;
+  const pageCap = Number.isFinite(Number(maxPages)) && Number(maxPages) >= 1 ? Math.floor(Number(maxPages)) : KEEPER_PAGINATION_MAX_PAGES;
+  const pageFailed = (page, detail) => ({ availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages: page, reason: `keeper pagination failed at page ${page}: ${detail}` });
+  const seenIds = new Set();
+  const rawRows = [];
+  let upstreamTotal = null;
+  let cursor = null;
+  let pageFallback = false;
+  let pageNumber = 1;
+  let pages = 0;
+  let boundStop = null;
   try {
-    const url = new URL("/api/v1/usage/events", baseUrl);
-    url.searchParams.set("limit", String(limit));
-    const response = await fetchImpl(url.toString(), {
-      headers: { accept: "application/json", authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(bounded),
-    });
-    if (!response.ok) return { availability: "unreachable", records: [], total: 0, truncated: false, reason: `keeper returned HTTP ${response.status}` };
-    const payload = await response.json();
-    const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.events) ? payload.events : []);
-    const { records, total, truncated } = normalizeObservations(rows, { source: "cpa-usage-keeper", limit: OBSERVATIONS_CAP });
-    return { availability: "present", records, total, truncated, reason: null };
+    while (pages < pageCap) {
+      pages += 1;
+      const url = new URL("/api/v1/usage/events", baseUrl);
+      url.searchParams.set("range", KEEPER_EVENT_RANGES.includes(range) ? range : "30d");
+      url.searchParams.set("page_size", String(keeperPageSize(limit)));
+      const sentCursor = cursor;
+      if (cursor !== null) { url.searchParams.set("cursor_mode", "true"); url.searchParams.set("cursor", cursor); }
+      else if (pages > 1) url.searchParams.set("page", String(pageNumber));
+      else url.searchParams.set("cursor_mode", "true");
+      const response = await fetchImpl(url.toString(), {
+        headers: { accept: "application/json", ...auth },
+        signal: AbortSignal.timeout(bounded),
+      });
+      if (!response.ok) return pages === 1
+        ? { availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages, reason: `keeper returned HTTP ${response.status}` }
+        : pageFailed(pages, `keeper returned HTTP ${response.status}`);
+      const payload = await response.json();
+      const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.events) ? payload.events : []);
+      let newRows = 0;
+      for (const row of rows) {
+        const id = row && typeof row === "object" && row.id !== undefined && row.id !== null && row.id !== "" ? String(row.id) : null;
+        if (id !== null) { if (seenIds.has(id)) continue; seenIds.add(id); }
+        rawRows.push(row);
+        newRows += 1;
+      }
+      const envelope = payload && !Array.isArray(payload) && typeof payload === "object" ? payload : {};
+      if (upstreamTotal === null) upstreamTotal = finiteNonNegative(envelope.total_count);
+      const hasMore = envelope.has_more === true;
+      const totalPages = finiteNonNegative(envelope.total_pages);
+      const currentPage = finiteNonNegative(envelope.page) ?? pageNumber;
+      const moreByPages = totalPages !== null && currentPage < totalPages;
+      const moreByTotal = upstreamTotal !== null && rawRows.length < upstreamTotal;
+      // Mode is decided once, from the first response: a server that ignored
+      // cursor_mode answers page-mode (has_more=false with real total_pages)
+      // and latches page fallback, where next_cursor is never followed. In
+      // cursor mode has_more is authoritative (continuations carry
+      // total_count=-1/total_pages=0, so a stale earlier total must not
+      // extend an exhausted walk); without a boolean has_more, the
+      // total_pages/total_count signals decide.
+      if (pages === 1 && envelope.has_more === false && moreByPages) pageFallback = true;
+      // In page mode a stale/duplicated total must not page past
+      // total_pages: moreByTotal only counts while pages remain or the
+      // server never reported total_pages. Once total_pages is known,
+      // has_more must not extend a latched page-fallback walk past it.
+      const moreByTotalBounded = moreByTotal && (totalPages === null || currentPage < totalPages);
+      const more = pageFallback && totalPages !== null ? moreByPages
+        : pageFallback ? (hasMore || moreByPages || moreByTotalBounded)
+        : typeof envelope.has_more === "boolean" ? hasMore : (moreByPages || moreByTotal);
+      if (!more) break;
+      if (rawRows.length >= recordCap) { boundStop = "limit"; break; }
+      if (pages >= pageCap) { boundStop = "pages"; break; }
+      const toPageFallback = () => { pageFallback = true; cursor = null; pageNumber = (currentPage || pages) + 1; };
+      if (pageFallback) { toPageFallback(); continue; }
+      const nextCursor = typeof envelope.next_cursor === "string" && envelope.next_cursor ? envelope.next_cursor : null;
+      if (nextCursor !== null && nextCursor !== sentCursor) {
+        // A cursor the server ignores replays the first page (zero new
+        // rows); switch to page mode instead of looping on the replay.
+        if (sentCursor !== null && newRows === 0 && (moreByPages || moreByTotal)) { toPageFallback(); continue; }
+        cursor = nextCursor; continue;
+      }
+      if (nextCursor !== null) return pageFailed(pages, "next_cursor did not advance");
+      if (moreByPages || moreByTotal) { toPageFallback(); continue; }
+      return pageFailed(pages, "has_more without a usable next_cursor");
+    }
+    const { records } = normalizeObservations(rawRows, { source: "cpa-usage-keeper", limit: recordCap });
+    const fetched = rawRows.length;
+    const total = upstreamTotal ?? fetched;
+    const incoherentTotal = upstreamTotal !== null && upstreamTotal > fetched;
+    const truncated = boundStop !== null || total > records.length || fetched > records.length || incoherentTotal;
+    const reason = boundStop === "limit" || fetched > recordCap
+      ? `keeper pagination stopped at the record limit (${recordCap}); ${total} upstream events, ${fetched} fetched`
+      : boundStop === "pages"
+        ? `keeper pagination stopped at the hard page cap (${pageCap} pages); ${total} upstream events, ${fetched} fetched`
+        : incoherentTotal
+          ? `upstream total_count ${upstreamTotal} exceeds ${fetched} fetched records (complete walk)`
+          : null;
+    // #244-6: bound stops (record/page cap) are suppressible downstream
+    // once the sample reaches the window start; incoherent totals are not.
+    const truncationKind = boundStop !== null ? "bound" : truncated ? "incoherent" : null;
+    return { availability: "present", records, total, truncated, truncationKind, pages, reason };
   } catch (error) {
-    return { availability: "unreachable", records: [], total: 0, truncated: false, reason: `keeper read failed: ${String(error?.name ?? error).split("\n")[0]}` };
+    const detail = `keeper read failed: ${String(error?.name ?? error).split("\n")[0]}`;
+    return pages > 1 ? pageFailed(pages, detail) : { availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages, reason: detail };
   }
 }

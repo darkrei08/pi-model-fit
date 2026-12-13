@@ -21,7 +21,8 @@
 // as the `pins` argument (role -> route) built by the caller from those
 // existing authorities, and this module never writes and never emits a route
 // that is not present in `rows`.
-import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
+import { assessFreshness } from "./cache-policy.mjs";
+import { quotaVerdict } from "./quota-verdict.mjs";
 import { readPolicy } from "../context-policy.mjs";
 
 // Long-context threshold: `preferredOperationalTokens` from
@@ -217,23 +218,27 @@ export const INTENTS = {
 // quotaEntryFresh owns the rule): explicit exhaustion fails even when stale,
 // fresh remaining>0 passes, stale/opaque/absent never passes. Without a
 // supplied map the legacy provenance-freshness verdict applies unchanged.
-function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperation = false) {
+function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperation = false, quotaByBillingPool = undefined, quotaReservations = undefined) {
   return {
     name: "quota-evidence",
     check(row, ctx) {
       const map = quotaEvidenceByDomain ?? ctx?.quotaEvidenceByDomain ?? null;
       if (map != null && typeof map === "object") {
         const domain = row?.domain ?? (String(row?.route ?? "").includes("/") ? String(row.route).split("/")[0] : null);
-        const entry = domain != null ? map[domain] : undefined;
-        if (!entry || typeof entry !== "object") return unknown(`no quota evidence for domain=${domain ?? "unknown"} (no entry emitted by its source); quota unknown`);
-        const remaining = entry.remaining;
-        const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
-        if (entry.exhausted === true || (hasRemaining && remaining === 0)) return fail(`quota-exhausted (remaining=${hasRemaining ? remaining : "exhausted=true"}, domain=${domain}): explicit exhaustion closes this route`);
-        const fresh = quotaEntryFresh(entry, quotaFreshThisOperation);
-        if (hasRemaining && remaining > 0) return fresh ? pass(`quota remaining=${remaining} (>0) on domain=${domain}, fresh for this operation`) : unknown(`quota remaining=${remaining} on domain=${domain} but evidence is stale/not acquired this operation; headroom unknown`);
-        if (hasRemaining) return unknown(`quota remaining=${remaining} on domain=${domain} is not a usable headroom value; quota unknown`);
-        return fresh ? pass(`quota on domain=${domain} re-probed this operation and emitted no exhaustion (opaque source, no remaining field)`) : unknown(`quota on domain=${domain} is opaque (no remaining/exhausted field emitted) and was not re-probed this operation; quota unknown`);
+        // Compatibility Adapter (#210): eligibility is the canonical
+        // quota-verdict rule (pool/domain identity, exhaustion, freshness,
+        // reservation ceiling) shared with selector gate 7 — this gate only
+        // keeps the quota-evidence name and the provenance fallback below.
+        // No billing input (matrix rows carry none), so a missing entry
+        // stays unknown here, never the selector's api-billing pass.
+        return quotaVerdict({ row, domain, billing: undefined, quotaEvidenceByDomain: map, quotaFreshThisOperation, quotaByBillingPool: quotaByBillingPool ?? ctx?.quotaByBillingPool ?? undefined, quotaReservations: quotaReservations !== undefined ? quotaReservations : ctx?.quotaReservations });
       }
+      // #244-2: supplied reservations (anything !== undefined) with no map
+      // cannot pass on freshness alone: canonical quotaVerdict entry-less
+      // with billing undefined is unknown, and granting reservations alone
+      // mint no entry, so fail closed unknown here too.
+      const suppliedReservations = quotaReservations !== undefined ? quotaReservations : ctx?.quotaReservations;
+      if (suppliedReservations !== undefined) return unknown("supplied quotaReservations without quota evidence; reservation ceiling cannot be evaluated without an entry, headroom unknown");
       // cache-policy.mjs: quota evidence is reusable for routing only when
       // freshly acquired in this operation. Stale/absent => unknown, never pass.
       return freshness?.reusableForRouting === true
@@ -275,7 +280,7 @@ function eligibilityOf(row, ctx) {
   };
 }
 
-export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, quotaEvidenceByDomain = undefined, quotaFreshThisOperation = false, now = undefined } = {}) {
+export function explainFit({ rows = [], role = null, intent, pins = {}, provenance = null, plans = null, benchmarks = undefined, contextWindows = undefined, quotaEvidenceByDomain = undefined, quotaByBillingPool = undefined, quotaReservations = undefined, quotaFreshThisOperation = false, now = undefined } = {}) {
   const spec = INTENTS[intent];
   if (!spec) throw new Error(`unknown intent: ${intent} (expected one of: ${Object.keys(INTENTS).join(", ")})`);
   const ctx = {
@@ -283,6 +288,8 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     benchmarks,
     contextWindows: contextWindows ?? {},
     quotaEvidenceByDomain: quotaEvidenceByDomain ?? null,
+    quotaByBillingPool: quotaByBillingPool ?? null,
+    quotaReservations,
   };
   // Caller may also fold plans/contextWindows/quotaEvidenceByDomain into a ctx-shaped provenance arg; explicit params win.
   if (provenance && typeof provenance === "object") {
@@ -290,9 +297,11 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (contextWindows === undefined && provenance.contextWindows) ctx.contextWindows = provenance.contextWindows;
     if (benchmarks === undefined && provenance.benchmarks) ctx.benchmarks = provenance.benchmarks;
     if (quotaEvidenceByDomain === undefined && (provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence)) ctx.quotaEvidenceByDomain = provenance.quotaEvidenceByDomain ?? provenance.quotaEvidence;
+    if (quotaByBillingPool === undefined && provenance.quotaByBillingPool) ctx.quotaByBillingPool = provenance.quotaByBillingPool;
+    if (quotaReservations === undefined && Object.hasOwn(provenance, "quotaReservations")) ctx.quotaReservations = provenance.quotaReservations;
   }
   const freshness = resolveFreshness(provenance, now);
-  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true)];
+  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations)];
   const pinByRole = pinMap(pins);
 
   const wanted = role != null ? rows.filter((r) => r.role === role || r.role === `alias:${role}`) : rows;
@@ -335,13 +344,23 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (hit) { selected = hit; break; }
     pinMissing ??= { role: r, route };
   }
-  if (selected?.pinned) {
+  // Financial safety (wave-3 D): under subscription-only a pin never
+  // overrides ANY non-pass gate (financial, capability, context, quota) —
+  // unknown eligibility fails closed, the pin is rejected not emitted.
+  const badGateOf = (c) => c.gates.find((g) => g.status !== "pass");
+  const safetyBlocked = intent === "subscription-only" && selected?.pinned && Boolean(badGateOf(selected));
+  if (selected?.pinned && !safetyBlocked) {
     selectedByPin = !selected.passes;
     pinNotice = selectedByPin
       ? `explicit pin overrides intent: role ${selected.role} is pinned to ${selected.route}; it fails intent ${intent} (${selected.primaryReason}) but the pin wins and the route is reported selected-by-pin, not replaced`
       : `explicit pin: role ${selected.role} is pinned to ${selected.route} and also passes intent ${intent}`;
   } else if (pinMissing && (role != null || pinRoles.length)) {
     pinNotice = `pin for role ${pinMissing.role} names ${pinMissing.route}, which is not present in matrix rows; it is not emitted and intent ${intent} selection proceeds from rows only`;
+  }
+  if (safetyBlocked) {
+    const bad = badGateOf(selected);
+    pinNotice = `pin for role ${selected.role} names ${selected.route} but fails financial safety under subscription-only (${bad.gate}: ${bad.status}); safety beats pin, the pin is rejected and selection proceeds from rows`;
+    selected = null;
   }
   if (!selected) selected = candidates.find((c) => c.passes) ?? null;
   const passing = candidates.filter((c) => c.passes && c !== selected);

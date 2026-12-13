@@ -1,3 +1,86 @@
+# v0.7.1
+
+Release data: 2026-12-13 (UTC). Correctness release from Wayfinder #199: quota verdict/snapshot fixes, Keeper pagination, verified compaction-runtime harnesses. Patch release: zero `feat:` commits since v0.7.0; every user-visible change is a defect fix.
+
+## Contents
+
+- Opaque quota admission (#226): opaque routes require supplied reservation evidence; malformed/null/empty reservations fail closed to UNKNOWN on both `fit select` and `fit explain` (CLI parity completed in #232).
+- Quota snapshot contract (SYS-02 #220, residuals #234, sweep #244): completion-stamped ordering, superseded-writer adoption with caller-TTL recheck, deferred cache publish, opt-in dead-owner lock reclaim; post-merge sweep found and fixed the CLI wiring that had kept persistence memory-only (snapshot file now actually written by the default CLI path, covered by a handler-level integration test).
+- Keeper events pagination (#202): cursor walk to the existing record limit (default 500, cap 5000) with loud `truncated` + upstream total + reason in audit JSON; previously the first 100-row page was reported as complete (0.64% of a 7d range).
+- Compaction runtime verification (CP-R02 #212, CP-R03 #213, CP-R04 #222, CP-R05 #223): harnesses driving real installed Pi 1.10.0 classes — trigger math, wire budgets across two serializers, AgentSession lifecycle (exactly-once, resume/fork, model switch, failure/abort injection, disposal order). Upstream defects pinned invertibly and filed: pi#13067, pi#13070, cliproxyapi#62.
+- Quota-move extraction (#221): transaction moved verbatim to `scripts/lib/quota-move.mjs` with characterization tests; zero behavior change. Module splits for quota-remaining/cache-policy deferred with measured audits (ADR-0011/0012).
+- Release process (#203, #204): provenance decision recorded (ADR-0014 — trusted publishing attests; no `--provenance` flag), RELEASE_NOTES continuity restored for v0.5.0/v0.6.0, and a pinned CI runtime-compatibility gate (mandatory mode, PRs to dev).
+- Context-policy drift preview (ADR-0013): 8 GPT routes previewed (changes=8, invalid=0); `--apply` deferred to operator decision. No settings were changed by this release.
+
+## Verified
+
+- `npm test`: 667 tests, 666 pass, 1 skipped (CONTRACT-BLOCKED, upstream cliproxyapi#62), 0 fail.
+- Mandatory runtime gate on this candidate: pinned harness set 39 pass / 1 skip (same CONTRACT-BLOCKED), exit 0; empty-runtime mandatory run fails as designed.
+- `npm run package:check`: passed. Publish workflow gate logic simulated (tag==version, skip-if-published) against the live registry.
+- GGA review passed on each merged change of the #199 campaign.
+- NOT RUN in this release: actual publish (the `v0.7.1` tag triggers it), live Keeper walk, live 128k gateway admission, real pi-high-availability.
+
+# v0.7.0
+
+Release data: 2026-12-12 (UTC). CMIAR Wave 5: quota snapshot correctness, reservation policy, live Keeper activation.
+
+## Contents
+
+- Quota snapshot correctness (#194, W5-01): persisted cross-process snapshot (atomic, 0600), stale sanitization on reuse/fallback, SHA-256 config identity, any-window-reset invalidation, domain-qualified billing pools, strict opaque handling, AbortSignal deadlines.
+- Shared-budget reservation policy (#195, W5-05): pure 80%-used ceiling with tightest-window headroom and per-pool held leases read (never written here; Keeper ledger/Herdr admission remain the external owners). Selector quota gate fails at a fresh reservation ceiling and rejects pins; unknown/unitless/incomplete evidence stays unverified single-task.
+- Live Keeper activation (#196, W5-02): antigravity windows merge by key with quota rows (live shape), completeness measured as coverage of requested auth indexes, `remainingFraction: 0` counts as exhausted, OpenCode Go `unlimited` is not exhaustion. Live verified: 6/6 returned tasks normalize; with all 7 discovered indexes the refresh is partial 6/7 diagnostics-only by design.
+- Keeper usage events contract (#197): `range` (today|7d|30d) required and `page_size` restricted to 20/50/100, verified live against the stack; telemetry sending limit-only previously always failed.
+- PTY evidence (W5-06): bare CLI and `status` render and exit 0 under a real PTY; no key-driven interactive component exists in the CLI.
+
+## Verified
+
+- `node --test scripts/*.test.mjs`: PASS (541 tests at branch cut; see PR).
+- Live Keeper quota refresh and `fit select --billing subscription` (no `--apply`, zero writes) against the local stack.
+- GGA review passed on each merged change.
+- NOT RUN in this release: actual npm publish (this tag triggers it), Keeper ledger writes/Herdr admission, periodic intelligence live run.
+
+# v0.6.0
+
+Release data: 2026-12-10 (UTC). Deterministic selector + stay-Node decision release. Tag `v0.6.0` points at commit `8239605`.
+
+## Contents
+
+- Deterministic quota-aware route selection (#156, MF-13): `feat(selector): deterministic quota-aware route selection (MF-13)`.
+- Node vs Go vs Rust benchmark decision (#157, MF-14): `docs(bench): Node vs Go vs Rust decision — stay Node (MF-14)`; commit subject records the decision as "stay Node" for #137.
+- Release process (#158, #159): `chore(release): v0.6.0` and the release merge to `dev`.
+
+## Verified
+
+- Source: GitHub Release `v0.6.0` `--generate-notes` output (published 2026-12-10T20:33:10Z) and `git log --oneline v0.5.0..v0.6.0` (7 commits, no non-merge commit beyond #156/#157/#158 above). This section was backfilled under #204; no contemporaneous test result is restated here.
+- Every PR reference cited above (#156, #157, #158, #159) was confirmed to exist via `gh api repos/darkrei08/pi-model-fit/pulls/<n>` on 2026-12-13.
+
+# v0.5.0
+
+Release data: 2026-12-10 (UTC). Model Fit Console Milestones A+B release. Tag `v0.5.0` points at commit `f70dc58`.
+
+## Contents
+
+- Memory record (#122): `docs(memory): record v0.4.17 release and Console Phase 0 parity`.
+- Benchmark baseline (#140, MF-02): measured performance baseline and bench harness.
+- Console research (#141): Gentle AI UX and licence findings for Model Fit Console.
+- Workflow owner (#142): fully inspectable Herdr mode enabled and workflow owner recorded.
+- Shared inventory snapshot (#143): one inventory snapshot shared per operation.
+- Installed-tarball smoke (#144): the smoke exercises the declared Pi entry.
+- Cache freshness (#145): freshness policy for classified cache data; `test(cache): move cache-policy tests into npm test glob` landed in the same range.
+- Report state (#146): generated reports live in the user cache dir.
+- Read-only console (#147): sectioned read-only Model Fit console in Pi replaces the `/pi-model-fit` menu.
+- Config preview (#148): read-only config diffs for context and routing mutations.
+- Named intents (#149, MF-10): explainable gate verdicts over matrix rows.
+- Compatibility guard (#150, MF-11): dashboard/apply guarded outside interactive TUI, plus `/model-fit` alias.
+- Telemetry contract (#151, MF-12): normalized observations from existing owners.
+- Model-fit CLI bin (git log only, no PR in the release notes): `feat(cli): add model-fit bin over a shared command registry` (refs #127) landed via merge `6244049`, whose subject notes "PR creation deferred: GitHub GraphQL outage".
+- Release process (#152, #153, #154, #155): `chore(release): v0.5.0`, the Model Fit Console Milestones A+B release merges, and the hermetic preview fixture + release-version assertion CI fix for the v0.5.0 publish gate.
+
+## Verified
+
+- Source: GitHub Release `v0.5.0` `--generate-notes` output (published 2026-12-10T19:58:13Z) and `git log --oneline v0.4.17..v0.5.0` (37 commits). This section was backfilled under #204; no contemporaneous test result is restated here.
+- Every PR reference cited above (#122, #140-#155) was confirmed to exist via `gh api repos/darkrei08/pi-model-fit/pulls/<n>` on 2026-12-13.
+
 # v0.4.17
 
 Release data: 2026-12-10 (UTC). Context-policy hardening release.

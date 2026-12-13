@@ -46,8 +46,21 @@ export function readSettingsConfig(path) {
 // Ownership is the pid inside the lock file: a foreign or unreadable lock is never removed.
 // shortcut: a crashed writer's lock is reported with its owner, not broken, because
 // breaking it races with another process creating a new lock; the operator removes it.
-async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+// Opt-in exception (#234, quota snapshot commit only): reclaimStaleDeadOwner
+// unlinks a stale lock whose owner pid is verifiably dead and whose identity
+// (mtime+inode) is unchanged on re-stat, then retries once. Default OFF:
+// the HA paths above keep reporting stale locks for the operator to remove.
+function pidIsDead(pid) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error?.code === "ESRCH";
+  }
+}
+async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS, reclaimStaleDeadOwner = false } = {}) {
   const lockPath = `${path}.lock`;
+  let reclaimed = false;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     let handle;
     try {
@@ -55,7 +68,20 @@ async function acquireLock(path, { attempts = LOCK_ATTEMPTS, waitMs = LOCK_WAIT_
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
       const info = await stat(lockPath).catch(() => null);
-      if (info && Date.now() - info.mtimeMs > staleMs) throw new Error(`HA config lock is stale: ${lockPath} (owner pid ${readLockOwner(lockPath) ?? "unknown"})`);
+      if (info && Date.now() - info.mtimeMs > staleMs) {
+        if (reclaimStaleDeadOwner && !reclaimed) {
+          const owner = readLockOwner(lockPath);
+          if (owner !== null && owner !== process.pid && pidIsDead(owner)) {
+            const again = await stat(lockPath).catch(() => null);
+            if (again && again.mtimeMs === info.mtimeMs && again.ino === info.ino) {
+              await unlink(lockPath).catch((unlinkError) => { if (unlinkError?.code !== "ENOENT") throw unlinkError; });
+              reclaimed = true;
+              continue;
+            }
+          }
+        }
+        throw new Error(`HA config lock is stale: ${lockPath} (owner pid ${readLockOwner(lockPath) ?? "unknown"})`);
+      }
       if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, waitMs));
       continue;
     }
@@ -87,7 +113,7 @@ function readLockOwner(lockPath) {
  * @template T
  * @param {string} path
  * @param {(current: Record<string, any>) => T | Promise<T>} update
- * @param {{ read?: (path: string) => Record<string, any> }} [options]
+ * @param {{ read?: (path: string) => Record<string, any>, reclaimStaleDeadOwner?: boolean }} [options]
  * @returns {Promise<T>}
  */
 export async function withFileLock(path, update, options) {

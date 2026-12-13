@@ -136,3 +136,15 @@ test("a gateway route resolves the allowance of its bare model id", () => {
   assert.equal(row.allowance.monthlyUsd, 100);
   assert.equal(row.allowance.window5hUsd, 20);
 });
+
+test("Track D: Command Code GOAT domain is distinct from OpenCode Go and Go-plan extra credits stay excluded", () => {
+  assert.equal(attributeDomain("command-code/claude-sonnet-5-5").domain, "command-code");
+  assert.equal(attributeDomain("cliproxyapi/goat/gpt-6-luna").domain, "command-code");
+  assert.equal(attributeDomain("cliproxyapi/go/deepseek-v4.1-flash").domain, "opencode-go");
+  const snapshot = buildQuotaSnapshot({ allowances, plan: {}, ha: {}, inventory: { roles: [] } });
+  assert.ok(snapshot.domains["command-code"], "command-code domain present in quota snapshot");
+  assert.match(snapshot.domains["command-code"].billingBoundary, /GOAT/);
+  const goat = allowanceFor("command-code", "claude-sonnet-5-5", allowances, "goat");
+  assert.equal(goat.kind, "dollar-metered");
+  assert.equal(goat.monthlyUsd, null); // per-model allowance unpublished; never invented
+});

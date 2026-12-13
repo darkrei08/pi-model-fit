@@ -67,5 +67,48 @@
       "high": 96,
       "low": 9
     }
+  },
+  "perRequest": {
+    "provenance": {
+      "source": "cpa-usage-keeper Postgres usage_events.reasoning_effort_sent (per-request carrier, sent1 patch)",
+      "captured": "2026-12-11",
+      "sent_rows": 1409,
+      "request_id": "present on every usage_events row",
+      "meaning": "post-clamp sent reasoning effort per recorded request; exact match with the assigned effort satisfies the delivery floor labeled sent (decision A), never verified"
+    },
+    "models": {
+      "claude-haiku-5-5": {
+        "medium": 2
+      },
+      "codex-auto-review": {
+        "medium": 9
+      },
+      "deepseek-v4-pro": {
+        "high": 1
+      },
+      "deepseek-v4.1-flash": {
+        "high": 1100,
+        "low": 5
+      },
+      "gemini-4-hydrogen-high": {
+        "high": 106
+      },
+      "gpt-5.6-sol": {
+        "high": 74
+      },
+      "gpt-6-luna": {
+        "medium": 2
+      },
+      "gpt-6-sol": {
+        "high": 59
+      },
+      "gpt-6.2-sol": {
+        "high": 1
+      },
+      "subq-savant-1.4-free": {
+        "high": 43,
+        "low": 7
+      }
+    }
   }
 }

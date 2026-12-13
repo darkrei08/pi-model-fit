@@ -159,6 +159,7 @@
 // second memory invented by the selector.
 import { INTENTS, parseMeasured } from "./fit-intents.mjs";
 import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
+import { poolEntryFor, quotaVerdict } from "./quota-verdict.mjs";
 
 export const GATE_ORDER = [
   "identity",
@@ -267,36 +268,7 @@ function billingVerdict(row, ctx, requirements, domain) {
 // itself lives in cache-policy.mjs (quotaEntryFresh), the freshness owner.
 export const quotaFresh = quotaEntryFresh;
 
-function quotaVerdict(row, domain, billing, quotaEvidenceByDomain, quotaFreshThisOperation) {
-  const entry = domain !== null ? quotaEvidenceByDomain?.[domain] : undefined;
-  const where = `domain=${domain ?? "unknown"}`;
-  if (entry && typeof entry === "object") {
-    const remaining = entry.remaining;
-    const hasRemaining = typeof remaining === "number" && Number.isFinite(remaining);
-    if (entry.exhausted === true || (hasRemaining && remaining === 0)) {
-      return fail(`quota-exhausted (remaining=${hasRemaining ? remaining : "exhausted=true"}, ${where}): explicit exhaustion closes this route for every billing type, paid routes included`);
-    }
-    const fresh = quotaFresh(entry, quotaFreshThisOperation);
-    if (hasRemaining && remaining > 0) {
-      return fresh
-        ? pass(`quota remaining=${remaining} (>0) on ${where}, fresh for this operation`)
-        : unknown(`quota remaining=${remaining} on ${where} but evidence is stale/not acquired this operation; headroom unknown`);
-    }
-    if (hasRemaining) return unknown(`quota remaining=${remaining} on ${where} is not a usable headroom value; quota unknown`);
-    // Opaque: entry exists, source emitted no remaining/exhausted field.
-    return fresh
-      ? pass(`quota on ${where} re-probed this operation and emitted no exhaustion (opaque source, no remaining field); freshness passes per the MF-10 quota-evidence rule`)
-      : unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted) and was not re-probed this operation; quota unknown`);
-  }
-  if (billing === "api") return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
-  return unknown(`no quota evidence for ${where} (no entry emitted by its source); quota unknown`);
-}
 
-// ctx runtime-health evidence (#19 C8): caller-supplied per-route/per-domain
-// verdicts (e.g. normalized from a health-probe snapshot object; the probe
-// itself writes no artifact). Dead fails outright; alive/healthy passes
-// unless a row marker already failed; absent/unknown falls back to row
-// markers, so no evidence still yields unknown, never pass.
 function healthVerdict(row, ctxHealth = undefined) {
   const raw = ctxHealth && typeof ctxHealth === "object" ? (ctxHealth.state ?? ctxHealth.status ?? ctxHealth.health ?? ctxHealth.verdict) : ctxHealth;
   const ctxState = raw == null ? null : String(raw).trim().toLowerCase();
@@ -346,6 +318,8 @@ export function selectRoute({
   quotaFreshThisOperation = false,
   runtimeHealthByDomain = undefined,
   runtimeHealthByRoute = undefined,
+  quotaByBillingPool = undefined,
+  quotaReservations = undefined,
   now = undefined,
 } = {}) {
   const billing = requirements.billing ?? "any";
@@ -429,7 +403,7 @@ export function selectRoute({
         : pass(`billing=${billing}; no subscription entitlement demanded`)),
     });
     // 7 quota policy
-    gates.push({ gate: "quota-policy", ...quotaVerdict(row, domain, billing, quotaByDomain, quotaFreshThisOperation) });
+    gates.push({ gate: "quota-policy", ...quotaVerdict({ row, domain, billing, quotaEvidenceByDomain: quotaByDomain, quotaFreshThisOperation, quotaByBillingPool, quotaReservations }) });
     // 8 runtime health (row markers, then ctx per-route/per-domain evidence)
     gates.push({ gate: "runtime-health", ...healthVerdict(row, runtimeHealthByRoute?.[route] ?? (domain !== null ? runtimeHealthByDomain?.[domain] : undefined)) });
     // 9+ intent gates (reused, not forked)
@@ -454,6 +428,14 @@ export function selectRoute({
 
   const wanted = role != null ? candidates.filter((c) => c.role === role || c.role === `alias:${role}`) : candidates;
   const remainingOf = (c) => {
+    // Wave-3 Track 5: a route naming its billing pool ranks on THAT pool's
+    // remaining (never another pool's); pool-less routes keep the domain
+    // fallback. Deterministic either way; no weighted score introduced.
+    const poolId = c.row?.billingPool ?? c.row?.billing_pool ?? null;
+    if (poolId && quotaByBillingPool && typeof quotaByBillingPool === "object") {
+      const pr = poolEntryFor(quotaByBillingPool, poolId, c.domain)?.remaining;
+      return typeof pr === "number" && Number.isFinite(pr) ? pr : null;
+    }
     const r = quotaByDomain[c.domain]?.remaining;
     return typeof r === "number" && Number.isFinite(r) ? r : null;
   };
@@ -513,12 +495,32 @@ export function selectRoute({
     // pin; stale/unknown quota keeps current pin precedence. Freshness reuses
     // cache-policy quotaEntryFresh, never a forked rule here.
     const quotaGate = pinCandidate.gates.find((g) => g.gate === "quota-policy");
-    const quotaEntry = quotaByDomain[pinCandidate.domain];
-    const quotaExhaustedFresh = quotaGate?.status === "fail" && /quota-exhausted/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
+    const pinPoolId = pinCandidate.row?.billingPool ?? pinCandidate.row?.billing_pool ?? null;
+    const quotaEntry = pinPoolId ? poolEntryFor(quotaByBillingPool, pinPoolId, pinCandidate.domain) : quotaByDomain[pinCandidate.domain];
+    const quotaExhaustedFresh = quotaGate?.status === "fail" && /(quota-exhausted|quota-reservation-ceiling)/.test(quotaGate.evidence) && quotaFresh(quotaEntry, quotaFreshThisOperation);
+    // Financial safety (wave-3 D, complete): under strict subscription-only
+    // execution (billing=subscription or intent subscription-only) a pin may
+    // reorder eligible candidates but never authorize a route where ANY
+    // mandatory financial/capability gate is fail OR unknown: billing-domain,
+    // entitlement, capabilities, context floors, quota, runtime health.
+    // Unknown financial eligibility (no/provenance-less billing domain) also
+    // blocks a pin under default billing=any. Non-strict pins keep legacy
+    // precedence except fresh quota exhaustion (below).
+    const strictFinancial = billing === "subscription" || intent === "subscription-only";
+    const mandatory = ["billing-domain", "entitlement", "capabilities", "context-output-floors", "quota-policy", "runtime-health"];
+    const safetyBlocker = strictFinancial
+      ? mandatory.map((n) => pinCandidate.gates.find((g) => g.gate === n)).find((g) => g && g.status !== "pass") ?? null
+      : (() => { const g = pinCandidate.gates.find((x) => x.gate === "billing-domain"); return g && g.status !== "pass" && /no billing domain|is not in authorizedDomains/.test(g.evidence) ? g : null; })();
+    const safetyLabel = strictFinancial ? "billing=subscription" : "unknown financial eligibility";
     if (blocker) {
       status = "unknown";
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: blocker.gate, reason: `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails ${blocker.gate}; safety beats pin for identity/listing, the pin is reported not selected`;
+    } else if (safetyBlocker) {
+      pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: safetyBlocker.gate, reason: `${safetyBlocker.gate}: ${safetyBlocker.status} \u2014 ${safetyBlocker.evidence}` };
+      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails financial safety under ${safetyLabel} (${safetyBlocker.gate}: ${safetyBlocker.status}); safety beats pin, the pin is rejected and selection proceeds from eligible rows`;
+      if (eligible.length) { status = "selected"; selectedCandidate = eligible[0]; }
+      else status = "unknown";
     } else if (quotaExhaustedFresh) {
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: "quota-policy", reason: `quota-policy: fail \u2014 ${quotaGate.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but its quota is explicitly exhausted on fresh evidence (quota-exhausted); the pin is rejected and selection proceeds from eligible rows`;

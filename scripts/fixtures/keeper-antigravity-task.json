@@ -1,0 +1,32 @@
+{
+  "authIndex": "idx-ag",
+  "status": "completed",
+  "refreshed_at": "2026-12-12T08:00:00Z",
+  "observation": {
+    "provider": "antigravity",
+    "status": "complete",
+    "freshness": "fresh",
+    "observed_at": "2026-12-12T08:00:00Z",
+    "auth_index": "idx-ag",
+    "windows": [
+      {
+        "key": "bucket.gemini-weekly",
+        "label": "Weekly",
+        "unit": "weekly",
+        "reset_at": "2026-12-19T08:00:00Z",
+        "reset_semantics": "absolute"
+      }
+    ]
+  },
+  "quota": {
+    "subscription": { "provider": "antigravity" },
+    "quota": [
+      {
+        "key": "bucket.gemini-weekly",
+        "label": "Weekly",
+        "remainingFraction": 0.4,
+        "resetAt": "2026-12-19T08:00:00Z"
+      }
+    ]
+  }
+}

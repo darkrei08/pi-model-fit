@@ -72,6 +72,230 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "a392ffd7",
+      "created_by": "root",
+      "created_at": "2026-12-11T11:55:55.333294485Z",
+      "sessions": 12,
+      "memories": 35,
+      "prompts": 0
+    },
+    {
+      "id": "36808511",
+      "created_by": "root",
+      "created_at": "2026-12-11T12:20:29.720497157Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "91c3cfc0",
+      "created_by": "root",
+      "created_at": "2026-12-11T12:20:57.501520221Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "d21daefe",
+      "created_by": "root",
+      "created_at": "2026-12-11T14:51:16.870694957Z",
+      "sessions": 8,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "ca98850d",
+      "created_by": "root",
+      "created_at": "2026-12-11T15:06:07.957401419Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "cb0de06b",
+      "created_by": "root",
+      "created_at": "2026-12-11T15:10:35.362618068Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "146f84c8",
+      "created_by": "root",
+      "created_at": "2026-12-11T15:38:27.901820095Z",
+      "sessions": 1,
+      "memories": 0,
+      "prompts": 0
+    },
+    {
+      "id": "d6c072b9",
+      "created_by": "root",
+      "created_at": "2026-12-11T15:58:48.456476384Z",
+      "sessions": 3,
+      "memories": 6,
+      "prompts": 0
+    },
+    {
+      "id": "23bfb602",
+      "created_by": "root",
+      "created_at": "2026-12-11T16:42:06.924549172Z",
+      "sessions": 2,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "8fd637e9",
+      "created_by": "root",
+      "created_at": "2026-12-11T16:42:38.150904837Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "659ea70d",
+      "created_by": "root",
+      "created_at": "2026-12-11T16:45:53.722898926Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "9d707956",
+      "created_by": "root",
+      "created_at": "2026-12-11T17:43:20.497040088Z",
+      "sessions": 2,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "56933854",
+      "created_by": "root",
+      "created_at": "2026-12-11T17:43:30.56654583Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "9edda3e5",
+      "created_by": "root",
+      "created_at": "2026-12-12T15:11:16.226970332Z",
+      "sessions": 12,
+      "memories": 10,
+      "prompts": 0
+    },
+    {
+      "id": "9af7f3d6",
+      "created_by": "root",
+      "created_at": "2026-12-12T15:30:53.244753457Z",
+      "sessions": 1,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "a7d4debc",
+      "created_by": "root",
+      "created_at": "2026-12-12T15:40:12.052929632Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "e3ab5f09",
+      "created_by": "root",
+      "created_at": "2026-12-12T16:29:15.794440305Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "0b178509",
+      "created_by": "root",
+      "created_at": "2026-12-12T17:05:44.836892562Z",
+      "sessions": 1,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "f913749c",
+      "created_by": "root",
+      "created_at": "2026-12-12T17:17:13.755630573Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "518046da",
+      "created_by": "root",
+      "created_at": "2026-12-12T18:12:28.818304541Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "77d86e8d",
+      "created_by": "root",
+      "created_at": "2026-12-12T19:01:02.354683133Z",
+      "sessions": 8,
+      "memories": 21,
+      "prompts": 0
+    },
+    {
+      "id": "48888e27",
+      "created_by": "root",
+      "created_at": "2026-12-12T19:33:49.755580161Z",
+      "sessions": 8,
+      "memories": 21,
+      "prompts": 0
+    },
+    {
+      "id": "1c19fba0",
+      "created_by": "root",
+      "created_at": "2026-12-12T22:59:39.577728267Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "5efc146b",
+      "created_by": "root",
+      "created_at": "2026-12-12T23:16:30.515472729Z",
+      "sessions": 9,
+      "memories": 22,
+      "prompts": 0
+    },
+    {
+      "id": "ba31874e",
+      "created_by": "root",
+      "created_at": "2026-12-13T00:21:01.980615252Z",
+      "sessions": 9,
+      "memories": 24,
+      "prompts": 0
+    },
+    {
+      "id": "a2bd4c77",
+      "created_by": "root",
+      "created_at": "2026-12-13T00:39:45.265599039Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "dc7f0449",
+      "created_by": "root",
+      "created_at": "2026-12-13T01:10:29.97666652Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "50287d99",
+      "created_by": "root",
+      "created_at": "2026-12-13T01:52:08.237771977Z",
+      "sessions": 1,
+      "memories": 2,
+      "prompts": 0
     }
   ]
 }

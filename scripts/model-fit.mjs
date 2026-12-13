@@ -38,7 +38,8 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (first === "--help" || first === "-h" || first === "help") {
     const resolved = argv[1] ? resolveCommand(argv.slice(1)) : null;
-    process.stdout.write(resolved ? commandHelp(resolved.command) : formatHelp());
+    const advanced = argv.slice(1).includes("advanced");
+    process.stdout.write(resolved ? commandHelp(resolved.command) : formatHelp({ advanced }));
     return 0;
   }
 

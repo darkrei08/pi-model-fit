@@ -141,9 +141,23 @@ test("quota gate C3: supplied remaining evidence mirrors selector gate 7 fail-cl
   // No entry for the domain when a map was supplied: unknown, never pass.
   const noEntry = explainOne(row(), "fast-routine", { quotaEvidenceByDomain: {} });
   assert.equal(gate(noEntry, "quota-evidence").status, "unknown");
-  // Opaque entry passes only on a same-operation re-probe.
-  assert.equal(gate(withEvidence({ kind: "opaque" }, { quotaFreshThisOperation: true }), "quota-evidence").status, "pass");
+  // W5 E: opaque passes only with explicit authoritative admission evidence + freshness; freshness alone never passes.
+  assert.equal(gate(withEvidence({ kind: "opaque" }, { quotaFreshThisOperation: true }), "quota-evidence").status, "unknown");
+  assert.equal(gate(withEvidence({ kind: "opaque", entitlementVerified: true, acquiredInThisOperation: true }), "quota-evidence").status, "pass");
   assert.equal(gate(withEvidence({ kind: "opaque" }), "quota-evidence").status, "unknown");
+});
+
+test("#244-2 quota gate: supplied reservations without an evidence map never pass on freshness alone", () => {
+  // Canonical parity: quotaVerdict with no entry and billing=undefined
+  // (explainFit names no billing) is unknown for every reservations input,
+  // granting ones included; only the legacy no-reservations path passes.
+  for (const quotaReservations of [null, "held:5", {}, { heldPct: 5, activeAgents: 1 }]) {
+    const r = explainOne(row(), "fast-routine", { quotaReservations });
+    assert.equal(gate(r, "quota-evidence").status, "unknown", JSON.stringify(quotaReservations));
+    assert.match(gate(r, "quota-evidence").evidence, /quotaReservations/);
+    assert.equal(r.selected, null);
+  }
+  assert.equal(gate(explainOne(row(), "fast-routine"), "quota-evidence").status, "pass", "legacy no-reservations freshness pass preserved");
 });
 
 test("pin overriding a failing intent: selected-by-pin with explicit notice", () => {

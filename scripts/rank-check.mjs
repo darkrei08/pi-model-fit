@@ -15,11 +15,11 @@
 // per-task PASS/FAIL. The catalog of the same date supplies the declared effort
 // ladders; a live route's runtime context and max output win over the catalog.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadThresholdPolicy, roleRequirement } from "./threshold-policy.mjs";
-import { CONFIDENCE, countSentRows, deliveryConfidence, deliveryWhy, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
+import { CONFIDENCE, CONFIDENCE_RANK, countSentRows, deliveryConfidence, deliveryWhy, perRequestSentRowsFor, sentRowsFor, verifiedRows } from "./lib/delivery.mjs";
 
 // A reporting check, not a gate: even an unreadable input exits 0 after printing.
 process.on("uncaughtException", (error) => {
@@ -38,6 +38,19 @@ function newestGatewaySnapshot() {
   return readdirSync(base).filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort().at(-1);
 }
 const GATEWAY_SNAPSHOT = newestGatewaySnapshot();
+
+// Newest dated OpenCode Go snapshot, same resolver pattern. Its routes join
+// the universe set only (never the candidate catalog), so snapshot adoption
+// alone cannot change assignments.
+function newestOpencodeGoSnapshot() {
+  const base = join(ROOT, "references/opencode-go-sync");
+  if (!existsSync(base)) return null;
+  return readdirSync(base).filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort().at(-1) ?? null;
+}
+const OPENCODE_GO_SNAPSHOT = newestOpencodeGoSnapshot();
+const opencodeGoRoutes = OPENCODE_GO_SNAPSHOT
+  ? new Set(JSON.parse(readFileSync(join(ROOT, "references/opencode-go-sync", OPENCODE_GO_SNAPSHOT, "catalog.json"), "utf8")).rows.map((row) => row.route))
+  : new Set();
 
 // Task class of each policy role, from matching-types.md: the probe task that is
 // decisive for the closest rubric type.
@@ -197,9 +210,11 @@ function evidenceFor(candidate, roleName) {
     else if (row.level < 3) out.push({ id: row.id, code: "below_threshold", detail: `level ${row.level}: ${row.levelWhy.join(", ")}` });
   }
   const capability = inScope.filter((row) => row.task === task);
-  // The probe records the requested effort, never the delivered one; the only
-  // delivery row available is the gateway log's sent value, which is not verified.
-  const delivery = sentRowsFor(candidate.route, sentObservations);
+  // The probe records the requested effort, never the delivered one. Delivery
+  // rows: aggregated gateway-log sent values (evidence only) plus per-request
+  // Keeper sent values, which satisfy the floor at the assigned effort under
+  // decision A (2026-12-11), still labeled `sent`, never verified.
+  const delivery = [...sentRowsFor(candidate.route, sentObservations), ...perRequestSentRowsFor(candidate.route, sentObservations)];
   const level = inScope.reduce((max, row) => Math.max(max, row.level), 0);
   const reasoning = policy.roles?.[roleName]?.needsReasoning === true;
   const confidence = deliveryConfidence({ needsReasoning: reasoning, delivery, levels: candidate.levels ?? [], effort: candidate.effort });
@@ -215,6 +230,7 @@ function compareKey(a, b) {
   const higher = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : y - x);
   const lower = (x, y) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : x - y);
   return higher(a.level, b.level)
+    || higher(CONFIDENCE_RANK[a.evidence?.deliveryConfidence ?? CONFIDENCE.NONE], CONFIDENCE_RANK[b.evidence?.deliveryConfidence ?? CONFIDENCE.NONE])
     || higher(a.success, b.success)
     || lower(a.costPerSuccess, b.costPerSuccess)
     || lower(a.capacity.costHigh, b.capacity.costHigh)
@@ -285,7 +301,7 @@ function evaluate(roleName) {
     });
     if (!evidence.sufficient) {
       if (evidence.capability.length === 0) c.why.push({ code: "evidence_insufficient", observed: 0, required: 1 });
-      const why = deliveryWhy({ needsReasoning: role.needsReasoning, delivery: evidence.delivery });
+      const why = deliveryWhy({ needsReasoning: role.needsReasoning, delivery: evidence.delivery, effort: c.effort });
       if (why) c.why.push(why);
       c.stage = "evidence";
       counts.evidence++;
@@ -323,7 +339,7 @@ function render(name, result) {
   }
   if (result.ordered.length) {
     const c = result.ordered[0];
-    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).${c.evidence.deliveryConfidence === CONFIDENCE.DECLARED ? " Delivery is sent-declared: the gateway sent the level and the route declares it, but the backend application is unverified." : ""}`);
+    lines.push(`explanation  ${c.route}:${c.effort} for ${name}. Floors met (${c.ctx}/${c.maxOut}/${role.effort}), capacity ${c.capacity.state}, evidence ${c.level} (${c.evidence.inScope.map((row) => row.id).join(", ")}). Requested ${role.effort}, assigned ${c.effort} (next declared level up from [${c.levels.join(", ")}]).${c.evidence.deliveryConfidence === CONFIDENCE.DECLARED ? " Delivery is sent-declared: the gateway sent the level and the route declares it, but the backend application is unverified." : c.evidence.deliveryConfidence === CONFIDENCE.SENT ? " Delivery is sent-exact per-request: recorded Keeper requests sent the assigned level, but the backend application is unverified." : ""}`);
   }
   const groups = new Map();
   for (const c of result.excluded) {
@@ -356,8 +372,14 @@ const argv = process.argv.slice(2);
 const wanted = argv.flatMap((arg, i) => (arg === "--role" ? [argv[i + 1]] : []));
 const roles = Object.keys(policy.roles).sort().filter((role) => wanted.length === 0 || wanted.includes(role));
 const probeUnrecognized = summary.filter((row) => !LADDER.includes(row.effort)).length;
-const universeGap = [...live].filter((route) => !catalog.has(route)).length;
-console.log(`universe  catalog ${catalog.size}, listed ${live.size}, gap ${universeGap} (listed routes with no catalog row)`);
+// Universe = candidate catalog UNION newest OpenCode Go snapshot. Workflow
+// aliases are pseudo-models, not routes: liveMeta carries their context as
+// "0" (contextWindow in other consumers), so they leave the universe here.
+// The candidate `live` set below is unchanged, so assignments cannot move.
+const universeRoutes = new Set([...catalog.keys(), ...opencodeGoRoutes]);
+const modelLive = [...live].filter((route) => parseCount(liveMeta[route]?.contextWindow ?? liveMeta[route]?.context) !== 0);
+const universeGap = modelLive.filter((route) => !universeRoutes.has(route)).length;
+console.log(`universe  catalog ${universeRoutes.size}, listed ${modelLive.length}, gap ${universeGap} (listed routes with no catalog or snapshot row; context-0 workflow aliases excluded)`);
 console.log(`evidence census  probe ${summary.length} rows: all level 4 (route and effort pinned); ${probeUnrecognized} use an effort outside the fixed ladder and cannot be assigned. Official ${officialRows.length} rows: all level 2 (no route, and effort unknown or not the only pin).`);
 const results = roles.map((role) => [role, evaluate(role)]);
 for (const [role, result] of results) console.log(render(role, result));

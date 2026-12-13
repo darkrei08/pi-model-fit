@@ -18,4 +18,6 @@ graphify-out/
 # references/opencode-api/<date>-catalog.derived.json.
 references/gateway-sync/*/gateway-models.raw.json
 references/gateway-sync/*/prices.raw.json
+references/opencode-go-sync/*/official.raw.json
+references/opencode-go-sync/*/modelsdev.raw.json
 references/opencode-api/*-catalog.json

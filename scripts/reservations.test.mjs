@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { heldPctFromLeases, reservationPolicy } from "./lib/reservations.mjs";
+import { selectRoute } from "./lib/selector.mjs";
+
+test("ceiling: remaining 80 leaves 60 points, split across agents and capped per task", () => {
+  const p = reservationPolicy({ entry: { remaining: 80, unit: "percent" }, activeAgents: 3 });
+  assert.equal(p.state, "granted");
+  assert.equal(p.headroomPct, 60);
+  assert.equal(p.leaseCapPct, 20);
+  assert.equal(reservationPolicy({ entry: { remaining: 80, unit: "percent" }, activeAgents: 3, perTaskCapPct: 5 }).leaseCapPct, 5);
+});
+
+test("tightest window wins (cross-window): short window binds even when monthly is roomy", () => {
+  const entry = { remaining: 90, windows: [
+    { key: "monthly", remainingPercent: 90 },
+    { key: "rolling", remainingPercent: 25 },
+  ] };
+  const p = reservationPolicy({ entry, activeAgents: 1 });
+  assert.equal(p.tightestWindow, "rolling");
+  assert.equal(p.headroomPct, 5);
+  assert.equal(p.leaseCapPct, 5);
+});
+
+test("held leases consume headroom; fully held account refuses instead of double-spending", () => {
+  const entry = { remaining: 50, unit: "percent" }; // headroom 30
+  assert.equal(reservationPolicy({ entry, heldPct: 29, activeAgents: 1 }).leaseCapPct, 1);
+  const refused = reservationPolicy({ entry, heldPct: 30, activeAgents: 1 });
+  assert.equal(refused.state, "refused");
+  assert.equal(refused.leaseCapPct, 0);
+});
+
+test("unknown quota is unverified single-task, never assumed free or granted a quantified lease", () => {
+  for (const entry of [null, {}, { windows: [] }, { remaining: "many" }]) {
+    const p = reservationPolicy({ entry });
+    assert.equal(p.state, "unverified", JSON.stringify(entry));
+    assert.equal(p.singleTaskOnly, true);
+    assert.equal(p.leaseCapPct, 0);
+  }
+});
+
+test("exhausted refuses; remaining at/below the 20-point reserve refuses", () => {
+  assert.equal(reservationPolicy({ entry: { remaining: 80, unit: "percent", exhausted: true } }).state, "refused");
+  assert.equal(reservationPolicy({ entry: { remaining: 20, unit: "percent" } }).state, "refused");
+  assert.equal(reservationPolicy({ entry: { remaining: 21, unit: "percent" } }).leaseCapPct, 1);
+});
+
+test("heldPctFromLeases: expired/released leases are reclaimed on read, held ones sum", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const r = heldPctFromLeases([
+    { amountPct: 10, state: "held", expiresAt: "2026-12-12T01:00:00Z" },
+    { amountPct: 5, state: "active", expiresAt: "2026-12-11T23:00:00Z" },
+    { amountPct: 7, state: "released", expiresAt: "2026-12-12T01:00:00Z" },
+    { amountPct: 3, state: "held", expiresAt: "2026-12-12T02:00:00Z" },
+  ], now);
+  assert.equal(r.heldPct, 13);
+  assert.equal(r.activeCount, 2);
+  assert.equal(r.expiredCount, 1);
+});
+
+function srow(over = {}) {
+  return {
+    role: "developer", route: "cliproxyapi/gpt-x", model: "gpt-x", domain: "openai-codex",
+    plan: "plus", billingPool: "pb", health: "ok", ...over,
+  };
+}
+
+test("selector: held reservations at the ceiling fail the quota gate (no double-spend authorization)", () => {
+  const fresh = { remaining: 50, unit: "percent", acquiredInThisOperation: true, domain: "openai-codex" };
+  const open = selectRoute({
+    rows: [srow()], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {}, quotaByBillingPool: { "openai-codex\u0000pb": fresh },
+    quotaFreshThisOperation: true, now: 1000,
+  });
+  assert.equal(open.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "pass");
+
+  const held = selectRoute({
+    rows: [srow()], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {}, quotaByBillingPool: { "openai-codex\u0000pb": fresh },
+    quotaFreshThisOperation: true, now: 1000,
+    quotaReservations: { heldPct: 30, activeAgents: 1 },
+  });
+  const gate = held.candidates[0].gates.find((g) => g.gate === "quota-policy");
+  assert.equal(gate.status, "fail");
+  assert.match(gate.evidence, /quota-reservation-ceiling/);
+  assert.notEqual(held.status, "selected");
+});
+
+test("selector: pin rejected when fresh reservations hit the ceiling", () => {
+  const sel = selectRoute({
+    rows: [srow()], role: "developer",
+    requirements: { billing: "any" },
+    plans: { "openai-codex": "plus" },
+    provenance: { reusableForRouting: true },
+    quotaEvidenceByDomain: {},
+    quotaByBillingPool: { pb: { remaining: 50, unit: "percent", acquiredInThisOperation: true, domain: "openai-codex" } },
+    quotaFreshThisOperation: true,
+    quotaReservations: { heldPct: 30, activeAgents: 1 },
+    pins: { developer: "cliproxyapi/gpt-x" },
+    now: 1000,
+  });
+  assert.equal(sel.selectedByPin, false);
+  assert.equal(sel.pinRejected?.gate, "quota-policy");
+});
+
+test("GGA: out-of-range remaining and incomplete window sets are unverified, never granted", () => {
+  assert.equal(reservationPolicy({ entry: { remaining: 500, unit: "percent" } }).state, "unverified");
+  assert.equal(reservationPolicy({ entry: { remaining: 80 } }).state, "unverified"); // no unit=percent declaration
+  assert.equal(reservationPolicy({ entry: { remaining: 80, unit: "tokens" } }).state, "unverified");
+  assert.equal(reservationPolicy({ entry: { remaining: -5 } }).state, "unverified");
+  const incomplete = { remaining: 90, windows: [{ key: "monthly", remainingPercent: 90 }, { key: "rolling" }] };
+  assert.equal(reservationPolicy({ entry: incomplete }).state, "unverified");
+  const outOfRange = { windows: [{ key: "rolling", remainingPercent: 150 }] };
+  assert.equal(reservationPolicy({ entry: outOfRange }).state, "unverified");
+});
+
+test("GGA: per-pool reservations do not leak across billing pools", () => {
+  const fresh = { remaining: 50, unit: "percent", acquiredInThisOperation: true, domain: "openai-codex" };
+  const mk = (pool) => selectRoute({
+    rows: [srow({ billingPool: pool })], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {},
+    quotaByBillingPool: { [`openai-codex\u0000${pool}`]: fresh, pb: fresh },
+    quotaFreshThisOperation: true, now: 1000,
+    quotaReservations: { byPool: { "openai-codex\u0000pb2": { heldPct: 30 }, "openai-codex\u0000pb": { heldPct: 0 } } },
+  });
+  const free = mk("pb").candidates[0].gates.find((g) => g.gate === "quota-policy");
+  assert.equal(free.status, "pass");
+  const heldPool = mk("pb2").candidates[0].gates.find((g) => g.gate === "quota-policy");
+  assert.equal(heldPool.status, "fail");
+  const unknownPool = selectRoute({
+    rows: [srow({ billingPool: "pb3" })], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {}, quotaByBillingPool: { "openai-codex\u0000pb3": fresh },
+    quotaFreshThisOperation: true, now: 1000,
+    quotaReservations: { byPool: { "openai-codex\u0000pb": { heldPct: 0 } } },
+  }).candidates[0].gates.find((g) => g.gate === "quota-policy");
+  assert.equal(unknownPool.status, "unknown");
+});
+
+test("SYS-01: explicitly invalid heldPct is unverified, never silently zero (no grant from unknown held)", () => {
+  const entry = { remaining: 80, unit: "percent" }; // headroom 60
+  for (const heldPct of ["60", "0", null, NaN, Infinity, -10, true, [], {}]) {
+    const p = reservationPolicy({ entry, heldPct, activeAgents: 1 });
+    assert.equal(p.state, "unverified", `heldPct=${String(heldPct)}`);
+    assert.equal(p.leaseCapPct, 0);
+  }
+  // omitted (undefined) stays the intentional default 0; valid held still applies
+  assert.equal(reservationPolicy({ entry, activeAgents: 1 }).leaseCapPct, 60);
+  assert.equal(reservationPolicy({ entry, heldPct: 0, activeAgents: 1 }).leaseCapPct, 60);
+  assert.equal(reservationPolicy({ entry, heldPct: 60, activeAgents: 1 }).state, "refused");
+});
+
+test("SYS-01: invalid activeAgents is unverified, never silently 1 (cap cannot be inflated)", () => {
+  const entry = { remaining: 80, unit: "percent" };
+  for (const activeAgents of [0, -3, "3", NaN, Infinity, null, true]) {
+    const p = reservationPolicy({ entry, heldPct: 0, activeAgents });
+    assert.equal(p.state, "unverified", `activeAgents=${String(activeAgents)}`);
+    assert.equal(p.leaseCapPct, 0);
+  }
+  assert.equal(reservationPolicy({ entry, heldPct: 0 }).leaseCapPct, 60); // omitted default 1
+  assert.equal(reservationPolicy({ entry, heldPct: 0, activeAgents: 3 }).leaseCapPct, 20);
+});
+
+test("SYS-01: invalid or zero perTaskCapPct is unverified, never ignored (no larger lease)", () => {
+  const entry = { remaining: 80, unit: "percent" };
+  for (const perTaskCapPct of [0, -1, "5", NaN, Infinity, null, true]) {
+    const p = reservationPolicy({ entry, heldPct: 0, activeAgents: 1, perTaskCapPct });
+    assert.equal(p.state, "unverified", `perTaskCapPct=${String(perTaskCapPct)}`);
+    assert.equal(p.leaseCapPct, 0);
+  }
+  assert.equal(reservationPolicy({ entry, heldPct: 0, activeAgents: 1 }).leaseCapPct, 60); // omitted = no cap
+  assert.equal(reservationPolicy({ entry, heldPct: 0, activeAgents: 1, perTaskCapPct: 5 }).leaseCapPct, 5);
+});
+
+test("SYS-01: non-number remainingPercent/remaining is unverified, never coerced to headroom or exhaustion", () => {
+  for (const v of ["80", [80], null, "", true, {}]) {
+    const byWindow = reservationPolicy({ entry: { windows: [{ key: "w", remainingPercent: v }] }, activeAgents: 1 });
+    assert.equal(byWindow.state, "unverified", `remainingPercent=${JSON.stringify(v)}`);
+    const byRemaining = reservationPolicy({ entry: { remaining: v, unit: "percent" }, activeAgents: 1 });
+    assert.equal(byRemaining.state, "unverified", `remaining=${JSON.stringify(v)}`);
+  }
+  assert.equal(reservationPolicy({ entry: { windows: [{ key: "w", remainingPercent: 80 }] } }).leaseCapPct, 60);
+});
+
+test("SYS-01: malformed held leases poison heldPct (invalidCount, never silently dropped)", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const future = "2026-12-12T06:00:00Z";
+  for (const amt of ["10", true, "abc", -5, undefined, NaN, Infinity, null]) {
+    const r = heldPctFromLeases([{ amountPct: amt, state: "held", expiresAt: future }], now);
+    assert.equal(r.invalidCount, 1, `amountPct=${String(amt)}`);
+    assert.equal(r.heldPct, Infinity, `amountPct=${String(amt)} must poison heldPct so reservationPolicy fails closed`);
+  }
+  const clean = heldPctFromLeases([{ amountPct: 10, state: "held", expiresAt: future }, { amountPct: 0, state: "held", expiresAt: future }], now);
+  assert.equal(clean.heldPct, 10);
+  assert.equal(clean.invalidCount, 0);
+  const malformedEntry = heldPctFromLeases([null, "lease"], now);
+  assert.equal(malformedEntry.invalidCount, 2);
+  assert.equal(malformedEntry.heldPct, Infinity);
+  // poisoned heldPct fed to the policy is unverified, never a grant
+  const p = reservationPolicy({ entry: { remaining: 80, unit: "percent" }, heldPct: malformedEntry.heldPct, activeAgents: 1 });
+  assert.equal(p.state, "unverified");
+});
+
+test("SYS-01: invalid heldPct through selector is unknown, never pass (parity with policy)", () => {
+  const fresh = { remaining: 50, unit: "percent", acquiredInThisOperation: true, domain: "openai-codex" };
+  const sel = selectRoute({
+    rows: [srow()], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {}, quotaByBillingPool: { "openai-codex\u0000pb": fresh },
+    quotaFreshThisOperation: true, now: 1000,
+    quotaReservations: { heldPct: "30", activeAgents: 1 },
+  });
+  assert.equal(sel.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
+});
+
+test("GGA: byPool reservations with a pool-less route are unknown, never held=0 pass", () => {
+  const sel = selectRoute({
+    rows: [srow({ billingPool: undefined })], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: { "openai-codex": { remaining: 80, unit: "percent", acquiredInThisOperation: true } },
+    quotaFreshThisOperation: true, now: 1000,
+    quotaReservations: { byPool: { "openai-codex\u0000pb": { heldPct: 0 } } },
+  });
+  assert.equal(sel.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown");
+});
