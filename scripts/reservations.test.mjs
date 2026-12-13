@@ -45,7 +45,7 @@ test("exhausted refuses; remaining at/below the 20-point reserve refuses", () =>
   assert.equal(reservationPolicy({ entry: { remaining: 21, unit: "percent" } }).leaseCapPct, 1);
 });
 
-test("heldPctFromLeases: expired/released leases are reclaimed on read, held ones sum", () => {
+test("heldPctFromLeases: released leases reclaim, past-deadline held leases stay charged (R2: expiry != release)", () => {
   const now = Date.parse("2026-12-12T00:00:00Z");
   const r = heldPctFromLeases([
     { amountPct: 10, state: "held", expiresAt: "2026-12-12T01:00:00Z" },
@@ -53,9 +53,11 @@ test("heldPctFromLeases: expired/released leases are reclaimed on read, held one
     { amountPct: 7, state: "released", expiresAt: "2026-12-12T01:00:00Z" },
     { amountPct: 3, state: "held", expiresAt: "2026-12-12T02:00:00Z" },
   ], now);
-  assert.equal(r.heldPct, 13);
+  // 10 + 3 unexpired held, +5 past-deadline still charged; released 7 excluded.
+  assert.equal(r.heldPct, 18);
   assert.equal(r.activeCount, 2);
   assert.equal(r.expiredCount, 1);
+  assert.equal(r.valid, true);
 });
 
 function srow(over = {}) {
@@ -245,9 +247,11 @@ test("#250: held lease with missing or invalid expiry is invalid evidence (unbou
     assert.equal(r.heldPct, null);
   }
   const expired = heldPctFromLeases([{ amountPct: 10, state: "held", expiresAt: "2026-12-11T00:00:00Z" }], now);
+  // R2: past deadline without a confirmed terminal state stays charged.
   assert.equal(expired.valid, true);
-  assert.equal(expired.heldPct, 0);
+  assert.equal(expired.heldPct, 10);
   assert.equal(expired.expiredCount, 1);
+  assert.equal(expired.activeCount, 0);
 });
 
 test("#250: pool isolation — opts.poolId skips other-pool leases and invalidates unattributed ones", () => {
@@ -279,6 +283,81 @@ test("#250: verdict is JSON-serializable (round-trip stable, no Infinity/NaN)", 
     const r = heldPctFromLeases(leases, now);
     assert.deepEqual(JSON.parse(JSON.stringify(r)), r);
   }
+});
+
+test("R2: past-deadline held lease cannot free capacity for a new grant", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const r = heldPctFromLeases([{ amountPct: 60, state: "held", expiresAt: "2026-12-11T00:00:00Z" }], now);
+  const p = reservationPolicy({ entry: { remaining: 80, unit: "percent" }, heldPct: r.heldPct, activeAgents: 1 });
+  assert.equal(p.state, "refused", "expired-but-not-released lease still consumes the 60 points of headroom");
+});
+
+test("R3: malformed pool attribution is invalid evidence, never silently another pool", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const base = { amountPct: 10, state: "held", expiresAt: fut };
+  for (const lease of [
+    { ...base, billingPool: "" },
+    { ...base, poolId: 123 },
+    { ...base, pool: {} },
+    { ...base, poolId: ["pb"] },
+    { ...base, poolId: "pb", billingPool: "other" },
+  ]) {
+    const r = heldPctFromLeases([lease], now, { poolId: "pb" });
+    assert.equal(r.valid, false, JSON.stringify(lease));
+    assert.equal(r.heldPct, null);
+  }
+  const other = heldPctFromLeases([{ ...base, poolId: "other" }], now, { poolId: "pb" });
+  assert.equal(other.valid, true);
+  assert.equal(other.heldPct, 0);
+});
+
+test("R3: same pool id under another domain is another pool; unattributed domain invalidates", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const base = { amountPct: 10, state: "held", expiresAt: fut, poolId: "pb" };
+  const otherDomain = heldPctFromLeases([{ ...base, domain: "anthropic" }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(otherDomain.valid, true);
+  assert.equal(otherDomain.heldPct, 0);
+  const noDomain = heldPctFromLeases([{ ...base }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(noDomain.valid, false);
+  const badDomain = heldPctFromLeases([{ ...base, domain: 42 }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(badDomain.valid, false);
+  const mine = heldPctFromLeases([{ ...base, domain: "openai-codex" }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(mine.heldPct, 10);
+});
+
+test("R3/R4: aggregate overflow is invalid evidence (valid never carries non-finite heldPct)", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const r = heldPctFromLeases([
+    { amountPct: 1e308, state: "held", expiresAt: fut, poolId: "pb" },
+    { amountPct: 1e308, state: "held", expiresAt: fut, poolId: "pb" },
+  ], now, { poolId: "pb" });
+  assert.equal(r.valid, false);
+  assert.equal(r.heldPct, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(r)), r);
+});
+
+test("R4: malformed valid markers through selector are unknown, never pass; legacy no-valid callers unchanged", () => {
+  const fresh = { remaining: 50, unit: "percent", acquiredInThisOperation: true, domain: "openai-codex" };
+  const gateOf = (quotaReservations) => selectRoute({
+    rows: [srow()], requirements: { billing: "subscription" },
+    quotaEvidenceByDomain: {}, quotaByBillingPool: { "openai-codex\u0000pb": fresh },
+    quotaFreshThisOperation: true, now: 1000, quotaReservations,
+  }).candidates[0].gates.find((g) => g.gate === "quota-policy");
+  for (const qr of [
+    { valid: "no", heldPct: 5, activeAgents: 1 },
+    { valid: 1, heldPct: 5, activeAgents: 1 },
+    { valid: null, heldPct: 5, activeAgents: 1 },
+    { valid: true, heldPct: null, activeAgents: 1 },
+    { valid: true, activeAgents: 1 },
+    { valid: true, heldPct: "5", activeAgents: 1 },
+  ]) {
+    assert.equal(gateOf(qr).status, "unknown", JSON.stringify(qr));
+  }
+  assert.equal(gateOf({ heldPct: 5, activeAgents: 1 }).status, "pass", "legacy caller without valid key keeps pre-#250 path");
+  assert.equal(gateOf({ valid: true, heldPct: 5, activeAgents: 1 }).status, "pass");
 });
 
 test("#250: explicit invalid verdict through selector is unknown quota gate, never pass", () => {

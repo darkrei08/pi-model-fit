@@ -45,6 +45,18 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
   if (res.valid === false) {
     return unknown(`${context} but supplied held-lease evidence is explicitly invalid${typeof res.reason === "string" && res.reason ? `: ${res.reason}` : ""}; reservation ceiling cannot be evaluated, headroom unknown`);
   }
+  // R4: a present-but-malformed valid marker ("no", 1, null, ...) is not
+  // legacy absence of the field — it is strict-contract evidence that
+  // fails closed. Legacy callers omitting `valid` entirely keep the
+  // pre-#250 heldPct-only path below. A claimed-valid verdict must also
+  // carry a finite non-negative heldPct; adapters must never let
+  // invalid evidence default to heldPct 0.
+  if ("valid" in res && res.valid !== true) {
+    return unknown(`${context} but supplied reservation evidence carries a malformed valid marker (must be exactly true or absent); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  if (res.valid === true && !(typeof res.heldPct === "number" && Number.isFinite(res.heldPct) && res.heldPct >= 0)) {
+    return unknown(`${context} but supplied reservation evidence claims valid with missing or invalid heldPct; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
   if (!RESERVATION_KEYS.some((k) => k in res)) {
     return unknown(`${context} but supplied quotaReservations carries no heldPct/activeAgents/perTaskCapPct fields; reservation ceiling cannot be evaluated, headroom unknown`);
   }
