@@ -381,6 +381,25 @@ test("#232 fit explain forwards deps.quotaReservations like fit select (opaque a
   assert.match(granted.evidence, /reservation/);
 });
 
+test("#244-2 fit explain handler: supplied reservations without evidence map gate unknown (legacy pass kept)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-244-2-"));
+  try {
+    const row = { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "Go", price: "-", tps: 182.1, coding: 56.6, floor: "n/a" };
+    const execImpl = () => ({ stdout: JSON.stringify({ capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] }) });
+    const quotaGate = async (deps) => {
+      const c = collector();
+      const code = await runCommand({ command: byName("fit explain"), args: ["--intent", "fast-routine", "--role", "developer"], json: true, deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, env: {}, snapshotPath: join(dir, "q.json"), provenanceFreshness: { reusableForRouting: true, state: "fresh", reason: "acquired-in-this-operation" }, ...deps } });
+      assert.equal(code, 0);
+      return JSON.parse(c.out.join("")).candidates[0].gates.find((g) => g.gate === "quota-evidence");
+    };
+    assert.equal((await quotaGate({})).status, "pass", "legacy no-reservations freshness pass preserved");
+    for (const quotaReservations of [null, "held:5", { heldPct: 5, activeAgents: 1 }]) {
+      const gate = await quotaGate({ quotaReservations });
+      assert.equal(gate.status, "unknown", `${JSON.stringify(quotaReservations)}: ${gate.evidence}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("sources check reports catalog statuses and fails when none is ok", async () => {
   const ok = async () => ({
     modelsDev: { name: "models.dev", status: "ok", records: 3 },
