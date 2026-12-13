@@ -354,6 +354,33 @@ test("usage audit aggregates Beacon events in-process without writing", async ()
   assert.equal(parsed.models[0].costUsd, 0.25);
 });
 
+test("#232 fit explain forwards deps.quotaReservations like fit select (opaque admission gates unknown)", async () => {
+  // Sentinel: opaque+admitted entry passes with NO reservations (pinned
+  // #226 behavior) but must gate UNKNOWN when reservations arrive via
+  // deps, and PASS with reservation evidence when they grant. If the
+  // handler drops deps.quotaReservations, all three legs read pass with
+  // no reservation evidence and the unknown/reservation assertions fail.
+  const row = { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "Go", price: "-", tps: 182.1, coding: 56.6, floor: "n/a" };
+  const execImpl = () => ({ stdout: JSON.stringify({ capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] }) });
+  const opaque = { kind: "opaque", entitlementVerified: true, acquiredInThisOperation: true, windows: [{ key: "5h", remainingPercent: 60 }] };
+  const quotaGate = async (deps) => {
+    const c = collector();
+    const code = await runCommand({ command: byName("fit explain"), args: ["--intent", "fast-routine", "--role", "developer"], json: true, deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, quotaEvidenceByDomain: { "opencode-go": opaque }, ...deps } });
+    assert.equal(code, 0);
+    const doc = JSON.parse(c.out.join(""));
+    return doc.candidates[0].gates.find((g) => g.gate === "quota-evidence");
+  };
+  const noReservations = await quotaGate({});
+  assert.equal(noReservations.status, "pass", noReservations.evidence);
+  for (const quotaReservations of [null, {}, "held:5"]) {
+    const gate = await quotaGate({ quotaReservations });
+    assert.equal(gate.status, "unknown", `${JSON.stringify(quotaReservations)}: ${gate.evidence}`);
+  }
+  const granted = await quotaGate({ quotaReservations: { heldPct: 5, activeAgents: 1 } });
+  assert.equal(granted.status, "pass", granted.evidence);
+  assert.match(granted.evidence, /reservation/);
+});
+
 test("sources check reports catalog statuses and fails when none is ok", async () => {
   const ok = async () => ({
     modelsDev: { name: "models.dev", status: "ok", records: 3 },
