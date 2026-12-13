@@ -14,6 +14,7 @@ import {
   normalizeKeeperQuotaTask,
   normalizeOpenCodeGoUsage,
   openCodeGoPoolId,
+  openCodeGoCredentialId,
   resolveQuotaRemainingEvidence,
   resetQuotaEvidenceCacheForTests,
 } from "./lib/quota-remaining.mjs";
@@ -294,14 +295,16 @@ test("opencode-go: normalize usage payload, absent key performs zero fetches", a
   assert.equal(calls, 0);
 });
 
-test("#252: opencode-go pool identity is per-credential fingerprint, stable per key, distinct across keys", async () => {
-  assert.equal(openCodeGoPoolId("key-a"), openCodeGoPoolId("key-a"));
-  assert.notEqual(openCodeGoPoolId("key-a"), openCodeGoPoolId("key-b"));
-  assert.match(openCodeGoPoolId("key-a"), /^opencode-go:[0-9a-f]{8}$/);
+test("#252 corrected: credential fingerprint is a credential id, never an authoritative billing pool", async () => {
+  assert.equal(openCodeGoCredentialId("key-a"), openCodeGoCredentialId("key-a"));
+  assert.notEqual(openCodeGoCredentialId("key-a"), openCodeGoCredentialId("key-b"));
+  assert.match(openCodeGoCredentialId("key-a"), /^[0-9a-f]{8}$/);
+  assert.equal(openCodeGoCredentialId(""), null);
+  assert.equal(openCodeGoCredentialId(null), null);
+  assert.ok(!openCodeGoCredentialId("key-a-secret").includes("secret"));
+  // Legacy helper keeps its exact shape for existing callers.
+  assert.equal(openCodeGoPoolId("key-a"), `opencode-go:${openCodeGoCredentialId("key-a")}`);
   assert.equal(openCodeGoPoolId(""), "opencode-go");
-  assert.equal(openCodeGoPoolId(null), "opencode-go");
-  // Fingerprint must not leak the credential itself.
-  assert.ok(!openCodeGoPoolId("key-a-secret").includes("secret"));
   const okPayload = { rolling: { percent: 80, status: "active" }, weekly: { percent: 30, status: "active" }, monthly: { percent: 10, status: "active" } };
   const viaFetch = (key) => fetchOpenCodeGoQuotaEvidence({
     env: { OPENCODE_API_KEY: key },
@@ -310,14 +313,99 @@ test("#252: opencode-go pool identity is per-credential fingerprint, stable per 
   const a = await viaFetch("key-a");
   const b = await viaFetch("key-b");
   assert.equal(a.availability, "present");
-  assert.equal(a.evidence["opencode-go"].billingPool, openCodeGoPoolId("key-a"));
-  assert.deepEqual(Object.keys(a.byBillingPool), [openCodeGoPoolId("key-a")]);
-  assert.deepEqual(Object.keys(b.byBillingPool), [openCodeGoPoolId("key-b")]);
-  assert.notEqual(a.evidence["opencode-go"].billingPool, b.evidence["opencode-go"].billingPool);
-  // Direct normalize callers keep the legacy constant pool id.
-  assert.equal(normalizeOpenCodeGoUsage(okPayload).billingPool, "opencode-go");
+  // No /v2/me workspace evidence yet: pool UNKNOWN (null), unverified.
+  // The compat billingPool string is a per-credential placeholder only.
+  const ea = a.evidence["opencode-go"];
+  assert.equal(ea.billingPoolId, null);
+  assert.equal(ea.identityVerified, false);
+  assert.equal(ea.identityProvenance, "credential-fingerprint");
+  assert.equal(ea.credentialId, openCodeGoCredentialId("key-a"));
+  assert.equal(ea.billingPool, `opencode-go:unresolved:${openCodeGoCredentialId("key-a")}`);
+  assert.notEqual(b.evidence["opencode-go"].billingPool, ea.billingPool);
+  // Direct normalize with no identity evidence: fully unknown.
+  const bare = normalizeOpenCodeGoUsage(okPayload);
+  assert.equal(bare.billingPool, "opencode-go");
+  assert.equal(bare.billingPoolId, null);
+  assert.equal(bare.credentialId, null);
+  assert.equal(bare.identityProvenance, "unknown");
+  assert.equal(bare.identityVerified, false);
+  // Explicit legacy billingPool opt still passes through (unverified).
   assert.equal(normalizeOpenCodeGoUsage(okPayload, { billingPool: "opencode-go:deadbeef" }).billingPool, "opencode-go:deadbeef");
-  assert.equal(normalizeOpenCodeGoUsage(okPayload, { billingPool: "" }).billingPool, "opencode-go");
+  assert.equal(normalizeOpenCodeGoUsage(okPayload, { billingPool: "opencode-go:deadbeef" }).identityVerified, false);
+});
+
+test("#252 corrected: workspace identity separates credential, principal and billing pool", () => {
+  const okPayload = { rolling: { percent: 80, status: "active" }, weekly: { percent: 30, status: "active" }, monthly: { percent: 10, status: "active" } };
+  const me = { workspaceId: "ws-1", principalId: "member-1", credentialKind: "personal_key" };
+  // Two keys of one Go/Plus workspace share ONE allowance pool.
+  const k1 = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", ...me });
+  const k2 = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-b", ...me });
+  assert.equal(k1.billingPoolId, "workspace:ws-1");
+  assert.equal(k2.billingPoolId, "workspace:ws-1");
+  assert.notEqual(k1.credentialId, k2.credentialId);
+  assert.equal(k1.identityVerified, true);
+  assert.equal(k1.identityProvenance, "console-me");
+  assert.equal(k1.workspaceId, "ws-1");
+  assert.equal(k1.principalId, "member-1");
+  assert.equal(k1.credentialKind, "personal_key");
+  assert.equal(k1.billingPool, "workspace:ws-1");
+  // Key rotation inside the same workspace keeps the same pool.
+  const rotated = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-rotated", ...me });
+  assert.equal(rotated.billingPoolId, "workspace:ws-1");
+  // Independent workspaces never share a pool.
+  const other = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", ...me, workspaceId: "ws-2" });
+  assert.notEqual(other.billingPoolId, k1.billingPoolId);
+  // Go Teams: member-specific allowances scoped by principal.
+  const teamA = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", ...me, entitlement: "go-teams" });
+  const teamB = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-b", ...me, principalId: "member-2", entitlement: "go-teams" });
+  assert.equal(teamA.billingPoolId, "workspace:ws-1:member:member-1");
+  assert.notEqual(teamB.billingPoolId, teamA.billingPoolId);
+  assert.equal(teamA.entitlement, "go-teams");
+  // Service accounts are not covered by Go Teams member allowances.
+  const svc = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", ...me, credentialKind: "service_key", entitlement: "go-teams" });
+  assert.equal(svc.billingPoolId, "workspace:ws-1");
+  // Malformed workspace evidence degrades to UNKNOWN, never verifies.
+  const bad = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", workspaceId: 42, principalId: "" });
+  assert.equal(bad.billingPoolId, null);
+  assert.equal(bad.identityVerified, false);
+  assert.equal(bad.identityProvenance, "credential-fingerprint");
+  // Entitlement alone derives nothing.
+  const entOnly = normalizeOpenCodeGoUsage(okPayload, { apiKey: "key-a", entitlement: "go-teams" });
+  assert.equal(entOnly.billingPoolId, null);
+});
+
+test("#252 usage contract: documented {usage:{...}} envelope, rate-limited exhaustion, contradictions rejected", async () => {
+  const documented = { usage: { rolling: { status: "ok", percent: 30, resetsAt: "2026-11-21T15:00:00.000Z" }, weekly: { status: "rate-limited", percent: 100 }, monthly: { status: "ok", percent: 50 } } };
+  const entry = normalizeOpenCodeGoUsage(documented);
+  assert.ok(entry);
+  assert.equal(entry.exhausted, true);
+  assert.equal(entry.remaining, 0);
+  assert.deepEqual(entry.windows.map((w) => w.key), ["rolling", "weekly", "monthly"]);
+  assert.equal(entry.windows[0].resetAt, "2026-11-21T15:00:00.000Z");
+  assert.equal(entry.windows[1].exhausted, true);
+  // Non-exhausted documented envelope.
+  const okEnv = { usage: { rolling: { status: "ok", percent: 30 }, weekly: { status: "ok", percent: 40 }, monthly: { status: "ok", percent: 50 } } };
+  const okEntry = normalizeOpenCodeGoUsage(okEnv);
+  assert.equal(okEntry.exhausted, false);
+  assert.equal(okEntry.remaining, 50);
+  // rate-limited below 100% is still provider exhaustion.
+  const limited = normalizeOpenCodeGoUsage({ rolling: { status: "ok", percent: 10 }, weekly: { status: "rate-limited", percent: 40 }, monthly: { status: "ok", percent: 10 } });
+  assert.equal(limited.exhausted, true);
+  // Contradictory flat + wrapped envelopes are rejected, agreeing ones pass.
+  const conflict = { ...documented, weekly: { status: "ok", percent: 10 } };
+  assert.equal(normalizeOpenCodeGoUsage(conflict), null);
+  const agree = { usage: okEnv.usage, weekly: { status: "ok", percent: 40 } };
+  assert.ok(normalizeOpenCodeGoUsage(agree));
+  // Strict completeness/percent validation survives the envelope.
+  assert.equal(normalizeOpenCodeGoUsage({ usage: { rolling: { status: "ok", percent: 30 } } }), null);
+  assert.equal(normalizeOpenCodeGoUsage({ usage: { rolling: { status: "ok", percent: "x" }, weekly: { status: "ok", percent: 1 }, monthly: { status: "ok", percent: 1 } } }), null);
+  // Default CLI handler path with the documented envelope.
+  const viaFetch = await fetchOpenCodeGoQuotaEvidence({
+    env: { OPENCODE_API_KEY: "key-a" },
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => documented }),
+  });
+  assert.equal(viaFetch.availability, "present");
+  assert.equal(viaFetch.evidence["opencode-go"].exhausted, true);
 });
 
 test("resolve merge: keeper primary, go leg owns opencode-go, absent both is empty", async () => {
