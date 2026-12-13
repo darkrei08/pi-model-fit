@@ -29,6 +29,15 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
   if (!isPlainObject(quotaReservations)) {
     return unknown(`${context} but supplied quotaReservations is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
   }
+  // Review finding: a container-level invalid/malformed valid marker
+  // dominates per-pool selection — {valid:false, byPool:{...valid...}}
+  // is contradictory strict-contract evidence, never a per-pool pass.
+  if (quotaReservations.valid === false) {
+    return unknown(`${context} but supplied quotaReservations container is explicitly invalid${typeof quotaReservations.reason === "string" && quotaReservations.reason ? `: ${quotaReservations.reason}` : ""}; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
+  if ("valid" in quotaReservations && quotaReservations.valid !== true && !("byPool" in quotaReservations && quotaReservations.valid === undefined)) {
+    return unknown(`${context} but supplied quotaReservations container carries a malformed valid marker (must be exactly true or absent); reservation ceiling cannot be evaluated, headroom unknown`);
+  }
   const byPoolRaw = quotaReservations.byPool;
   if (byPoolRaw !== undefined && !isPlainObject(byPoolRaw)) {
     return unknown(`${context} but supplied quotaReservations.byPool is malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
@@ -128,6 +137,15 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     }
     return unknown(`quota on ${where} is opaque (no remaining/exhausted field emitted); no authoritative admission evidence, quota unknown`);
   }
-  if (billing === "api") return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
+  // Review finding: supplied reservations are a constraint on EVERY path,
+  // including api billing with no entry — an explicit invalid verdict
+  // must never pass here. Only unsupplied reservations keep the
+  // pre-existing api pass.
+  if (billing === "api") {
+    if (quotaReservations !== undefined) {
+      return reservationGate({ entry: {}, where, poolId, domain, quotaReservations, context: `no quota entry emitted for ${where}; api billing has no included capacity to exhaust` });
+    }
+    return pass(`no quota entry emitted for ${where}; api billing has no included capacity to exhaust`);
+  }
   return unknown(`no quota evidence for ${where} (no entry emitted by its source); quota unknown`);
 }

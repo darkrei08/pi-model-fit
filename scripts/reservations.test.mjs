@@ -397,6 +397,26 @@ test("residual: invalid nowMs is invalid evidence, never silently treated as une
   }
 });
 
+test("review: explicit null pool/domain aliases are malformed evidence, not absent", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const fut = "2026-12-12T06:00:00Z";
+  const byPool = heldPctFromLeases([{ amountPct: 10, state: "held", expiresAt: fut, poolId: null, billingPool: "pb" }], now, { poolId: "pb" });
+  assert.equal(byPool.valid, false);
+  const byDomain = heldPctFromLeases([{ amountPct: 10, state: "held", expiresAt: fut, poolId: "pb", domain: null, billingDomain: "openai-codex" }], now, { poolId: "pb", domain: "openai-codex" });
+  assert.equal(byDomain.valid, false);
+});
+
+test("review pin: ledger-emitted expired state is terminal; past-deadline held stays charged", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const past = "2026-12-11T00:00:00Z";
+  const emitted = heldPctFromLeases([{ amountPct: 10, state: "expired", expiresAt: past }], now);
+  assert.equal(emitted.valid, true);
+  assert.equal(emitted.heldPct, 0);
+  const heldPast = heldPctFromLeases([{ amountPct: 10, state: "held", expiresAt: past }], now);
+  assert.equal(heldPast.heldPct, 10);
+  assert.equal(heldPast.expiredCount, 1);
+});
+
 test("#250: explicit invalid verdict through selector is unknown quota gate, never pass", () => {
   const now = Date.parse("2026-12-12T00:00:00Z");
   const verdict = heldPctFromLeases([{ amountPct: "10", state: "held", expiresAt: "2026-12-12T06:00:00Z" }], now);

@@ -47,6 +47,10 @@ const isFiniteNumber = (v) => typeof v === "number" && Number.isFinite(v);
 // required pool/domain is genuinely another pool and is skipped. The
 // same pool id under a different domain is a different pool.
 const HELD_LEASE_STATES = new Set(["held", "active"]);
+// Provisional trust: a ledger-EMITTED terminal state (incl. "expired")
+// reclaims capacity; deadline passage alone never does (held leases past
+// expiresAt stay charged below). Revisit when the authoritative ledger
+// contract defines who may emit terminal states.
 const TERMINAL_LEASE_STATES = new Set(["released", "expired", "closed", "cancelled", "revoked", "completed"]);
 export function heldPctFromLeases(leases, nowMs = Date.now(), opts = {}) {
   let heldPct = 0;
@@ -71,12 +75,12 @@ export function heldPctFromLeases(leases, nowMs = Date.now(), opts = {}) {
   for (const lease of leases) {
     if (!lease || typeof lease !== "object") { invalidCount += 1; continue; }
     if (poolId !== null) {
-      const aliases = [lease.poolId, lease.billingPool, lease.pool].filter((v) => v !== undefined && v !== null);
+      const aliases = [lease.poolId, lease.billingPool, lease.pool].filter((v) => v !== undefined);
       if (aliases.length === 0 || aliases.some((v) => typeof v !== "string" || v === "") || new Set(aliases).size > 1) { invalidCount += 1; continue; }
       if (aliases[0] !== poolId) continue;
     }
     if (domain !== null) {
-      const domainAliases = [lease.domain, lease.billingDomain].filter((v) => v !== undefined && v !== null);
+      const domainAliases = [lease.domain, lease.billingDomain].filter((v) => v !== undefined);
       if (domainAliases.length === 0 || domainAliases.some((v) => typeof v !== "string" || v === "") || new Set(domainAliases).size > 1) { invalidCount += 1; continue; }
       if (domainAliases[0] !== domain) continue;
     }
