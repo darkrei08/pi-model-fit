@@ -1,3 +1,30 @@
+# v0.8.0
+
+Release data: 2026-12-14 (UTC). Operational Intelligence release from Wayfinder #261: reservation hardening, canonical billing-pool identity, zero-extra-spend fallback pins, telemetry correlation, generation-budget model, adaptive-routing shadow mode, benchmark taxonomy, measured CLI efficiency baseline, and a staged-aware resumable release workflow. Minor release: new user-visible surfaces are the shadow-routing module (`scripts/lib/shadow-routing.mjs`), telemetry correlation helpers, and the direct|staged publish contract; selector behavior is unchanged.
+
+## Contents
+
+- Reservation evidence hardening (#250, PR #266): expiry is not release, strict pool attribution and validity markers; explicit valid/heldPct verdicts fail closed on unknown evidence — malformed reservations never mint grants.
+- Canonical billing-pool identity (#252, PR #270): credential/workspace/billing-pool identity separated; OpenCode Go fresh quota authorizes only with a verified attributed billing pool (identityVerified + billingPoolId); exhaustion still fails closed.
+- Zero-extra-spend fallback (#251): synthetic exhaustion pins across selector/quota-verdict/explain — under `billing=subscription` an exhausted pool selects no paid, free, opaque, or other-pool route; per-provider billing contract table in `references/research/2026-12-13-zero-extra-spend-billing.md` (live fallthrough behavior UNKNOWN where no primary source exists).
+- Telemetry correlation (#253): 60-field inventory with owners/reliability grades, exact-id correlation keys (request/session/trace), sent-effort provenance that is never inferred from reasoning tokens; upstream proposals U1-U6 drafted in-doc only.
+- Generation budgets (#254): eight-layer budget model; per-role verdict is NOT ENFORCEABLE for smaller task-specific budgets today (no verified role caller; pi-ai seam pinned by test W11). No production context-policy apply (ADR-0013).
+- Adaptive context budgeting proposal (#255): per-role adaptive targets mostly NOT VERIFIED against CP-R evidence; ADR-0013 located at `.ai/decisions/0013-context-policy-drift-preview.md`; drift preview behavior unchanged.
+- Benchmark intelligence (#256): evidence table with comparability grades A/B/U and contamination notes (UNKNOWN where unstated); 9-family task taxonomy mapped to fixtures (1 covered, 5 partial, 3 gap); routing conclusions separated from raw scores.
+- Shadow adaptive routing (#257): pure `shadowRouting` re-ranks only gate-passing candidates per task family with explainable diffs; `applied:false` and an explicit apply gate — no production route mutation, deterministic selector preserved.
+- CLI efficiency baseline (#258): measured startup/status/inventory/fit-select and tarball size (803,585 B, 238 files); MF-14 threshold not met, stay-Node preserved; optimization candidates recorded with measured ceilings, none landed.
+- Staged-aware resumable release (#269): publish.yml gains direct|staged modes, peeled-tag binding, npm >=11.15 pin, tarball fingerprint + registry shasum classification (fail-closed `BLOCKED_UNVERIFIED`), `--provenance`, and a separate reconcile workflow that never mutates npm. Explicit `--provenance` supersedes the ADR-0014 pin via ADR-0015 (trusted publishing still auto-attests; flag is redundant-but-harmless and now contract-required). Independently verified (PASS, defects 1-5) pre-merge and on merged dev.
+- Integration release gate (#260): `references/research/2026-12-14-integration-release-gate.md` — per-item synthetic vs live verdicts for OI-01..OI-13 + IMP-04; blockers #192 (operator env legs), #259 (timer elapse), #264/#265 (external owners) named with unblock actions.
+
+## Verified
+
+- `npm test` on merged dev (260fcce): 742 tests, 741 pass, 1 skipped (pre-existing CONTRACT-BLOCKED, upstream cliproxyapi#62), 0 fail. Release branch re-runs the suite in CI.
+- `npm run package:check`: PASS on the gate candidate and release branch.
+- `node --test scripts/publish-workflow.test.mjs`: PASS (4/4; updated pins for the #269 contract).
+- Independent verifier on merged dev (Risk item 5): PASS, no blocking findings; minor gaps NPM_STAGED never emitted and reconcile awaiting relabel recorded in ADR-0015.
+- GGA review passed on each direct commit of this release preparation.
+- NOT RUN in this release: live Keeper/OpenCode quota legs (#192 operator provisioning pending — live slices of #251/#257), live timer elapse evidence (#259 first elapse 2026-12-14 06:17 CET), production context-policy `--apply` (ADR-0013), paid inference/load, stage approval on npmjs (maintainer 2FA; this tag's direct publish is the first live run of the #269 workflow).
+
 # v0.7.1
 
 Release data: 2026-12-13 (UTC). Correctness release from Wayfinder #199: quota verdict/snapshot fixes, Keeper pagination, verified compaction-runtime harnesses. Patch release: zero `feat:` commits since v0.7.0; every user-visible change is a defect fix.
