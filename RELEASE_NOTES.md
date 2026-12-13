@@ -17,6 +17,48 @@ Release data: 2026-12-12 (UTC). CMIAR Wave 5: quota snapshot correctness, reserv
 - GGA review passed on each merged change.
 - NOT RUN in this release: actual npm publish (this tag triggers it), Keeper ledger writes/Herdr admission, periodic intelligence live run.
 
+# v0.6.0
+
+Release data: 2026-12-10 (UTC). Deterministic selector + stay-Node decision release. Tag `v0.6.0` points at commit `8239605`.
+
+## Contents
+
+- Deterministic quota-aware route selection (#156, MF-13): `feat(selector): deterministic quota-aware route selection (MF-13)`.
+- Node vs Go vs Rust benchmark decision (#157, MF-14): `docs(bench): Node vs Go vs Rust decision — stay Node (MF-14)`; commit subject records the decision as "stay Node" for #137.
+- Release process (#158, #159): `chore(release): v0.6.0` and the release merge to `dev`.
+
+## Verified
+
+- Source: GitHub Release `v0.6.0` `--generate-notes` output (published 2026-12-10T20:33:10Z) and `git log --oneline v0.5.0..v0.6.0` (7 commits, no non-merge commit beyond #156/#157/#158 above). This section was backfilled under #204; no contemporaneous test result is restated here.
+- Every PR reference cited above (#156, #157, #158, #159) was confirmed to exist via `gh api repos/darkrei08/pi-model-fit/pulls/<n>` on 2026-12-13.
+
+# v0.5.0
+
+Release data: 2026-12-10 (UTC). Model Fit Console Milestones A+B release. Tag `v0.5.0` points at commit `f70dc58`.
+
+## Contents
+
+- Memory record (#122): `docs(memory): record v0.4.17 release and Console Phase 0 parity`.
+- Benchmark baseline (#140, MF-02): measured performance baseline and bench harness.
+- Console research (#141): Gentle AI UX and licence findings for Model Fit Console.
+- Workflow owner (#142): fully inspectable Herdr mode enabled and workflow owner recorded.
+- Shared inventory snapshot (#143): one inventory snapshot shared per operation.
+- Installed-tarball smoke (#144): the smoke exercises the declared Pi entry.
+- Cache freshness (#145): freshness policy for classified cache data; `test(cache): move cache-policy tests into npm test glob` landed in the same range.
+- Report state (#146): generated reports live in the user cache dir.
+- Read-only console (#147): sectioned read-only Model Fit console in Pi replaces the `/pi-model-fit` menu.
+- Config preview (#148): read-only config diffs for context and routing mutations.
+- Named intents (#149, MF-10): explainable gate verdicts over matrix rows.
+- Compatibility guard (#150, MF-11): dashboard/apply guarded outside interactive TUI, plus `/model-fit` alias.
+- Telemetry contract (#151, MF-12): normalized observations from existing owners.
+- Model-fit CLI bin (git log only, no PR in the release notes): `feat(cli): add model-fit bin over a shared command registry` (refs #127) landed via merge `6244049`, whose subject notes "PR creation deferred: GitHub GraphQL outage".
+- Release process (#152, #153, #154, #155): `chore(release): v0.5.0`, the Model Fit Console Milestones A+B release merges, and the hermetic preview fixture + release-version assertion CI fix for the v0.5.0 publish gate.
+
+## Verified
+
+- Source: GitHub Release `v0.5.0` `--generate-notes` output (published 2026-12-10T19:58:13Z) and `git log --oneline v0.4.17..v0.5.0` (37 commits). This section was backfilled under #204; no contemporaneous test result is restated here.
+- Every PR reference cited above (#122, #140-#155) was confirmed to exist via `gh api repos/darkrei08/pi-model-fit/pulls/<n>` on 2026-12-13.
+
 # v0.4.17
 
 Release data: 2026-12-10 (UTC). Context-policy hardening release.
