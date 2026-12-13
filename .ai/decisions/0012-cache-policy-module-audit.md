@@ -24,7 +24,7 @@ Production callers: 3 of 8 exports have any.
 | Export | Prod files (refs) | Test files (refs) |
 | --- | --- | --- |
 | `assessFreshness` | 5: cache-audit.mjs (2), inventory-snapshot.mjs (2), fit-intents.mjs (3), selector.mjs (4), command-registry.mjs (5) | 2 (20) |
-| `quotaEntryFresh` | 4: preflight.mjs (1, comment only), fit-intents.mjs (1), quota-verdict.mjs (3), selector.mjs (5) | 1 (8) |
+| `quotaEntryFresh` | 4: preflight.mjs (1, comment only), fit-intents.mjs (1, comment only), quota-verdict.mjs (3), selector.mjs (5); indirect: quota-move.mjs via selector `quotaFresh` alias | 1 (8) |
 | `LIVE_AVAILABILITY_TTL_MS` | 1: command-registry.mjs (1) | 1 (2) |
 | `classifyCacheClass`, `ttlForClass` | 0 | 1 (3 each) |
 | `CACHE_CLASSES`, `INVALIDATION_REASONS` | 0 | 1 (2 each) |

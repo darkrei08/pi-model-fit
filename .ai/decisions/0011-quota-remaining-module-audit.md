@@ -46,8 +46,9 @@ Duplication instances found:
 - Stale-marking loop skeleton `for (const map of [evidence, byBillingPool,
   byCredential])` x3 inside the module (quota-remaining.mjs:382 partial,
   :461 fresh-sanitize, :466 stale-mark) with different per-entry assignments.
-- First-line error idiom `String(error?.message ?? error).split("\n")[0]` x5
-  in-module (:387, :404, :579, :587, :588), same idiom across the registry.
+- First-line error idiom (`... .split("\n")[0]` on the error text) x5
+  in-module (:387, :404 use `error?.name ?? error`; :579, :587, :588 use
+  `error?.message ?? error`), same idiom across the registry.
 - `mkdirSync(dirname(path), { recursive: true, mode: 0o700 })` also at
   preflight.mjs:254 and health-probe.mjs:216 (store-setup idiom, 3 files).
 
