@@ -12,32 +12,72 @@ export const RESERVATION_CEILING_USED_PCT = 80;
 // invalid evidence is UNVERIFIED, never silently zero headroom/held.
 const isFiniteNumber = (v) => typeof v === "number" && Number.isFinite(v);
 
-// Sum amounts of still-held leases. Expired leases are reclaimed here on
-// READ (idempotent): a lease past expires_at with no recorded usage is not
-// held; unknown usage keeps it charged is a ledger-writer rule, so callers
-// pass only leases the ledger still reports as held. shortcut: this reader
-// trusts the ledger's `state`; upgrade when leases carry usage_recorded.
-export function heldPctFromLeases(leases, nowMs = Date.now()) {
+// Sum amounts of still-held leases (#250 explicit evidence verdict).
+// Expired leases are reclaimed here on READ (idempotent): a lease past
+// expires_at with no recorded usage is not held; unknown usage keeps it
+// charged is a ledger-writer rule, so callers pass only leases the ledger
+// still reports as held. This reader computes a recommendation input
+// only; it never acquires, renews, or releases a lease (the ledger /
+// HerdR admission path owns atomicity, not this pure function).
+// shortcut: this reader trusts the ledger's `state`; upgrade when leases
+// carry usage_recorded.
+//
+// Verdict contract (JSON-serializable, no Infinity sentinel):
+//   { valid: true,  heldPct: <finite number>, ... }  leases fully evaluated
+//   { valid: false, heldPct: null, ... }             unknown/malformed
+//     evidence: non-array payload, unknown lease state, missing/invalid
+//     expiry on a held lease, invalid amount, or (with opts.poolId) a
+//     lease that cannot be attributed to the pool. Invalid evidence must
+//     fail closed downstream (reservationPolicy treats null heldPct as
+//     unverified); it must never be read as heldPct 0 "nothing held".
+// Known terminal states (released/expired/closed/cancelled/revoked/
+// completed) are not held and not invalid. A missing state defaults to
+// "held" (conservative). With opts.poolId, leases naming a different
+// pool (poolId/billingPool/pool) are skipped (pool isolation); leases
+// naming no pool are invalid when a pool is required.
+const HELD_LEASE_STATES = new Set(["held", "active"]);
+const TERMINAL_LEASE_STATES = new Set(["released", "expired", "closed", "cancelled", "revoked", "completed"]);
+export function heldPctFromLeases(leases, nowMs = Date.now(), opts = {}) {
   let heldPct = 0;
   let activeCount = 0;
   let expiredCount = 0;
   let invalidCount = 0;
-  for (const lease of Array.isArray(leases) ? leases : []) {
+  const poolId = typeof opts?.poolId === "string" && opts.poolId ? opts.poolId : null;
+  if (!Array.isArray(leases)) {
+    return { valid: false, heldPct: null, activeCount, expiredCount, invalidCount: 0, reason: "leases payload is not an array; held leases unknown, never read as zero held" };
+  }
+  for (const lease of leases) {
     if (!lease || typeof lease !== "object") { invalidCount += 1; continue; }
+    if (poolId !== null) {
+      const leasePool = lease.poolId ?? lease.billingPool ?? lease.pool ?? null;
+      if (leasePool !== null && leasePool !== poolId) continue;
+      if (leasePool === null) { invalidCount += 1; continue; }
+    }
     const state = String(lease.state ?? "held").toLowerCase();
-    if (state !== "held" && state !== "active") continue;
+    if (TERMINAL_LEASE_STATES.has(state)) continue;
+    if (!HELD_LEASE_STATES.has(state)) { invalidCount += 1; continue; }
     const expiresAt = Date.parse(lease.expiresAt ?? lease.expires_at ?? "");
-    if (Number.isFinite(expiresAt) && expiresAt <= nowMs) { expiredCount += 1; continue; }
+    if (!Number.isFinite(expiresAt)) { invalidCount += 1; continue; }
+    if (expiresAt <= nowMs) { expiredCount += 1; continue; }
     const amount = lease.amountPct ?? lease.amount;
     if (!isFiniteNumber(amount) || amount < 0) { invalidCount += 1; continue; }
     if (amount === 0) continue;
     heldPct += amount;
     activeCount += 1;
   }
-  // SYS-01 fail-closed: a malformed held lease must never vanish into
-  // extra headroom. heldPct is poisoned to Infinity so any downstream
-  // reservationPolicy(heldPct) is unverified even if invalidCount is ignored.
-  return { heldPct: invalidCount > 0 ? Infinity : heldPct, activeCount, expiredCount, invalidCount };
+  // SYS-01 fail-closed (#250): malformed/unknown evidence yields an
+  // explicit invalid verdict with heldPct null (serializable), never
+  // Infinity (which JSON.stringify turns into null silently) and never
+  // a numeric 0 that a consumer could read as "nothing held".
+  const valid = invalidCount === 0;
+  return {
+    valid,
+    heldPct: valid ? heldPct : null,
+    activeCount,
+    expiredCount,
+    invalidCount,
+    ...(valid ? {} : { reason: "held lease evidence invalid or unknown; reservation ceiling cannot be evaluated, headroom unknown" }),
+  };
 }
 
 // lease = min(per_task_cap, floor(net_headroom / active_agents_target))
@@ -52,7 +92,9 @@ export function reservationPolicy({ entry, heldPct = 0, activeAgents = 1, perTas
   const agentsValid = isFiniteNumber(activeAgents) && agentsFloor >= 1;
   const capProvided = perTaskCapPct !== undefined;
   const capValid = !capProvided || (isFiniteNumber(perTaskCapPct) && perTaskCapPct > 0);
-  const base = { heldPct: heldValid && heldPct > 0 ? heldPct : 0, activeAgents: agentsValid ? agentsFloor : 1 };
+  // Invalid heldPct is echoed as null, never coerced to 0 in the output:
+  // a consumer reading only base.heldPct must not read unknown as zero.
+  const base = { heldPct: heldValid ? heldPct : null, activeAgents: agentsValid ? agentsFloor : 1 };
   const reservationInputInvalid = heldValid && agentsValid && capValid ? null
     : `reservation inputs invalid (heldPct=${String(heldPct)}, activeAgents=${String(activeAgents)}, perTaskCapPct=${String(perTaskCapPct)}); unknown held/agents/cap is never treated as zero (UNVERIFIED)`;
   if (!entry || typeof entry !== "object") {

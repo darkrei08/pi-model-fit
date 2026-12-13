@@ -40,6 +40,11 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
     return unknown(`${context} but held reservations for this billing pool are malformed (must be a non-array object); reservation ceiling cannot be evaluated, headroom unknown`);
   }
   const res = byPool ? perPool : quotaReservations;
+  // #250: an explicit invalid held-lease verdict (heldPctFromLeases)
+  // is unknown evidence, never an evaluable reservation input.
+  if (res.valid === false) {
+    return unknown(`${context} but supplied held-lease evidence is explicitly invalid${typeof res.reason === "string" && res.reason ? `: ${res.reason}` : ""}; reservation ceiling cannot be evaluated, headroom unknown`);
+  }
   if (!RESERVATION_KEYS.some((k) => k in res)) {
     return unknown(`${context} but supplied quotaReservations carries no heldPct/activeAgents/perTaskCapPct fields; reservation ceiling cannot be evaluated, headroom unknown`);
   }
