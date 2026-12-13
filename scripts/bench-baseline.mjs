@@ -65,6 +65,14 @@ export function buildCases({ root, cacheDir, includeReport = true, includeDoctor
     { id: "usage", kind: "process", argv: [...script("usage"), "--json"] },
     { id: "context-policy", kind: "process", argv: [...script("context-policy"), "--json"] },
     { id: "doctor-no-network", kind: "process", argv: [...script("doctor"), "--no-network", "--json"] },
+    // #258 OI-12: installed-entrypoint startup cases. status is the default
+    // view (preflight file cache, refresh:false); fit-select is read-only
+    // (no --apply) over matrix + quota delegates. Warm-only series are run
+    // by the measurement driver; the cold/warm split here stays symmetric.
+    { id: "model-fit-version", kind: "process", argv: [...script("model-fit"), "--version"] },
+    { id: "model-fit-help", kind: "process", argv: [...script("model-fit"), "--help"] },
+    { id: "model-fit-status", kind: "process", argv: [...script("model-fit"), "status"] },
+    { id: "model-fit-fit-select", kind: "process", argv: [...script("model-fit"), "fit", "select", "--billing", "subscription", "--json"] },
   ];
   if (includeDoctorNetwork) cases.push({ id: "doctor-default", kind: "process-network", argv: [...script("doctor"), "--json"] });
   if (includeReport) {

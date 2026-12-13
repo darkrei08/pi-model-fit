@@ -54,6 +54,20 @@ test("the case table keeps the preflight cold/warm cache distinction", () => {
   assert.ok(byId.report.cleanupPaths.length >= 1);
 });
 
+test("the case table carries the installed model-fit entrypoint cases (#258)", () => {
+  const cases = buildCases({ root: "/repo", cacheDir: "/tmp/cache", includeReport: false, includeDoctorNetwork: false });
+  const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+  for (const id of ["model-fit-version", "model-fit-help", "model-fit-status", "model-fit-fit-select"]) assert.ok(byId[id], `missing case ${id}`);
+  assert.deepEqual(byId["model-fit-version"].argv.slice(2), ["--version"]);
+  assert.deepEqual(byId["model-fit-help"].argv.slice(2), ["--help"]);
+  assert.ok(byId["model-fit-version"].argv[1].endsWith("model-fit.mjs"));
+  assert.ok(byId["model-fit-help"].argv[1].endsWith("model-fit.mjs"));
+  assert.deepEqual(byId["model-fit-status"].argv.slice(2), ["status"]);
+  assert.deepEqual(byId["model-fit-fit-select"].argv.slice(2), ["fit", "select", "--billing", "subscription", "--json"]);
+  // Measurement runs must never mutate routing: no --apply on any CLI case.
+  for (const id of ["model-fit-version", "model-fit-help", "model-fit-status", "model-fit-fit-select"]) assert.ok(!byId[id].argv.includes("--apply"), `${id} must not pass --apply`);
+});
+
 test("countTrace tallies shim log lines by command name", () => {
   assert.deepEqual(countTrace("pi --list-models\nnode scripts/inventory.mjs\npi --list-models\n\n"), { pi: 2, node: 1 });
   assert.deepEqual(countTrace(""), {});
