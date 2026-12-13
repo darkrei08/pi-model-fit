@@ -258,6 +258,26 @@ test("#226: opaque admission evidence stale stays unknown even with granting res
   assert.equal(r.fit, "unknown");
 });
 
+test("review #266: api-billing no-entry path honors supplied reservations (explicit invalid is unknown, never pass)", () => {
+  const invalid = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false, quotaReservations: { valid: false, heldPct: null, activeAgents: 1 } });
+  assert.equal(invalid.status, "unknown");
+  const malformed = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false, quotaReservations: 42 });
+  assert.equal(malformed.status, "unknown");
+  // Unsupplied reservations keep the pre-existing api pass (pinned below).
+  const bare = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false });
+  assert.equal(bare.status, "pass");
+});
+
+test("review #266: container-level valid:false dominates a valid per-pool entry", () => {
+  const entry = { remaining: 40, unit: "percent", windows: [{ key: "5h", remainingPercent: 60 }], acquiredInThisOperation: true };
+  const r = quotaVerdict({
+    row: row({ billingPool: "pb" }), domain: "opencode-go", billing: "subscription",
+    quotaEvidenceByDomain: { "opencode-go": entry }, quotaFreshThisOperation: false,
+    quotaReservations: { valid: false, heldPct: null, byPool: { "pb": { valid: true, heldPct: 0, activeAgents: 1 } } },
+  });
+  assert.equal(r.status, "unknown");
+});
+
 test("#210: api-billing no-entry pass stays selector-only (deliberate presentation difference, never a fit pass)", () => {
   const api = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false });
   assert.equal(api.status, "pass");
