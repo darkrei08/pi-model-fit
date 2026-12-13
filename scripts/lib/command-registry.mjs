@@ -942,7 +942,9 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   const mappedQuota = mapQuotaEvidence(quota.doc, deps);
   let quotaEvidenceByDomain = mappedQuota;
   let quotaRemainingSources = null;
-  let quotaByBillingPool = undefined;
+  // #244-3: an injected pool map forwards independently of domain-evidence
+  // injection (explain already did); snapshot fills only when not injected.
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   let quotaSnapshotStale = false;
   let quotaPersistOutcome = null;
   if (!deps.quotaEvidenceByDomain) {
@@ -950,7 +952,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
       const remaining = await resolveSharedQuota(deps);
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
-      quotaByBillingPool = remaining?.byBillingPool ?? undefined;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
       quotaSnapshotStale = remaining?.stale === true; // cold snapshot contributes no evidence; mappedQuota (spawned this operation) keeps its own freshness
       // #234: surface the commit outcome additively; quotaFreshThisOperation
       // below still derives from stale only (not downgraded on persist failure).

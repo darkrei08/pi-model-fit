@@ -807,6 +807,28 @@ test("fit select wires the remaining adapter: fake go fetch feeds quota gate, ab
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("#244-3 fit select forwards deps.quotaByBillingPool independently of injected domain evidence", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mf-244-3-"));
+  try {
+    const c = collector();
+    const poolEntry = { remaining: 40, domain: "opencode-go", acquiredInThisOperation: true };
+    const code = await runCommand({
+      command: fitSelect(), args: ["--role", "developer"], json: true,
+      deps: {
+        ...c.deps, ...moveDeps(dir, {
+          execImpl: fakeExec([row({ billingPool: "pool-a" })]),
+          quotaEvidenceByDomain: { "opencode-go": { remaining: 40, acquiredInThisOperation: true } },
+          quotaByBillingPool: { "pool-b": poolEntry },
+        }),
+      },
+    });
+    assert.equal(code, 0);
+    const parsed = JSON.parse(c.out.join(""));
+    assert.deepEqual(parsed.quotaByBillingPool, { "pool-b": poolEntry }, "injected pool map surfaced, not dropped");
+    assert.equal(parsed.candidates[0].gates.find((g) => g.gate === "quota-policy").status, "unknown", "pool mismatch verdict used, not domain pass");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("#244-1 default fit select wiring persists snapshot through runCommand (fake fetch, no injected resolver)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mf-244snap-"));
   try {
