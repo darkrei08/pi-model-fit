@@ -58,7 +58,7 @@ import { latestReportInDirs, reportsDir as resolveReportsDir, legacyReportsDir a
 import { explainFit, INTENTS } from "./fit-intents.mjs";
 import { deriveLifecycle, lifecycleCounts } from "./lifecycle.mjs";
 import { selectRoute, BILLING_TYPES } from "./selector.mjs";
-import { resolveQuotaRemainingEvidence as defaultResolveQuotaRemaining, getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
+import { getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot } from "./quota-remaining.mjs";
 import { effectiveSavedRouting, readProfilePins, readProfilesStore, resolveProfileRouting } from "../agent-routing.mjs";
 import { parseCountBounds } from "../context-policy.mjs";
 import { persistQuotaMove } from "./quota-move.mjs";
@@ -269,9 +269,13 @@ export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
 // tests, wrapped as the snapshot resolveImpl) > default snapshot.
 async function resolveSharedQuota(deps, { refresh } = {}) {
   const getSnap = deps.getQuotaEvidenceSnapshot ?? defaultGetQuotaSnapshot;
-  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}) };
+  const extra = { env: deps.env ?? process.env, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.now !== undefined ? { now: deps.now } : {}), ...(refresh !== undefined ? { refresh } : {}), ...(deps.snapshotPath !== undefined ? { snapshotPath: deps.snapshotPath } : {}) };
   if (deps.getQuotaEvidenceSnapshot) return getSnap(extra);
-  return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence ?? defaultResolveQuotaRemaining });
+  // #244-1: only an explicitly injected resolver is the memory-only seam;
+  // the default CLI path passes NO resolveImpl so the snapshot re-read,
+  // commit and adoption contract in quota-remaining.mjs actually runs.
+  if (deps.resolveQuotaRemainingEvidence) return getSnap({ ...extra, resolveImpl: deps.resolveQuotaRemainingEvidence });
+  return getSnap(extra);
 }
 
 async function spawnStatusDelegateJson(deps, writeErr, script, view) {
@@ -669,10 +673,12 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? undefined;
   let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   let quotaSnapshotStaleExplain = false;
+  let quotaAcquiredExplain = false;
   let quotaPersistOutcomeExplain = null;
   if (quotaEvidenceByDomain === undefined) {
     try {
       const remaining = await resolveSharedQuota(deps, { refresh: false });
+      quotaAcquiredExplain = true;
       const ev = remaining?.evidence ?? {};
       if (Object.keys(ev).length) quotaEvidenceByDomain = ev;
       quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
@@ -691,7 +697,9 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     plans,
     benchmarks: deps.benchmarks,
     contextWindows,
-    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStaleExplain } : {}),
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; acquired evidence keeps the stale-derived default.
+    ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (quotaAcquiredExplain ? !quotaSnapshotStaleExplain : false) } : {}),
     ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
@@ -938,7 +946,9 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
   const mappedQuota = mapQuotaEvidence(quota.doc, deps);
   let quotaEvidenceByDomain = mappedQuota;
   let quotaRemainingSources = null;
-  let quotaByBillingPool = undefined;
+  // #244-3: an injected pool map forwards independently of domain-evidence
+  // injection (explain already did); snapshot fills only when not injected.
+  let quotaByBillingPool = deps.quotaByBillingPool ?? undefined;
   let quotaSnapshotStale = false;
   let quotaPersistOutcome = null;
   if (!deps.quotaEvidenceByDomain) {
@@ -946,7 +956,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
       const remaining = await resolveSharedQuota(deps);
       quotaEvidenceByDomain = { ...mappedQuota, ...(remaining?.evidence ?? {}) };
       quotaRemainingSources = remaining?.sources ?? null;
-      quotaByBillingPool = remaining?.byBillingPool ?? undefined;
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
       quotaSnapshotStale = remaining?.stale === true; // cold snapshot contributes no evidence; mappedQuota (spawned this operation) keeps its own freshness
       // #234: surface the commit outcome additively; quotaFreshThisOperation
       // below still derives from stale only (not downgraded on persist failure).
@@ -971,7 +981,9 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     // emitted remaining field is same-operation fresh (capturedAt still
     // passes through untouched). Live quota emits no remaining field,
     // so the mapped evidence is {} and the gate stays unknown.
-    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStale,
+    // #244-4: deps-injected evidence (no acquisition this call) defaults
+    // NOT fresh; snapshot-acquired/mapped keeps the stale-derived default.
+    quotaFreshThisOperation: deps.quotaFreshThisOperation ?? (deps.quotaEvidenceByDomain ? false : !quotaSnapshotStale),
     ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     contextWindows,
     capabilitiesByRoute,

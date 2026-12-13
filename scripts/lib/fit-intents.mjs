@@ -233,6 +233,12 @@ function quotaGate(freshness, quotaEvidenceByDomain = null, quotaFreshThisOperat
         // stays unknown here, never the selector's api-billing pass.
         return quotaVerdict({ row, domain, billing: undefined, quotaEvidenceByDomain: map, quotaFreshThisOperation, quotaByBillingPool: quotaByBillingPool ?? ctx?.quotaByBillingPool ?? undefined, quotaReservations: quotaReservations !== undefined ? quotaReservations : ctx?.quotaReservations });
       }
+      // #244-2: supplied reservations (anything !== undefined) with no map
+      // cannot pass on freshness alone: canonical quotaVerdict entry-less
+      // with billing undefined is unknown, and granting reservations alone
+      // mint no entry, so fail closed unknown here too.
+      const suppliedReservations = quotaReservations !== undefined ? quotaReservations : ctx?.quotaReservations;
+      if (suppliedReservations !== undefined) return unknown("supplied quotaReservations without quota evidence; reservation ceiling cannot be evaluated without an entry, headroom unknown");
       // cache-policy.mjs: quota evidence is reusable for routing only when
       // freshly acquired in this operation. Stale/absent => unknown, never pass.
       return freshness?.reusableForRouting === true

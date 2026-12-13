@@ -196,6 +196,7 @@ test("keeper pagination: stops at the record limit and surfaces upstream total +
   assert.equal(r.records.length, 500);
   assert.equal(r.total, 1200);
   assert.equal(r.truncated, true);
+  assert.equal(r.truncationKind, "bound", "#244-6 record-limit stop is tagged bound");
   assert.match(r.reason, /limit/);
   assert.equal(fake.requests(), 5);
 });
@@ -300,6 +301,7 @@ test("keeper pagination: page fallback does not page past total_pages when drift
   assert.equal(r.total, 250);
   assert.equal(r.truncated, true);
   assert.match(r.reason, /upstream total_count 250 exceeds 230 fetched records \(complete walk\)/);
+  assert.equal(r.truncationKind, "incoherent", "#244-6 complete-walk incoherent total is tagged incoherent");
   assert.equal(fake.requests(), 3);
 });
 

@@ -1,6 +1,6 @@
 # 0008 - Runtime harness hardening (CP-R04, #222)
 
-Status: accepted, delivered on the CP-R04 worktree branch (not yet merged).
+Status: accepted, delivered via PR #237 (merged to dev).
 
 ## Context
 
