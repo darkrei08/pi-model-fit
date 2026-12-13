@@ -264,6 +264,14 @@
       "sessions": 9,
       "memories": 22,
       "prompts": 0
+    },
+    {
+      "id": "ba31874e",
+      "created_by": "root",
+      "created_at": "2026-12-13T00:21:01.980615252Z",
+      "sessions": 9,
+      "memories": 24,
+      "prompts": 0
     }
   ]
 }

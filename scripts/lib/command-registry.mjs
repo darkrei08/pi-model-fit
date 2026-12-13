@@ -692,6 +692,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     benchmarks: deps.benchmarks,
     contextWindows,
     ...(quotaEvidenceByDomain !== undefined ? { quotaEvidenceByDomain, quotaFreshThisOperation: deps.quotaFreshThisOperation ?? !quotaSnapshotStaleExplain } : {}),
+    ...(deps.quotaReservations !== undefined ? { quotaReservations: deps.quotaReservations } : {}),
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
