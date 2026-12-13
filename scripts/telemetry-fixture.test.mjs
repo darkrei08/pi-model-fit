@@ -107,6 +107,19 @@ test("keeper range sample reaching before since leaves the window complete (#202
   assert.equal(built.truncated, false);
 });
 
+test("#244-6 keeper incoherent truncation propagates through the since branch despite a pre-since record", () => {
+  const since = Date.parse("2026-12-11T00:00:00.000Z");
+  const reason = "upstream total_count 300 exceeds 2 fetched records (complete walk)";
+  const keeper = { records: [
+    { source: "cpa-usage-keeper", timestamp: "2026-12-12T00:00:00.000Z" },
+    { source: "cpa-usage-keeper", timestamp: "2026-12-09T00:00:00.000Z" },
+  ], total: 300, truncated: true, reason, truncationKind: "incoherent" };
+  const built = buildObservations({ pi: null, keeper, since });
+  assert.equal(built.count, 1);
+  assert.equal(built.truncated, true, "incoherent stop is never suppressed by reaching before since");
+  assert.equal(built.reason, reason);
+});
+
 test("fixture: small dir is complete and not truncated", () => {
   const root = mkdtempSync(join(tmpdir(), "model-fit-telemetry-small-"));
   generateFixture(root, { files: 3, perFile: 4 });

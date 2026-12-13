@@ -126,6 +126,12 @@ export function buildObservations({ events = [], pi = null, keeper = null, since
       truncated = true;
       reason = typeof keeper.reason === "string" && keeper.reason ? keeper.reason : null;
       if (Number.isFinite(keeper.total)) total += Math.max(0, keeper.total - (keeper.records?.length ?? 0));
+    } else if (keeper.truncationKind === "incoherent") {
+      // #244-6: an incoherent complete-walk total is never erased by
+      // reaching before `since` (suppression is bound-stop only); the
+      // range-wide total stays out of the window count per #202 above.
+      truncated = true;
+      reason = typeof keeper.reason === "string" && keeper.reason ? keeper.reason : null;
     } else if (!keeperSawBeforeSince) {
       truncated = true;
       reason = typeof keeper.reason === "string" && keeper.reason ? keeper.reason : null;

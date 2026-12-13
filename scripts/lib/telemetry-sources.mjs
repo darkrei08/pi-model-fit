@@ -258,12 +258,12 @@ const finiteNonNegative = (v) => (typeof v === "number" && Number.isFinite(v) &&
 export async function fetchKeeperObservations({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 5000, limit = 500, range = "30d", maxPages = KEEPER_PAGINATION_MAX_PAGES } = {}) {
   const baseUrl = str(env[KEEPER_ENV.url]);
   const auth = keeperAuthHeaders(env);
-  if (!baseUrl || !auth) return { availability: "absent", records: [], total: 0, truncated: false, pages: 0, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_ENV.embedSession})` };
+  if (!baseUrl || !auth) return { availability: "absent", records: [], total: 0, truncated: false, truncationKind: null, pages: 0, reason: `requires ${KEEPER_ENV.url} + (${KEEPER_ENV.token} | ${KEEPER_ENV.embedSession})` };
   const bounded = Math.min(Math.max(timeoutMs, 1), 5000);
   const limitNum = Number(limit);
   const recordCap = Number.isFinite(limitNum) && limitNum > 0 ? Math.min(Math.ceil(limitNum), OBSERVATIONS_CAP) : OBSERVATIONS_CAP;
   const pageCap = Number.isFinite(Number(maxPages)) && Number(maxPages) >= 1 ? Math.floor(Number(maxPages)) : KEEPER_PAGINATION_MAX_PAGES;
-  const pageFailed = (page, detail) => ({ availability: "unreachable", records: [], total: 0, truncated: false, pages: page, reason: `keeper pagination failed at page ${page}: ${detail}` });
+  const pageFailed = (page, detail) => ({ availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages: page, reason: `keeper pagination failed at page ${page}: ${detail}` });
   const seenIds = new Set();
   const rawRows = [];
   let upstreamTotal = null;
@@ -287,7 +287,7 @@ export async function fetchKeeperObservations({ env = process.env, fetchImpl = g
         signal: AbortSignal.timeout(bounded),
       });
       if (!response.ok) return pages === 1
-        ? { availability: "unreachable", records: [], total: 0, truncated: false, pages, reason: `keeper returned HTTP ${response.status}` }
+        ? { availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages, reason: `keeper returned HTTP ${response.status}` }
         : pageFailed(pages, `keeper returned HTTP ${response.status}`);
       const payload = await response.json();
       const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.events) ? payload.events : []);
@@ -349,9 +349,12 @@ export async function fetchKeeperObservations({ env = process.env, fetchImpl = g
         : incoherentTotal
           ? `upstream total_count ${upstreamTotal} exceeds ${fetched} fetched records (complete walk)`
           : null;
-    return { availability: "present", records, total, truncated, pages, reason };
+    // #244-6: bound stops (record/page cap) are suppressible downstream
+    // once the sample reaches the window start; incoherent totals are not.
+    const truncationKind = boundStop !== null ? "bound" : truncated ? "incoherent" : null;
+    return { availability: "present", records, total, truncated, truncationKind, pages, reason };
   } catch (error) {
     const detail = `keeper read failed: ${String(error?.name ?? error).split("\n")[0]}`;
-    return pages > 1 ? pageFailed(pages, detail) : { availability: "unreachable", records: [], total: 0, truncated: false, pages, reason: detail };
+    return pages > 1 ? pageFailed(pages, detail) : { availability: "unreachable", records: [], total: 0, truncated: false, truncationKind: null, pages, reason: detail };
   }
 }
