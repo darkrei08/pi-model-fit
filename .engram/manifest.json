@@ -280,6 +280,14 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "dc7f0449",
+      "created_by": "root",
+      "created_at": "2026-12-13T01:10:29.97666652Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
     }
   ]
 }
