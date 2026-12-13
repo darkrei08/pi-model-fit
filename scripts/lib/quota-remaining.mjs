@@ -568,7 +568,8 @@ export async function getQuotaEvidenceSnapshot({ env = process.env, fetchImpl = 
               // #234: adoption rechecks the stored snapshot at commit time;
               // expired-by-TTL or reset-passed stored evidence is returned
               // stale-marked, never fresh.
-              if (!(stored.expiresAtMs > commitMs && !snapshotExpiredByReset(stored.snapshot, commitMs))) {
+              // #244-5: caller TTL bounds adoption too, not only creator expiresAtMs.
+              if (!(stored.expiresAtMs > commitMs && commitMs < snapshotObservedMs(stored) + ttlMs && !snapshotExpiredByReset(stored.snapshot, commitMs))) {
                 return { ...markEntriesStale(stored.snapshot, commitMs), fromCache: true, persisted: false, supersededBy: snapshotObservedMs(stored) };
               }
               quotaSnapshotCache = { snapshot: stored.snapshot, expiresAtMs: stored.expiresAtMs, sig, observedAtMs: snapshotObservedMs(stored) };

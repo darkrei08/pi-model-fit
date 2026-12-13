@@ -281,6 +281,26 @@ test("#234: superseded adoption after stored reset passed is stale-marked", asyn
   assert.equal(docRemaining(snap), 77);
 });
 
+test("#244-5: superseded adoption respects caller TTL, not only creator expiresAtMs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sys02adoptttl-"));
+  const snap = join(dir, "q.json");
+  const started = join(dir, "a-started"), release = join(dir, "a-release");
+  // A (tie observed T1+5000, remaining 10) is held; its caller TTL is 1000ms.
+  const a = kid(dir, snap, { FAKE_NOW_MS: String(T1 + 4000), WALL_TICK_MS: "1000", PERCENT: "90", TTL_MS: "1000", STARTED_FILE: started, RELEASE_FILE: release });
+  await waitForFile(started, "writer A fetch start");
+  // B lands first at the same observed T1+5000 (remaining 77) under a long
+  // creator TTL, so stored expiresAtMs is far in the future.
+  const b = await kid(dir, snap, { FAKE_NOW_MS: String(T1), WALL_TICK_MS: "5000", PERCENT: "23", TTL_MS: "999999" });
+  assert.equal(b.json.first.persisted, true);
+  assert.equal(readDoc(snap).observedAtMs, T1 + 5000);
+  writeFileSync(release, "go");
+  const ra = await a;
+  assert.equal(ra.json.first.persisted, false);
+  assert.equal(ra.json.first.supersededBy, T1 + 5000);
+  assert.equal(ra.json.first.remaining, 77, "stored evidence still returned for diagnostics");
+  assert.equal(ra.json.first.stale, true, "caller TTL expired vs stored observedAtMs: adoption must not be fresh");
+});
+
 test("SYS-02 S8: process killed during fetch preserves prior persisted snapshot", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sys02s8-"));
   const snap = join(dir, "q.json");
