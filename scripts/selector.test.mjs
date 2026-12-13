@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
+import { explainFit } from "./lib/fit-intents.mjs";
 import { selectRoute, GATE_ORDER } from "./lib/selector.mjs";
 
 // A row passing every gate: matrix-schema fields plus the explicit health
@@ -202,6 +203,101 @@ test("gate 8 health: explicit error markers fail, absent field is unknown (docum
   assert.equal(gateOf(alive, "runtime-health").status, "pass");
   const absent = selectRoute(base({ rows: [plainRow], runtimeHealthByDomain: {} }));
   assert.equal(gateOf(absent, "runtime-health").status, "unknown");
+});
+
+// #251 zero-extra-spend (OI-05): a route NAME containing free/go/subscription
+// is not proof of included-quota billing. Synthetic exhaustion only (mock
+// evidence; paid inference NOT RUN, live exhaustion NOT RUN until #192).
+// Fixture mirrors the 2026-12-13 parent probe: health:'ok' rows, FRESH
+// listing provenance, exhausted opencode-go pool-go (remaining 0,
+// identityVerified, billingPoolId pool-go per #252).
+const EXHAUSTION_ROWS = [
+  row({ route: "cliproxyapi/go/deepseek-v4.1-flash", billingPool: "pool-go", plan: "Go", price: "—" }),
+  row({ route: "deepseek/deepseek-v4.1-flash", domain: "deepseek", plan: "api", price: "$0.15/$0.60" }),
+  row({ route: "opencode/tinsel-alpha-free", domain: "opencode-console", plan: "none", price: "$0.00/$0.00" }),
+  row({ route: "mystery/model-x", domain: "mystery", billingPool: "pool-opaque", plan: "plus", price: "—" }),
+  row({ route: "cliproxyapi/go/glm-5.3", billingPool: "pool-other", plan: "Go", price: "—" }),
+];
+const EXHAUSTION_POOLS = {
+  "pool-go": { domain: "opencode-go", remaining: 0, exhausted: true, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-go", billingPoolId: "pool-go" },
+  "pool-other": { domain: "opencode-go", remaining: 80, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-other", billingPoolId: "pool-other" },
+  "pool-opaque": { domain: "mystery", kind: "opaque", acquiredInThisOperation: true },
+};
+const EXHAUSTION_DOMAIN_QUOTA = { deepseek: { remaining: 50, acquiredInThisOperation: true } };
+const exhaustionSelect = (over = {}) => selectRoute(base({
+  rows: EXHAUSTION_ROWS,
+  quotaEvidenceByDomain: EXHAUSTION_DOMAIN_QUOTA,
+  quotaByBillingPool: EXHAUSTION_POOLS,
+  ...over,
+}));
+const rejectionOf = (result, route) => result.rejected.find((c) => c.route === route);
+
+test("#251: exhausted pool-go under billing=subscription selects ONLY the different verified pool-other (fresh remaining 80); paid api and free routes are rejected at entitlement, opaque at quota-policy unknown, exhausted at quota-policy fail", () => {
+  const r = exhaustionSelect({ requirements: { billing: "subscription" } });
+  assert.equal(r.status, "selected");
+  assert.equal(r.selected.route, "cliproxyapi/go/glm-5.3");
+  assert.deepEqual(r.eligible.map((c) => c.route), ["cliproxyapi/go/glm-5.3"]);
+  // The gate fails closed and names why: primaryReason is quota-exhausted.
+  assert.match(rejectionOf(r, "cliproxyapi/go/deepseek-v4.1-flash").primaryReason, /^quota-policy: fail/);
+  assert.match(rejectionOf(r, "cliproxyapi/go/deepseek-v4.1-flash").primaryReason, /quota-exhausted/);
+  assert.equal(gateOf(r, "quota-policy", 0).status, "fail");
+  // Paid metered api route: never a silent subscription fallback.
+  assert.match(rejectionOf(r, "deepseek/deepseek-v4.1-flash").primaryReason, /^entitlement: fail/);
+  assert.match(rejectionOf(r, "deepseek/deepseek-v4.1-flash").primaryReason, /plan=api is not a detected subscription plan/);
+  // Free route: 'free' in the name/price is not subscription entitlement.
+  assert.match(rejectionOf(r, "opencode/tinsel-alpha-free").primaryReason, /^entitlement: fail/);
+  assert.match(rejectionOf(r, "opencode/tinsel-alpha-free").primaryReason, /plan=none is not a detected subscription plan/);
+  // Opaque evidence is never treated as included capacity.
+  assert.match(rejectionOf(r, "mystery/model-x").primaryReason, /^quota-policy: unknown/);
+  assert.match(rejectionOf(r, "mystery/model-x").primaryReason, /opaque/);
+});
+
+test("#251: without the verified pool-other, billing=subscription fails closed (selected null); an all-fail subset is unavailable, never a paid pick", () => {
+  const noOther = exhaustionSelect({ rows: EXHAUSTION_ROWS.slice(0, 4), requirements: { billing: "subscription" } });
+  assert.equal(noOther.selected, null);
+  assert.equal(noOther.status, "unknown"); // opaque candidate blocks on unknown; still no pick
+  const allFail = exhaustionSelect({ rows: EXHAUSTION_ROWS.slice(0, 3), requirements: { billing: "subscription" } });
+  assert.equal(allFail.selected, null);
+  assert.equal(allFail.status, "unavailable");
+  assert.match(allFail.fallback, /^none/);
+});
+
+test("#251: billing=any is the caller's explicit choice and may select the paid metered route; billing=subscription never does", () => {
+  const any = exhaustionSelect({ requirements: { billing: "any" } });
+  assert.equal(any.status, "selected");
+  assert.equal(any.selected.route, "deepseek/deepseek-v4.1-flash");
+  // Exhaustion still closes pool-go even under any: the paid pick is the
+  // explicit metered row (fresh domain quota), not a fallthrough from pool-go.
+  assert.match(rejectionOf(any, "cliproxyapi/go/deepseek-v4.1-flash").primaryReason, /quota-exhausted/);
+});
+
+test("#251 parity: same exhaustion fixture through explainFit({intent:'subscription-only'}) agrees pass/fail and why", () => {
+  const selected = exhaustionSelect({ requirements: { billing: "subscription" } });
+  const explained = explainFit({
+    rows: EXHAUSTION_ROWS,
+    intent: "subscription-only",
+    pins: {},
+    provenance: FRESH_LISTING,
+    plans: {},
+    quotaEvidenceByDomain: EXHAUSTION_DOMAIN_QUOTA,
+    quotaByBillingPool: EXHAUSTION_POOLS,
+  });
+  const passesByRoute = (candidates) => Object.fromEntries(candidates.map((c) => [c.route, c.passes]));
+  assert.deepEqual(passesByRoute(explained.candidates), passesByRoute(selected.candidates));
+  assert.equal(explained.selected.route, selected.selected.route);
+  const explainedRejected = Object.fromEntries(explained.rejected.map((c) => [c.route, c]));
+  // Why agrees: exhausted names quota-exhausted in both surfaces.
+  assert.match(explainedRejected["cliproxyapi/go/deepseek-v4.1-flash"].primaryReason, /quota-evidence: fail/);
+  assert.match(explainedRejected["cliproxyapi/go/deepseek-v4.1-flash"].primaryReason, /quota-exhausted/);
+  assert.match(rejectionOf(selected, "cliproxyapi/go/deepseek-v4.1-flash").primaryReason, /quota-exhausted/);
+  // Why agrees: paid/free fail the subscription-plan gate in both surfaces
+  // (selector gate name 'entitlement', explain gate name 'subscription-plan').
+  for (const route of ["deepseek/deepseek-v4.1-flash", "opencode/tinsel-alpha-free"]) {
+    assert.match(explainedRejected[route].primaryReason, /^subscription-plan: fail/);
+    assert.match(rejectionOf(selected, route).primaryReason, /^entitlement: fail/);
+  }
+  // Why agrees: opaque is unknown in both, never included capacity.
+  assert.match(explainedRejected["mystery/model-x"].primaryReason, /^quota-evidence: unknown/);
 });
 
 test("primaryReason is the first non-pass gate in declared order", () => {

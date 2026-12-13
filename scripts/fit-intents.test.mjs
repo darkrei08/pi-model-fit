@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
 import { INTENTS, LONG_CONTEXT_THRESHOLD_TOKENS, explainFit } from "./lib/fit-intents.mjs";
+import { selectRoute } from "./lib/selector.mjs";
 import { readPolicy } from "./context-policy.mjs";
 import { assessFreshness } from "./lib/cache-policy.mjs";
 
@@ -158,6 +159,60 @@ test("#244-2 quota gate: supplied reservations without an evidence map never pas
     assert.equal(r.selected, null);
   }
   assert.equal(gate(explainOne(row(), "fast-routine"), "quota-evidence").status, "pass", "legacy no-reservations freshness pass preserved");
+});
+
+// #251 zero-extra-spend (OI-05): synthetic exhaustion only (mock evidence;
+// paid inference NOT RUN, live exhaustion NOT RUN until #192). Same fixture
+// as selector.test.mjs: exhausted opencode-go pool-go must never silently
+// fall back to a paid api route, a free route, or opaque entitlement;
+// only a different verified pool with fresh remaining>0 may pass.
+test("#251: subscription-only explain fails closed on exhausted pool-go (quota-exhausted), rejects paid api and free routes at subscription-plan, opaque at quota unknown; only verified pool-other passes", () => {
+  const rows = [
+    row({ route: "cliproxyapi/go/deepseek-v4.1-flash", billingPool: "pool-go", plan: "Go", price: "—", health: "ok" }),
+    row({ route: "deepseek/deepseek-v4.1-flash", domain: "deepseek", plan: "api", price: "$0.15/$0.60", health: "ok" }),
+    row({ route: "opencode/tinsel-alpha-free", domain: "opencode-console", plan: "none", price: "$0.00/$0.00", health: "ok" }),
+    row({ route: "mystery/model-x", domain: "mystery", billingPool: "pool-opaque", plan: "plus", price: "—", health: "ok" }),
+    row({ route: "cliproxyapi/go/glm-5.3", billingPool: "pool-other", plan: "Go", price: "—", health: "ok" }),
+  ];
+  const quotaByBillingPool = {
+    "pool-go": { domain: "opencode-go", remaining: 0, exhausted: true, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-go", billingPoolId: "pool-go" },
+    "pool-other": { domain: "opencode-go", remaining: 80, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-other", billingPoolId: "pool-other" },
+    "pool-opaque": { domain: "mystery", kind: "opaque", acquiredInThisOperation: true },
+  };
+  const quotaEvidenceByDomain = { deepseek: { remaining: 50, acquiredInThisOperation: true } };
+  const explained = explainFit({ rows, intent: "subscription-only", pins: {}, provenance: FRESH, plans: {}, quotaEvidenceByDomain, quotaByBillingPool });
+  assert.equal(explained.selected.route, "cliproxyapi/go/glm-5.3");
+  const byRoute = Object.fromEntries(explained.candidates.map((c) => [c.route, c]));
+  assert.equal(byRoute["cliproxyapi/go/deepseek-v4.1-flash"].passes, false);
+  assert.match(byRoute["cliproxyapi/go/deepseek-v4.1-flash"].primaryReason, /quota-evidence: fail/);
+  assert.match(byRoute["cliproxyapi/go/deepseek-v4.1-flash"].primaryReason, /quota-exhausted/);
+  for (const route of ["deepseek/deepseek-v4.1-flash", "opencode/tinsel-alpha-free"]) {
+    assert.equal(byRoute[route].passes, false, route);
+    assert.match(byRoute[route].primaryReason, /^subscription-plan: fail/, route);
+  }
+  assert.equal(byRoute["mystery/model-x"].passes, false);
+  assert.match(byRoute["mystery/model-x"].primaryReason, /^quota-evidence: unknown/);
+  assert.equal(byRoute["cliproxyapi/go/glm-5.3"].passes, true);
+  // Selector/explain parity on the identical fixture (selector surface:
+  // selectRoute({requirements:{billing:'subscription'}})).
+  const selected = selectRoute({
+    rows,
+    requirements: { billing: "subscription" },
+    pins: {},
+    plans: {},
+    provenance: FRESH,
+    quotaEvidenceByDomain,
+    quotaByBillingPool,
+  });
+  assert.equal(selected.selected.route, explained.selected.route);
+  assert.deepEqual(
+    Object.fromEntries(selected.candidates.map((c) => [c.route, c.passes])),
+    Object.fromEntries(explained.candidates.map((c) => [c.route, c.passes])),
+  );
+  const selRejected = Object.fromEntries(selected.rejected.map((c) => [c.route, c]));
+  assert.match(selRejected["cliproxyapi/go/deepseek-v4.1-flash"].primaryReason, /quota-exhausted/);
+  assert.match(selRejected["deepseek/deepseek-v4.1-flash"].primaryReason, /^entitlement: fail/);
+  assert.match(selRejected["opencode/tinsel-alpha-free"].primaryReason, /^entitlement: fail/);
 });
 
 test("pin overriding a failing intent: selected-by-pin with explicit notice", () => {

@@ -281,6 +281,47 @@ test("#252 gate: opencode-go fresh positive quota with unverified/absent pool id
   assert.equal(other.status, "pass");
 });
 
+// #251 zero-extra-spend (OI-05): synthetic exhaustion only (mock evidence;
+// paid inference NOT RUN, live exhaustion NOT RUN until #192). An exhausted
+// verified pool fails closed for every billing type; a different verified
+// pool with fresh remaining>0 passes only for its own row; opaque/unknown
+// evidence is never included capacity. Selector and explain must agree.
+const POOL_GO_EXHAUSTED = { domain: "opencode-go", remaining: 0, exhausted: true, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-go", billingPoolId: "pool-go" };
+const POOL_OTHER_FRESH = { domain: "opencode-go", remaining: 80, acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-other", billingPoolId: "pool-other" };
+
+test("#251: exhausted verified pool-go fails in both for subscription AND api billing (exhaustion opens no paid gate)", () => {
+  for (const billing of ["subscription", "api"]) {
+    const r = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-go" }, quotaByBillingPool: { "pool-go": POOL_GO_EXHAUSTED }, billing });
+    assert.equal(r.canonical, "fail", billing);
+    assert.equal(r.fit, "fail", billing);
+    assert.match(r.canonicalEvidence, /quota-exhausted/);
+    assert.match(r.fitEvidence, /quota-exhausted/);
+  }
+});
+
+test("#251: a different verified pool with fresh remaining>0 MAY pass for its own row, and pool-go exhaustion does not fail it", () => {
+  const r = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-other" }, quotaByBillingPool: { "pool-go": POOL_GO_EXHAUSTED, "pool-other": POOL_OTHER_FRESH } });
+  assert.equal(r.canonical, "pass");
+  assert.equal(r.fit, "pass");
+});
+
+test("#251: quota from another pool never authorizes this row (pool-go row with only pool-other fresh evidence is unknown in both)", () => {
+  const r = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-go" }, quotaByBillingPool: { "pool-other": POOL_OTHER_FRESH } });
+  assert.equal(r.canonical, "unknown");
+  assert.equal(r.fit, "unknown");
+});
+
+test("#251: opaque pool evidence and stale positive quota are never treated as included capacity (unknown in both)", () => {
+  const opaquePool = { domain: "opencode-go", kind: "opaque", acquiredInThisOperation: true, identityVerified: true, billingPool: "pool-go", billingPoolId: "pool-go" };
+  const opaque = bothStatus({ entry: undefined, rowOver: { billingPool: "pool-go" }, quotaByBillingPool: { "pool-go": opaquePool } });
+  assert.equal(opaque.canonical, "unknown");
+  assert.equal(opaque.fit, "unknown");
+  assert.match(opaque.canonicalEvidence, /opaque/);
+  const stalePositive = bothStatus({ entry: { ...POOL_OTHER_FRESH, acquiredInThisOperation: false, reusableForRouting: false } });
+  assert.equal(stalePositive.canonical, "unknown");
+  assert.equal(stalePositive.fit, "unknown");
+});
+
 test("review #266: api-billing no-entry path honors supplied reservations (explicit invalid is unknown, never pass)", () => {
   const invalid = quotaVerdict({ row: row(), domain: "opencode-go", billing: "api", quotaEvidenceByDomain: {}, quotaFreshThisOperation: false, quotaReservations: { valid: false, heldPct: null, activeAgents: 1 } });
   assert.equal(invalid.status, "unknown");
