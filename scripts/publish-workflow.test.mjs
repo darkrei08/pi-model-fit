@@ -39,6 +39,10 @@ test("classifies the registry before submitting and blocks on shasum mismatch", 
   assert.match(workflow, /BLOCKED_UNVERIFIED/);
   assert.match(workflow, /refusing to submit/);
   assert.match(workflow, /steps\.pre\.outputs\.state == 'PUBLICATION_REQUESTED'/);
+  // Live v0.8.0 run 49180067172: registry processing took minutes beyond
+  // the original 6x10s poll; pin the widened 30-attempt window.
+  assert.match(workflow, /Direct visibility attempt \$ATTEMPT\/30/);
+  assert.match(workflow, /for ATTEMPT in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30;/);
 });
 
 test("creates the GitHub Release only after NPM_PUBLISHED and ARTIFACT_VERIFIED", () => {
