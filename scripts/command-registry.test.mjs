@@ -413,6 +413,74 @@ test("#244-2 fit explain handler: supplied reservations without evidence map gat
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("MI-R03 fit select --json exposes billingBoundariesByDomain projected from the spawned quota doc", async () => {
+  const quotaDoc = {
+    capturedAt: "2026-12-12",
+    domains: {
+      "opencode-go": { billingBoundary: "shared OpenCode Go key pool", kind: "opaque" },
+      "openai-codex": { billingBoundary: "per-account Codex pool" },
+      "no-boundary": { plan: "plus" },
+      "non-string": { billingBoundary: 42 },
+    },
+    roles: [],
+  };
+  const row = { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "Go", price: "-", tps: 182.1, coding: 56.6, floor: "n/a" };
+  const execImpl = (_file, argv) => {
+    const script = String(argv[0]);
+    const doc = script.endsWith("quota.mjs") ? quotaDoc : { capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] };
+    return { status: 0, stdout: JSON.stringify(doc) };
+  };
+  const c = collector();
+  const code = await runCommand({
+    command: byName("fit select"), args: ["--intent", "balanced-development"], json: true,
+    deps: { ...c.deps, execImpl, pins: {}, provenance: { reusableForRouting: true, state: "fresh" }, contextWindows: {}, capabilitiesByRoute: {}, quotaEvidenceByDomain: {} },
+  });
+  assert.equal(code, 0);
+  const parsed = JSON.parse(c.out.join(""));
+  // String billingBoundary values only; missing/non-string domains omitted.
+  assert.deepEqual(parsed.billingBoundariesByDomain, {
+    "opencode-go": "shared OpenCode Go key pool",
+    "openai-codex": "per-account Codex pool",
+  });
+});
+
+test("MI-R03 fit explain --json exposes billingBoundariesByDomain from a best-effort quota spawn", async () => {
+  const quotaDoc = {
+    capturedAt: "2026-12-12",
+    domains: {
+      "opencode-go": { billingBoundary: "shared OpenCode Go key pool", kind: "opaque" },
+      "no-boundary": { plan: "plus" },
+    },
+    roles: [],
+  };
+  const row = { role: "developer", route: "cliproxyapi/go/deepseek-v4.1-flash", effort: "high", domain: "opencode-go", plan: "Go", price: "-", tps: 182.1, coding: 56.6, floor: "n/a" };
+  const matrixDoc = { capturedAt: "2026-12-12T00:00:00.000Z", evidence: null, rows: [row] };
+  const execImpl = (_file, argv) => {
+    const script = String(argv[0]);
+    return { status: 0, stdout: JSON.stringify(script.endsWith("quota.mjs") ? quotaDoc : matrixDoc) };
+  };
+  const c = collector();
+  const code = await runCommand({
+    command: byName("fit explain"), args: ["--intent", "balanced-development"], json: true,
+    deps: { ...c.deps, execImpl, pins: {}, contextWindows: {}, quotaEvidenceByDomain: {} },
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(c.out.join("")).billingBoundariesByDomain, { "opencode-go": "shared OpenCode Go key pool" });
+
+  // Quota spawn failure never fails explain: field is {} and output succeeds.
+  const failingQuota = (_file, argv) => {
+    if (String(argv[0]).endsWith("quota.mjs")) { const e = new Error("quota boom"); e.status = 1; throw e; }
+    return { status: 0, stdout: JSON.stringify(matrixDoc) };
+  };
+  const c2 = collector();
+  const code2 = await runCommand({
+    command: byName("fit explain"), args: ["--intent", "balanced-development"], json: true,
+    deps: { ...c2.deps, execImpl: failingQuota, pins: {}, contextWindows: {}, quotaEvidenceByDomain: {} },
+  });
+  assert.equal(code2, 0);
+  assert.deepEqual(JSON.parse(c2.out.join("")).billingBoundariesByDomain, {});
+});
+
 test("sources check reports catalog statuses and fails when none is ok", async () => {
   const ok = async () => ({
     modelsDev: { name: "models.dev", status: "ok", records: 3 },

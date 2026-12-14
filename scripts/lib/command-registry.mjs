@@ -663,6 +663,12 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     return 1;
   }
   const rows = Array.isArray(doc.rows) ? doc.rows : [];
+  // MI-R03: canonical billing boundaries are projected at handler level
+  // from a best-effort quota spawn (JSON output only; text explain never
+  // emits the field); failure/parse miss yields {} and never fails
+  // explain (mapQuotaEvidence semantics unchanged).
+  const quotaBoundaries = json ? spawnDelegateJson(deps, "quota.mjs", ["--json"]) : { doc: null };
+  const billingBoundariesByDomain = quotaBoundaries.doc ? projectBillingBoundaries(quotaBoundaries.doc) : {};
   const plans = { ...Object.fromEntries(rows.filter((r) => r.domain && r.plan && String(r.plan).toUpperCase() !== "UNKNOWN").map((r) => [r.domain, r.plan])), ...(deps.plans ?? {}) };
   const now = deps.now ?? Date.now();
   const provenanceFreshness = deps.provenanceFreshness ?? assessFreshness({ class: "quota", generatedAt: doc.capturedAt ?? null, now });
@@ -704,7 +710,7 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
     ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
     now,
   });
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, persisted: quotaPersistOutcomeExplain?.persisted ?? null, persistError: quotaPersistOutcomeExplain?.persistError ?? null, supersededBy: quotaPersistOutcomeExplain?.supersededBy ?? null }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, billingBoundariesByDomain, evidence: doc.evidence ?? null, capturedAt: doc.capturedAt ?? null, speedCapturedAt: doc.speedCapturedAt ?? null, persisted: quotaPersistOutcomeExplain?.persisted ?? null, persistError: quotaPersistOutcomeExplain?.persistError ?? null, supersededBy: quotaPersistOutcomeExplain?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitExplain(result));
   // The explain succeeded even when no row is eligible: exit 0, text says unavailable.
   return 0;
@@ -720,6 +726,16 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
 // `remaining`/`exhausted`/`costEquivUsd` are copied only when a future
 // quota schema literally emits them; capturedAt passes through untouched
 // (the allowances file's old date stays visible, never refreshed here).
+// billingBoundary is NOT quota evidence: its projection into
+// billingBoundariesByDomain lives at handler level (projectBillingBoundaries).
+function projectBillingBoundaries(doc) {
+  const out = {};
+  for (const [domain, entry] of Object.entries(doc?.domains ?? {})) {
+    if (typeof entry?.billingBoundary === "string") out[domain] = entry.billingBoundary;
+  }
+  return out;
+}
+
 function mapQuotaEvidence(doc, deps) {
   if (deps.quotaEvidenceByDomain) return deps.quotaEvidenceByDomain;
   const out = {};
@@ -1038,7 +1054,7 @@ async function composeFitSelect({ args, json, apply, deps, writeOut, writeErr })
     }
     if (quotaMove) result = { ...result, quotaMove, ...(quotaMoves ? { quotaMoves } : {}) };
   }
-  if (json) writeOut(`${JSON.stringify({ ...result, evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null, persisted: quotaPersistOutcome?.persisted ?? null, persistError: quotaPersistOutcome?.persistError ?? null, supersededBy: quotaPersistOutcome?.supersededBy ?? null }, null, 2)}\n`);
+  if (json) writeOut(`${JSON.stringify({ ...result, billingBoundariesByDomain: projectBillingBoundaries(quota.doc), evidence: matrix.doc.evidence ?? null, capturedAt: matrix.doc.capturedAt ?? null, speedCapturedAt: matrix.doc.speedCapturedAt ?? null, quotaCapturedAt: quota.doc.capturedAt ?? null, quotaEvidenceByDomain, quotaRemainingSources, quotaByBillingPool: quotaByBillingPool ?? null, persisted: quotaPersistOutcome?.persisted ?? null, persistError: quotaPersistOutcome?.persistError ?? null, supersededBy: quotaPersistOutcome?.supersededBy ?? null }, null, 2)}\n`);
   else writeOut(formatFitSelect(result));
   // Selection completed (selected, pinned, unavailable and unknown are all
   // verdicts, not failures): exit 0. Exit 2 is usage errors only (above,
