@@ -352,6 +352,14 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "722594ef",
+      "created_by": "root",
+      "created_at": "2026-12-14T12:09:42.956345324Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
     }
   ]
 }
