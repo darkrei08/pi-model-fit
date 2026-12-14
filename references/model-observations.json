@@ -1,6 +1,8 @@
 {
-  "capturedAt": "2026-11-19",
-  "note": "Observed speed and capability per model, keyed by Pi model id. Numbers are third-party measurements at the stated effort; time-to-first-answer-token includes hidden reasoning and is the number that governs agent-loop latency. Never compare rows from different index versions without saying so.",
+  "capturedAt": "2026-12-14",
+  "historicalCapturedAt": "2026-11-19",
+  "regeneratedAt": "2026-12-14",
+  "note": "Observed speed and capability per model, keyed by Pi model id. Numbers are third-party measurements at the stated effort; time-to-first-answer-token includes hidden reasoning and is the number that governs agent-loop latency. Never compare rows from different index versions without saying so. The 2026-12-14 snapshot is additive and preserves older observations.",
   "sources": [
     {
       "id": "artificial-analysis",
@@ -19,6 +21,48 @@
       "url": "https://artificialanalysis.ai/models",
       "accessed": "2026-11-19",
       "states": "default-view intelligence/latency rows; effort rows where exposed; no common cross-vendor filter"
+    },
+    {
+      "id": "mi08-artificial-analysis-2026-12-14",
+      "url": "https://artificialanalysis.ai/models",
+      "accessed": "2026-12-14",
+      "states": "Intelligence Index v5.0.2 effort ladder, time/task and TTFT answer observations"
+    },
+    {
+      "id": "mi08-terminal-bench-2026-12-14",
+      "url": "https://www.tbench.ai/leaderboard",
+      "accessed": "2026-12-14",
+      "states": "official Terminal-Bench 4.1 model-plus-agent resolution rows"
+    },
+    {
+      "id": "mi08-livebench-2026-12-14",
+      "url": "https://livebench.ai/",
+      "accessed": "2026-12-14",
+      "states": "LiveBench 2.0 suite rows"
+    },
+    {
+      "id": "mi08-swebench-2026-12-14",
+      "url": "https://www.swebench.com/",
+      "accessed": "2026-12-14",
+      "states": "SWE-bench variant rows; headline current models UNKNOWN in retrieved filtered view"
+    },
+    {
+      "id": "mi08-epoch-2026-12-14",
+      "url": "https://epoch.ai/eci",
+      "accessed": "2026-12-14",
+      "states": "Epoch Capabilities Index composite rows"
+    },
+    {
+      "id": "mi08-arena-2026-12-14",
+      "url": "https://arena.ai/leaderboard",
+      "accessed": "2026-12-14",
+      "states": "Agent Arena Index preference rows"
+    },
+    {
+      "id": "mi08-vals-2026-12-14",
+      "url": "https://www.vals.ai/benchmarks/vals_index",
+      "accessed": "2026-12-14",
+      "states": "Vals Index v2.3 composite rows"
     },
     {
       "id": "llmbenchmark-2026-11-19",
@@ -221,6 +265,23 @@
         "medium": 56,
         "low": 54
       },
+      "latest": {
+        "ttftAnswerSecondsByEffort": {
+          "max": 255.88,
+          "xhigh": 71.6,
+          "high": 25.17,
+          "medium": 11.12,
+          "low": 9.02
+        },
+        "benchmarks": {
+          "terminalBench41OfficialMax": 65.8,
+          "terminalBench41AaMax": 61.6
+        },
+        "source": "mi08-artificial-analysis-2026-12-14",
+        "additionalSources": ["mi08-terminal-bench-2026-12-14"],
+        "comparedAt": "2026-12-14; latest snapshot",
+        "confidence": "measured publisher data; native OAuth entitlement expired locally"
+      },
       "source": "artificial-analysis-2026-11-19",
       "comparedAt": "2026-11-19 default Max/Default Fallback page; effort rows shown",
       "confidence": "measured, vendor-independent"
@@ -275,13 +336,25 @@
         "high": 50,
         "medium": 48
       },
+      "lifecycle": "deprecated effective 2026-12-15",
+      "successor": "gemini-4-carbon",
+      "lifecycleNote": "Pi-listing conflict retained; do not infer route removal from the deprecation date alone.",
+      "lifecycleSource": "mi06-google-models-2026-12-14",
       "source": "artificial-analysis-2026-11-19",
       "comparedAt": "2026-11-19 default model page; effort rows shown",
-      "confidence": "measured, vendor-independent"
+      "confidence": "measured historical benchmark; lifecycle from current provider evidence"
     },
     "gemini-4-carbon": {
       "intelligenceByEffort": {
         "high": 59
+      },
+      "latest": {
+        "benchmarks": {
+          "terminalBench41OfficialHigh": 64.5
+        },
+        "source": "mi08-terminal-bench-2026-12-14",
+        "comparedAt": "2026-12-14; Antigravity CLI harness",
+        "confidence": "measured publisher board; local route inference UNKNOWN"
       },
       "source": "artificial-analysis-2026-11-19",
       "comparedAt": "2026-11-19 default model page; high effort row",
@@ -324,6 +397,91 @@
       "source": "llmbenchmark-2026-11-19",
       "comparedAt": "2026-11-19 default model page",
       "confidence": "measured, disputed against AA intelligence 4"
+    },
+    "mimo-v2.5": {
+      "lifecycle": "deprecated",
+      "successor": "mimo-v2.6-flash",
+      "benchmarks": "UNKNOWN (deprecated row; no current MI-08 score)",
+      "source": "mi06-mimo-deprecations-2026-12-14",
+      "comparedAt": "2026-12-14",
+      "confidence": "official lifecycle evidence; not current route evidence"
+    },
+    "mimo-v2.5-pro": {
+      "lifecycle": "deprecated",
+      "successor": "mimo-v2.6-pro",
+      "benchmarks": "UNKNOWN (deprecated row; no current MI-08 score)",
+      "source": "mi06-mimo-deprecations-2026-12-14",
+      "comparedAt": "2026-12-14",
+      "confidence": "official lifecycle evidence; not current route evidence"
+    },
+    "glm-5.2": {
+      "lifecycle": "deprecated/provider-scoped",
+      "successor": "glm-5.3",
+      "benchmarks": "UNKNOWN (deprecated row; no current MI-08 score)",
+      "source": "mi06-opencode-go-catalog-2026-12-14",
+      "comparedAt": "2026-12-14",
+      "confidence": "catalog/lifecycle evidence; not current route evidence"
+    },
+    "beam-free": {
+      "lifecycle": "deprecated",
+      "successor": "beam-contributor",
+      "benchmarks": "UNKNOWN (historical promotional row)",
+      "source": "mi06-opencode-go-catalog-2026-12-14",
+      "comparedAt": "2026-12-14",
+      "confidence": "catalog/lifecycle evidence; entitlement and inference UNKNOWN"
+    },
+    "gpt-6.3-astra": {
+      "funnelStage": 4,
+      "funnelProven": "Pi-listed and official OpenAI catalog-listed",
+      "funnelUnknownAfter": "UNKNOWN: entitlement, inference, quota, financial fit and role capability",
+      "intelligenceByEffort": {
+        "persistent": 63,
+        "max": 64,
+        "xhigh": 62,
+        "high": 61,
+        "medium": 57,
+        "low": 43
+      },
+      "ttftAnswerSecondsByEffort": {
+        "persistent": 330.65,
+        "max": 134.32,
+        "xhigh": 36.46,
+        "high": 11.97,
+        "medium": 3.03,
+        "low": 2.33
+      },
+      "benchmarks": {
+        "terminalBench41OfficialMax": 68.2,
+        "terminalBench41AaPersistent": 63.6,
+        "liveBench20Overall": 85.0,
+        "valsIndex23Coding": 71.74,
+        "agentArenaIndexMax": 1385
+      },
+      "contextTokens": 1000000,
+      "source": "mi08-artificial-analysis-2026-12-14",
+      "additionalSources": ["mi08-terminal-bench-2026-12-14", "mi08-livebench-2026-12-14", "mi08-arena-2026-12-14", "mi08-vals-2026-12-14"],
+      "comparedAt": "2026-12-14; effort, harness and methodology are publisher-specific",
+      "confidence": "measured publisher data; not local route inference"
+    },
+    "muse-ember-1.1-free": {
+      "funnelStage": 4,
+      "funnelProven": "Pi-listed and current OpenCode Go catalog row",
+      "funnelUnknownAfter": "UNKNOWN: Italy availability, entitlement, inference and quota",
+      "limitedRegions": true,
+      "benchmarks": {
+        "terminalBench41OfficialXhigh": 47.3
+      },
+      "source": "mi08-terminal-bench-2026-12-14",
+      "comparedAt": "2026-12-14; Muse Code harness, model listed as Muse Ember 1.1",
+      "confidence": "measured publisher board; free route identity/entitlement UNKNOWN"
+    },
+    "gpt-6.3-aira": {
+      "lifecycle": "candidate",
+      "status": "UNKNOWN (no retrieved official model evidence in MI-06)",
+      "benchmarks": "UNKNOWN (no source row)",
+      "source": "mi06-openai-models-2026-12-14",
+      "comparedAt": "2026-12-14",
+      "confidence": "UNVERIFIED; do not route"
     }
   }
 }

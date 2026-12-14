@@ -194,3 +194,23 @@ Consequence for routing: Tinsel Alpha Free cannot be assigned to any alias or ro
 | URL | Consulted | Type | Provider | Exact claim | Verification | Confidence |
 |---|---|---|---|---|---|---|
 | https://www.reddit.com/r/opencode/s/Y8c5mTpFhP | 2026-12-07 | community benchmark | OpenCode free tier | 10 free models, 15 Codeforces problems rated 2400-3400, hidden stdin/stdout tests, Tinsel Alpha 11/15 and DeepSeek V4.1 Flash 10/15 at the top | post and author replies read; structured copy at `references/community-benchmarks/2026-12-07-opencode-free-codecontests.json` | weak as a ranking, useful as a hypothesis: single run, 15 problems, no temperature control, not reproduced here |
+
+## 2026-12-14 MI-12 canonical regeneration sources
+
+| Source id | URL | Consulted | Exact claim used | Verification | Confidence |
+|---|---|---:|---|---|---|
+| `mi06-pi-catalog-2026-12-14` | https://pi.dev/api/models/providers/{provider} | 2026-12-14 | Pi model catalog and route metadata | provider retrieval completed | high for Pi metadata; no entitlement proof |
+| `mi06-opencode-go-catalog-2026-12-14` | https://opencode.ai/inference/go/v1/models | 2026-12-14 | Current Go rows and retired Go ids | catalog retrieved | high for listing; no Italy or entitlement proof |
+| `mi06-openai-models-2026-12-14` | https://developers.openai.com/api/docs/models | 2026-12-14 | GPT-6.3 Astra API metadata | official model page retrieved | high for API catalog; no Codex entitlement proof |
+| `mi06-google-models-2026-12-14` | https://ai.google.dev/gemini-api/docs/models | 2026-12-14 | Gemini 4 Argon/Carbon lifecycle | official model page retrieved | high for vendor docs; no Antigravity entitlement proof |
+| `mi06-anthropic-models-2026-12-14` | https://platform.claude.com/docs/en/models/overview | 2026-12-14 | Claude candidate model inventory | official model page retrieved | high for vendor docs; no native entitlement proof |
+| `mi06-mimo-deprecations-2026-12-14` | https://mimo.mi.com/docs/en-US/updates/deprecate | 2026-12-14 | MiMo V2.5/V2.5 Pro replacement by V2.6 | official deprecation table retrieved | high |
+| `mi08-artificial-analysis-2026-12-14` | https://artificialanalysis.ai/models | 2026-12-14 | AA scores and speed observations | publisher pages retrieved | high for publisher data; not local inference |
+| `mi08-terminal-bench-2026-12-14` | https://www.tbench.ai/leaderboard | 2026-12-14 | Terminal-Bench 4.1 rows | leaderboard retrieved | medium; harness/context details incomplete |
+| `mi08-livebench-2026-12-14` | https://livebench.ai/ | 2026-12-14 | LiveBench 2.0 rows | BrowserOS render retrieved | medium; effort/harness details incomplete |
+| `mi08-swebench-2026-12-14` | https://www.swebench.com/ | 2026-12-14 | SWE-bench variant evidence | publisher pages retrieved | medium; current headline rows absent |
+| `mi08-epoch-2026-12-14` | https://epoch.ai/eci | 2026-12-14 | Epoch Capabilities Index rows | page and CSV retrieved | high for composite values |
+| `mi08-arena-2026-12-14` | https://arena.ai/leaderboard | 2026-12-14 | Agent Arena rows | BrowserOS render retrieved; HTTP bot check | medium; preference outcome, not task success |
+| `mi08-vals-2026-12-14` | https://www.vals.ai/benchmarks/vals_index | 2026-12-14 | Vals Index rows | publisher page retrieved | high for publisher values |
+
+Catalog evidence still does not prove that a route is entitled, inferable, or quota-available from this host. Unknowns remain explicit in the canonical owners.
