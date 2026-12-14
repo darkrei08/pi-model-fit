@@ -26,7 +26,8 @@ const allowances = {
 const observations = {
   capturedAt: "2026-10-31",
   models: {
-    "deepseek-v4.1-flash": { decodeTps: { high: 182.1 }, ttftAnswerSeconds: { high: 11.5 }, codingIndex: 56.6 },
+    "deepseek-v4.1-flash": { decodeTps: { high: 182.1 }, ttftAnswerSeconds: { high: 11.5 }, codingIndex: 56.6, lifecycle: "deprecated/provider-scoped" },
+    "fading-model": { lifecycle: "deprecated effective 2026-12-15" },
   },
 };
 const plans = { "opencode-go": "go", "openai-codex": "plus", anthropic: "max-5x" };
@@ -96,6 +97,22 @@ test("aliases are included only when requested and retain not-listed targets", (
   assert.equal(rows[1].effort, "high");
   assert.equal(rows[2].route, "vendor/not-listed");
   assert.match(rows[2].flags, /not listed/);
+});
+
+test("matrix rows carry lifecycle from the observation entry (additive, null when absent)", () => {
+  const rows = buildMatrixRows({
+    inventory: { roles: [
+      { role: "developer", model: "opencode-go/deepseek-v4.1-flash", effort: "high", maxOut: "128K" },
+      { role: "reviewer", model: "opencode-go/fading-model", effort: "high", maxOut: "128K" },
+      { role: "scout", model: "opencode-go/no-entry-model", effort: "high", maxOut: "128K" },
+    ] },
+    allowances, observations, plans,
+  });
+  assert.equal(rows[0].lifecycle, "deprecated/provider-scoped");
+  // Lifecycle survives even without measured speed evidence (observationFor
+  // returns null for fading-model, the join for lifecycle reads the entry).
+  assert.equal(rows[1].lifecycle, "deprecated effective 2026-12-15");
+  assert.equal(rows[2].lifecycle, null);
 });
 
 test("sub-32K output for a code role is flagged as a floor violation", () => {

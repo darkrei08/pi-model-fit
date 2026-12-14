@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { COMMANDS, runCommand } from "./lib/command-registry.mjs";
 import { explainFit } from "./lib/fit-intents.mjs";
-import { selectRoute, GATE_ORDER } from "./lib/selector.mjs";
+import { selectRoute, GATE_ORDER, classifyLifecycle } from "./lib/selector.mjs";
 
 // A row passing every gate: matrix-schema fields plus the explicit health
 // marker and quota evidence the corresponding gates demand.
@@ -203,6 +203,61 @@ test("gate 8 health: explicit error markers fail, absent field is unknown (docum
   assert.equal(gateOf(alive, "runtime-health").status, "pass");
   const absent = selectRoute(base({ rows: [plainRow], runtimeHealthByDomain: {} }));
   assert.equal(gateOf(absent, "runtime-health").status, "unknown");
+});
+
+test("classifier: retired markers, effective dates, bare/provider-scoped deprecated, absent and garbage values", () => {
+  const before = new Date("2026-12-01T00:00:00.000Z");
+  const after = new Date("2026-12-16T00:00:00.000Z");
+  const cases = [
+    ["retired", undefined, "retired"],
+    ["Retired 2026-11-01", undefined, "retired"],
+    ["deprecated-retired", undefined, "retired"],
+    ["deprecated effective 2026-12-15", before, "announced"],
+    ["deprecated effective 2026-12-15", after, "retired"],
+    ["deprecated effective 2026-12-15", new Date("2026-12-15T00:00:00.000Z"), "retired"],
+    ["deprecated", undefined, "announced"],
+    ["deprecated/provider-scoped", after, "announced"],
+    ["announced-deprecated", undefined, "announced"],
+    ["candidate", undefined, "unknown"],
+    ["something-else", undefined, "unknown"],
+    ["", undefined, "current"],
+    ["   ", undefined, "current"],
+    [null, undefined, "current"],
+    [undefined, undefined, "current"],
+    ["current", undefined, "current"],
+    ["deprecated effective not-a-date", before, "unknown"],
+  ];
+  for (const [value, now, expected] of cases) {
+    assert.equal(classifyLifecycle(value, now), expected, JSON.stringify(value));
+  }
+});
+
+test("lifecycle gate: retired cheapest/fastest row is excluded, same row announced is eligible, absent is neutral", () => {
+  const retired = row({ route: "p/retired", domain: "p", lifecycle: "retired", price: "$0.01/$0.01", tps: 999 });
+  const current = row({ route: "p/current", domain: "p" });
+  const quota = { p: { remaining: 5, acquiredInThisOperation: true }, "opencode-go": FRESH_QUOTA["opencode-go"] };
+  const r = selectRoute(base({ rows: [retired, current], quotaEvidenceByDomain: quota }));
+  assert.deepEqual(r.eligible.map((c) => c.route), ["p/current"]);
+  const gate = r.candidates[0].gates.find((g) => g.gate === "lifecycle");
+  assert.equal(gate.status, "fail");
+  assert.match(gate.evidence, /lifecycle retired: retired/);
+  assert.match(r.candidates[0].primaryReason, /^lifecycle: fail/);
+  assert.match(gateOf(r, "lifecycle", 1).evidence, /no lifecycle evidence/);
+  const announced = selectRoute(base({ rows: [row({ lifecycle: "deprecated" })] }));
+  assert.equal(announced.status, "selected");
+  assert.equal(gateOf(announced, "lifecycle").status, "pass");
+  assert.match(gateOf(announced, "lifecycle").evidence, /announced deprecation: deprecated/);
+});
+
+test("pin on a retired row is rejected at the lifecycle gate and selection falls through to eligible rows", () => {
+  const retired = row({ route: "p/retired", domain: "p", lifecycle: "retired" });
+  const current = row({ route: "p/current", domain: "p" });
+  const quota = { p: { remaining: 5, acquiredInThisOperation: true } };
+  const r = selectRoute(base({ rows: [retired, current], role: "developer", pins: { developer: "p/retired" }, quotaEvidenceByDomain: quota }));
+  assert.equal(r.pinRejected.gate, "lifecycle");
+  assert.match(r.pinRejected.reason, /lifecycle retired: retired/);
+  assert.equal(r.selectedByPin, false);
+  assert.equal(r.selected.route, "p/current");
 });
 
 // #251 zero-extra-spend (OI-05): a route NAME containing free/go/subscription
@@ -440,10 +495,11 @@ test("ranking: context and quotaPreservation axes use emitted evidence only", ()
   assert.equal(byQuota.selected.route, "p/rich");
 });
 
-test("intent gates compose after gates 1-8 using fit-intents semantics (unknown intent throws)", () => {
+test("intent gates compose after gates 1-9 using fit-intents semantics (unknown intent throws)", () => {
   const slow = row({ tps: 10 });
   const r = selectRoute(base({ rows: [slow], intent: "fast-routine" }));
-  assert.deepEqual(names(r).slice(0, 8), GATE_ORDER);
+  // Slice grows by one: GATE_ORDER gained the lifecycle gate (#299).
+  assert.deepEqual(names(r).slice(0, 9), GATE_ORDER);
   assert.equal(names(r).at(-1), "speed");
   assert.equal(gateOf(r, "speed").status, "fail");
   assert.equal(r.status, "unavailable");

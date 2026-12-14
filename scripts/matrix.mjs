@@ -87,6 +87,11 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
           ? "UNKNOWN"
           : floor.ok ? `${role.maxOut} ok` : `${role.maxOut} FAIL`,
       flags,
+      // Lifecycle passthrough (#299): read from the same observation entry
+      // the speed join uses, but NOT gated on measured evidence
+      // (observationFor returns null without benchmarks; a retired model
+      // must still carry its lifecycle into the selector gate).
+      lifecycle: observations?.models?.[model]?.lifecycle ?? null,
     };
   });
 }
