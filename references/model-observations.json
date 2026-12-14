@@ -25,6 +25,24 @@
       "url": "https://llmbenchmark.ai",
       "accessed": "2026-11-19",
       "states": "default Overall/Vibe Coding comparison pages; effort filter unavailable"
+    },
+    {
+      "id": "artificial-analysis-2026-12-14",
+      "url": "https://artificialanalysis.ai/models",
+      "accessed": "2026-12-14",
+      "states": "current model pages for Claude Sonnet 4.6 and Gemini 4 Hydrogen; independent speed, latency, price and index observations; benchmark versions must remain separate"
+    },
+    {
+      "id": "artificial-analysis-gpt56-2026-12-14",
+      "url": "https://artificialanalysis.ai/articles/gpt-5-6-has-landed/",
+      "accessed": "2026-12-14",
+      "states": "GPT-5.6 Coding Agent Index and Intelligence Index article; historical index/version context retained"
+    },
+    {
+      "id": "baudwell-deepseek-v41-2026-12-14",
+      "url": "https://baudwell.com/blog/deepseek-v4-1-flash-coding",
+      "accessed": "2026-12-14",
+      "states": "independent production review and benchmark summary for DeepSeek V4.1 Flash 1017; not a Pi route inference test"
     }
   ],
   "models": {
@@ -118,9 +136,13 @@
       },
       "codingIndex": 75,
       "intelligenceIndex": 37,
-      "note": "coding index 75 is from the pre-October 2026 index; not comparable with current scores",
-      "source": "artificial-analysis",
-      "confidence": "measured, index version differs"
+      "benchmarks": {
+        "codingAgentIndexMax": 75
+      },
+      "note": "coding index 75 is from the pre-October 2026 index; the 2026-12-14 article also reports Luna Intelligence Index 51 on its article-era scale, which is not comparable with the stored current-page Intelligence Index 37",
+      "source": "artificial-analysis-gpt56-2026-12-14",
+      "comparedAt": "2026-12-14 article; max effort; historical index/version caveat",
+      "confidence": "measured, index versions differ"
     },
     "gemini-3.8-flash-high": {
       "decodeTps": {
@@ -132,6 +154,54 @@
       "intelligenceDispute": "the release analysis reports 59 at high effort; the model page reports 41. Both are cited, neither is resolved",
       "source": "artificial-analysis",
       "confidence": "disputed"
+    },
+    "claude-sonnet-4-6": {
+      "decodeTps": {
+        "max": 57
+      },
+      "ttftAnswerSeconds": {
+        "max": 108.05
+      },
+      "codingIndex": null,
+      "intelligenceIndex": null,
+      "pricePerMillion": {
+        "input": 3,
+        "output": 15
+      },
+      "contextTokens": 1000000,
+      "benchmarks": {
+        "terminalBench21": 71.2,
+        "terminalBenchHard": 53,
+        "sciCode": 50.1
+      },
+      "source": "artificial-analysis-2026-12-14",
+      "comparedAt": "2026-12-14 model page; Max effort; Terminal-Bench versions are not interchangeable",
+      "confidence": "measured; intelligence index unavailable on page"
+    },
+    "gemini-4-hydrogen-xhigh": {
+      "decodeTps": {
+        "xhigh": 194
+      },
+      "ttftAnswerSeconds": {
+        "xhigh": 39.06
+      },
+      "codingIndex": null,
+      "intelligenceIndex": 54,
+      "pricePerMillion": {
+        "input": 1.5,
+        "output": 7.5,
+        "cacheHit": 0.075
+      },
+      "contextTokens": 1000000,
+      "benchmarks": {
+        "terminalBench41": 55.1,
+        "terminalBench40": 53.5,
+        "terminalBenchScience": 49.5,
+        "frontierCodeAA20": 39
+      },
+      "source": "artificial-analysis-2026-12-14",
+      "comparedAt": "2026-12-14 model page; Xhigh; AA Intelligence Index v5.0.2",
+      "confidence": "measured, benchmark-versioned"
     },
     "gemini-3.5-flash-lite": {
       "decodeTps": null,

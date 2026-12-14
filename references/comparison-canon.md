@@ -442,3 +442,48 @@ Sources accessed 2026-11-29: `https://opencode.ai/inference/go/v1/models` (prima
 - Post-2026-11-21 task-matched independent benchmark for the four routes: UNVERIFIED.
 - DeepSeek training/retention conflict and the V4 Pro routing notice versus distinct OpenCode entries: UNRESOLVED.
 - 16.4K gateway output floor versus assigned role requirements: confirmed by the local benchmark; no route substitution is authorized.
+
+## 10. Refresh ledger 2026-12-14
+
+This refresh combines the bounded live capture in `/tmp/pi-model-fit-refresh-20261214` with dated public evidence. It does not change aliases, roles, credentials, provider configuration, or route assignments. Catalog visibility remains separate from entitlement, inference, and quota proof.
+
+### 10a. Current official model and subscription evidence
+
+| Evidence area | Current finding | State |
+|---|---|---|
+| OpenCode Go plans | Go `$10/month`, Go Plus `$40/month`, Go Teams `$20/member/month`; published windows are 20% per 5 hours, 50% weekly, and 100% monthly. | Official, refreshed 2026-12-14 |
+| OpenCode Go DeepSeek V4.1 Flash | `$100` default model allowance in the local canonical model record; current public results also expose Go Plus `$200` for this model. Prices are `$0.15/$0.60` off-peak and double at peak; cached read `$0.003` off-peak. | Official, plan-qualified; not a token quota |
+| OpenCode Go DeepSeek V4 Pro | `$15` model allowance in the local canonical model record; `$0.66/$1.98` off-peak and `$1.32/$3.96` peak. | Official, default allowance; plan entitlement UNKNOWN |
+| GPT-5.6 Luna | OpenAI API prices `$0.20` input, `$1.20` output, `$0.02` cached read, with cache-write pricing documented separately; OpenCode Go lists a `$15` model allowance. | Official, provider boundary preserved |
+| Claude Sonnet 4.6 | Anthropic standard API price `$3` input and `$15` output; 1M context beta. Subscription/CLIProxyAPI allowance is not inferred from API pricing. | Official, allowance UNKNOWN |
+| Gemini 4 Hydrogen | Google model ID `gemini-4-hydrogen`; 1,048,576-token context and 65,536 foreground output limit, with continuation capacity bounded by context. Standard API price `$1.50/$7.50`, cache `$0.075`. | Official, gateway entitlement/quota UNKNOWN |
+| Antigravity / opaque plans | Work-based windows remain opaque; no token quota is stated. | UNKNOWN, preserved |
+
+### 10b. Independent measurements and caveats
+
+| Model | Current independent evidence | Use in fit |
+|---|---|---|
+| GPT-5.6 Luna | Artificial Analysis article reports Coding Agent Index `75` at max and article-era Intelligence Index `51`; stored current-page Intelligence Index `37` is retained because index versions differ. | Supports the existing default/developer and tests role fit; not a new route authorization. |
+| Claude Sonnet 4.6 | Artificial Analysis reports `57 tok/s`, `108.05s` TTFT, 1M context, and no current Intelligence Index; Terminal-Bench 2.1 `71.2%`, Terminal-Bench Hard `53.0%`, and SciCode `50.1%`. | Supports debugging, QA, release, SRE, and verification quality; does not remove the 16.4K local output-floor finding. |
+| Gemini 4 Hydrogen Xhigh | Artificial Analysis reports Intelligence Index `54`, `194 tok/s`, `39.06s` TTFT, 1M context, and Terminal-Bench 4.1 `55.1%`; Google model card and API docs provide the capability/limit boundary. | Supports oracle, reviewer, and security roles; gateway entitlement, price, inference, and quota remain UNKNOWN. |
+| DeepSeek V4.1 Flash 1017 | Baudwell review updated 2026-12-10 reports DeepSWE v1.1 `77.0`, Vals coding `36.86%`, Terminal-Bench 4.0 `42.3`, and strong value for short concrete repository work but weaker long-horizon agent tasks. | Supports market-research, marketing, researcher, and scout assignments as value-oriented evidence; not a Pi route inference test. |
+
+Benchmark values are not cross-comparable when benchmark version, harness, tools, effort, or sampling differs. No local inference probe was run in this refresh.
+
+### 10c. Role and route decisions
+
+The live role map remains unchanged: `architect` uses `opencode-go/deepseek-v4-pro:high`; `market-researcher`, `marketing-strategist`, and `researcher` use `cliproxyapi/go/deepseek-v4.1-flash:high`; `scout` uses `opencode-go/deepseek-v4.1-flash:high`; `developer` and `tests-expert` use `cliproxyapi/gpt-5.6-luna:high`; `debugger`, `qa`, `release`, `sre`, and `verifier` use `cliproxyapi/claude-sonnet-4-6:off`; `oracle`, `reviewer`, and `security` use `cliproxyapi/gemini-4-hydrogen-xhigh`; `summarizer` uses `cliproxyapi/gemini-3.5-flash-lite:low`.
+
+The live inventory still reports `NO` for `companion`, `data-engineer`, `product-designer`, `technical-writer`, and `visual-designer`. The local `16.4K` output floor remains a `FAIL` for the verifier route and for DeepSeek Flash roles whose local max output is `16.4K`; no substitution is authorized. The Go billing domain is a single-account chokepoint in the live allowance record.
+
+### 10d. Sources and unresolved gates
+
+Sources accessed or read on 2026-12-14:
+- OpenCode Go plans and model catalog: `https://opencode.ai/docs/console/go`, `https://opencode.ai/console`, `https://opencode.ai/inference/go/v1/models`
+- OpenAI GPT-5.6 article/model pricing: `https://openai.com/index/gpt-5-6/`, `https://developers.openai.com/api/docs/models/gpt-5.6-luna`
+- Anthropic Sonnet 4.6 announcement: `https://www.anthropic.com/news/claude-sonnet-4-6`
+- Google model/API docs: `https://aistudio.google.com/docs/models`, `https://docs.cloud.google.com/gemini/platform/models/gemini/4-hydrogen`, `https://deepmind.google/models/model-cards/gemini-4-hydrogen/`
+- Artificial Analysis: `https://artificialanalysis.ai/articles/gpt-5-6-has-landed/`, `https://artificialanalysis.ai/models/claude-sonnet-4-6/`, `https://artificialanalysis.ai/models/gemini-4-hydrogen`
+- Independent DeepSeek review: `https://baudwell.com/blog/deepseek-v4-1-flash-coding`
+
+Unresolved gates: CLIProxyAPI route-level entitlement, gateway billing, inference, and quota for DeepSeek Flash, Claude Sonnet 4.6, and Gemini 4 Hydrogen; Anthropic and Antigravity subscription windows; post-capture route correctness. The Hugging Face source was gated and the OpenAI help page returned a challenge page; neither was used as evidence.

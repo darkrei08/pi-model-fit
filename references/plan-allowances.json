@@ -1,17 +1,17 @@
 {
-  "capturedAt": "2026-11-22",
-  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate. A $0 route with no published monthly figure stays UNVERIFIED, not unlimited.",
+  "capturedAt": "2026-12-14",
+  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate. A $0 route with no published monthly figure stays UNVERIFIED, not unlimited. Where a provider publishes plan-specific allowances, preserve the plan qualifier instead of treating the default model allowance as universal.",
   "sources": [
     {
       "id": "opencode-go",
       "url": "https://opencode.ai/docs/console/go/",
-      "accessed": "2026-11-22",
-      "states": "monthly dollar allowance per model, 5h = 20%, week = 50%, month = 100%, per-model prices, estimated requests, peak hours, session-header requirement, privacy and retention"
+      "accessed": "2026-12-14",
+      "states": "monthly dollar allowance per model, 5h = 20%, week = 50%, month = 100%, per-model prices, estimated requests, peak hours, session-header requirement, privacy and retention; current docs also publish Go Plus model allowance figures where available"
     },
     {
       "id": "opencode-go-models",
       "url": "https://opencode.ai/inference/go/v1/models",
-      "accessed": "2026-11-22",
+      "accessed": "2026-12-14",
       "states": "current Go catalog with per-model prices and limits; lists beam-free, hy4-flash, iceman-contributor-free and longcat-2.5-free at $0 with no published monthly allowance"
     },
     {
@@ -53,12 +53,16 @@
         "month": 1
       },
       "windowsSource": "opencode-go",
-      "evidenceRefreshedAt": "2026-11-22",
+      "evidenceRefreshedAt": "2026-12-14",
       "localAccountCount": 1,
       "billingBoundary": "pi native provider `opencode-go` and CLIProxyAPI prefix `go` share one API key",
       "models": {
         "deepseek-v4.1-flash": {
           "monthlyUsd": 100,
+          "publishedPlanAllowancesUsd": {
+            "go": 100,
+            "go-plus": 200
+          },
           "price": {
             "input": 0.15,
             "output": 0.6,

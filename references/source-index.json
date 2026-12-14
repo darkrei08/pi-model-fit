@@ -2327,6 +2327,34 @@
       "caveat": "Documents a `go` block with monthly_usage, training, zdr and limited_regions per Go model; that block was absent from every Go row in the measured response on 2026-12-07 (references/opencode-api/2026-12-07-probes.md, probe P1). Treat the block as documented but not observed."
     },
     {
+      "id": "baudwell-deepseek-v41-20261214",
+      "provider": "Baudwell",
+      "purpose": "Independent production review and benchmark summary for DeepSeek V4.1 Flash 1017.",
+      "scope": [
+        "benchmarks",
+        "models",
+        "pricing"
+      ],
+      "evidenceType": "benchmark",
+      "url": "https://baudwell.com/blog/deepseek-v4-1-flash-coding",
+      "access": {
+        "primary": "http-html",
+        "fallback": [
+          "firecrawl-local",
+          "agent-reach"
+        ],
+        "auth": "none"
+      },
+      "verification": {
+        "status": "verified",
+        "checkedAt": "2026-12-14",
+        "method": "bounded HTTP GET",
+        "httpStatus": 200
+      },
+      "refresh": "every-report",
+      "caveat": "Independent production measurements and benchmark claims; not a Pi route inference, entitlement, or quota test. Benchmark versions and provider claims must remain labeled."
+    },
+    {
       "id": "reddit-opencode-free-model-codecontests",
       "provider": "Community (r/opencode)",
       "purpose": "User-run benchmark of every free OpenCode model on 15 Codeforces problems rated 2400-3400, graded by executing hidden stdin/stdout tests instead of an LLM judge.",
