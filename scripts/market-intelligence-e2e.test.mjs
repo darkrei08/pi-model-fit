@@ -503,8 +503,11 @@ test("15 capacity never authorizes quota: computed estimate leaves the quota gat
     observedByModel: { "strong-model": OBSERVED },
   }));
   assert.deepEqual(views.eligible, []);
-  assert.equal(views.proposal[0].selectedRoute, null);
-  assert.match(views.proposal[0].blockingReason, /quota-policy/);
+  // RC-02: proposal is informational - the candidate is shown with quota
+  // unknown, but operationallyEligible stays false and eligible stays empty.
+  assert.equal(views.proposal[0].proposedRoute, "testdom/strong-model");
+  assert.equal(views.proposal[0].operationallyEligible, false);
+  assert.equal(views.proposal[0].quotaStatus, "unknown");
 });
 
 test("16 no production writes: fit select without --apply leaves the settings fixture byte-identical", async () => {
