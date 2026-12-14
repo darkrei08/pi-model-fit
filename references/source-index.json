@@ -2415,7 +2415,7 @@
       "provider": "Xiaomi MiMo",
       "purpose": "Dated MiMo deprecation and successor evidence.",
       "scope": ["models", "deprecations"],
-      "evidenceType": "official_docs",
+      "evidenceType": "official_catalog",
       "url": "https://mimo.mi.com/docs/en-US/updates/deprecate",
       "access": {"primary": "http-html", "fallback": [], "auth": "none"},
       "verification": {"status": "verified", "checkedAt": "2026-12-14", "method": "retrieved official deprecation table"},
