@@ -37,23 +37,24 @@ const base = (over = {}) => ({
   now: NOW,
   ...over,
 });
-const onlyRole = (snap) => snap.roles[0];
+const onlyRole = (snap) => snap.roles.developer;
 
 test("PASS verdict emits eligible:true with provenance and supported effort", () => {
   const snap = buildRoleSnapshot(base());
   assert.equal(snap.schemaVersion, 1);
   assert.equal(snap.generatedAt, GENERATED_AT);
+  // Consumer contract (#322 fix): roles is an OBJECT MAP keyed by role
+  // name, never an array; entry fields only, in contract order.
+  assert.equal(Array.isArray(snap.roles), false);
+  assert.equal(typeof snap.roles, "object");
+  assert.deepEqual(Object.keys(snap.roles), ["developer"]);
   const entry = onlyRole(snap);
-  assert.equal(entry.role, "developer");
+  assert.deepEqual(Object.keys(entry), ["provider", "model", "eligible", "effort", "entitlement"]);
   assert.equal(entry.provider, "anthropic");
   assert.equal(entry.model, "claude-x");
   assert.equal(entry.eligible, true);
   assert.equal(entry.entitlement, "PASS");
   assert.equal(entry.effort, "high");
-  assert.match(entry.provenance.evidence, /quota remaining=50/);
-  assert.equal(entry.provenance.generatedAt, GENERATED_AT);
-  assert.equal(entry.provenance.expiresAt, inMs(30 * 60_000));
-  assert.equal(entry.provenance.billingPool, "pool-a");
 });
 
 test("FAIL quota verdict emits a typed blocked entry, never the candidate", () => {
@@ -66,7 +67,6 @@ test("FAIL quota verdict emits a typed blocked entry, never the candidate", () =
   assert.equal(entry.eligible, false);
   assert.equal(entry.entitlement, "FAIL");
   assert.match(entry.reason, /^quota-policy: fail/);
-  assert.match(entry.provenance.evidence, /quota-exhausted/);
 });
 
 test("UNKNOWN (stale) quota verdict never passes", () => {
@@ -101,7 +101,7 @@ test("a pin with a failed gate never authorizes, even when another candidate pas
 
 test("no candidate rows emit a typed negative entry", () => {
   const snap = buildRoleSnapshot(base({ rows: [], roles: ["ghost"] }));
-  const entry = onlyRole(snap);
+  const entry = snap.roles.ghost;
   assert.deepEqual(
     { provider: entry.provider, model: entry.model, eligible: entry.eligible, entitlement: entry.entitlement },
     { provider: null, model: null, eligible: false, entitlement: "UNKNOWN" },
@@ -135,6 +135,57 @@ test("invalid evidence expiry fails the publish", () => {
   );
 });
 
+test("roles map preserves role discovery (insertion) order", () => {
+  const snap = buildRoleSnapshot(base({
+    rows: [row({ role: "reviewer", route: "anthropic/claude-r" }), row()],
+    roles: ["reviewer", "developer"],
+  }));
+  assert.deepEqual(Object.keys(snap.roles), ["reviewer", "developer"]);
+  assert.equal(snap.roles.reviewer.eligible, true);
+  assert.equal(snap.roles.developer.eligible, true);
+});
+
+test("gate 8: no row health marker and no ctx health evidence stays blocked (fail-closed)", () => {
+  const snap = buildRoleSnapshot(base({ rows: [row({ health: undefined })] }));
+  const entry = onlyRole(snap);
+  assert.equal(entry.eligible, false);
+  assert.equal(entry.provider, null);
+  assert.equal(entry.model, null);
+  assert.match(entry.reason, /^runtime-health: unknown/);
+});
+
+test("gate 8: existing health authority (per-route alive ctx evidence) is wired through", () => {
+  const snap = buildRoleSnapshot(base({
+    rows: [row({ health: undefined })],
+    runtimeHealthByRoute: { "anthropic/claude-x": "alive" },
+  }));
+  assert.equal(onlyRole(snap).eligible, true);
+  const dead = buildRoleSnapshot(base({
+    rows: [row({ health: undefined })],
+    runtimeHealthByRoute: { "anthropic/claude-x": "dead" },
+  }));
+  assert.equal(onlyRole(dead).eligible, false);
+  assert.match(onlyRole(dead).reason, /^runtime-health: fail/);
+});
+
+test("gate 8: publish derives ctx health from the injected health-probe snapshot seam", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "role-snapshot-"));
+  try {
+    const { snapshot } = await publishRoleSnapshot({
+      agentDir: dir,
+      pins: {},
+      rows: [row({ health: undefined })],
+      roles: ["developer"],
+      provenance: FRESH_LISTING,
+      quotaEvidenceByDomain: { anthropic: { remaining: 50, acquiredInThisOperation: true, expiresAt: inMs(600_000) } },
+      healthProbeSnapshot: { routes: [{ route: "anthropic/claude-x", state: "healthy" }], families: {} },
+      generatedAt: GENERATED_AT,
+      now: NOW,
+    });
+    assert.equal(snapshot.roles.developer.eligible, true);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("unsupported effort is omitted, not invented", () => {
   const snap = buildRoleSnapshot(base({ rows: [row({ supportedEfforts: ["low"] })] }));
   const entry = onlyRole(snap);
@@ -157,7 +208,7 @@ test("publish writes <agentDir>/pi-model-fit/snapshot.json under lock via inject
     });
     assert.equal(path, join(dir, "pi-model-fit", "snapshot.json"));
     assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), snapshot);
-    assert.equal(snapshot.roles[0].eligible, true);
+    assert.equal(snapshot.roles.developer.eligible, true);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -166,7 +217,7 @@ test("stale acquired snapshot in publish yields UNKNOWN, never PASS", async () =
     quotaEvidenceByDomain: { anthropic: { remaining: 50, stale: true, expiresAt: inMs(600_000) } },
     quotaFreshThisOperation: false,
   }));
-  assert.equal(snap.roles[0].entitlement, "UNKNOWN");
+  assert.equal(snap.roles.developer.entitlement, "UNKNOWN");
 
   const dir = mkdtempSync(join(tmpdir(), "role-snapshot-"));
   try {
@@ -184,8 +235,8 @@ test("stale acquired snapshot in publish yields UNKNOWN, never PASS", async () =
         stale: true,
       }),
     });
-    assert.equal(snapshot.roles[0].eligible, false);
-    assert.equal(snapshot.roles[0].entitlement, "UNKNOWN");
+    assert.equal(snapshot.roles.developer.eligible, false);
+    assert.equal(snapshot.roles.developer.entitlement, "UNKNOWN");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

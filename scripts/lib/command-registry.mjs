@@ -935,7 +935,11 @@ function runtimeHealthFromSnapshot(snapshot) {
   }
   return { runtimeHealthByDomain: byDomain, runtimeHealthByRoute: byRoute };
 }
-function deriveRuntimeHealth(deps) {
+// Exported for the roles-snapshot publisher delegate (same authority, #322):
+// the publisher subprocess cannot receive registry deps, so it reuses this
+// exact derivation (injected seams, env/file snapshot, freshness) instead
+// of forking health normalization.
+export function deriveRuntimeHealth(deps) {
   if (deps.runtimeHealthByDomain !== undefined || deps.runtimeHealthByRoute !== undefined) {
     return { runtimeHealthByDomain: deps.runtimeHealthByDomain, runtimeHealthByRoute: deps.runtimeHealthByRoute };
   }

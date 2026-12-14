@@ -2,7 +2,9 @@
 // Role snapshot publisher (pi-model-fit#322, contract pi-herdr-orchestration#383).
 //
 // Publishes <agentDir>/pi-model-fit/snapshot.json {schemaVersion:1,
-// generatedAt, ttlMs, roles[]}. Authorization reuses ONLY existing
+// generatedAt, ttlMs, roles:{<role>:{provider,model,eligible,effort?,
+// entitlement,reason?}}} (object map, discovery order; pi-ext-roles
+// consumer contract). Authorization reuses ONLY existing
 // authorities: selectRoute gate 7 (quotaVerdict) decides quota entitlement,
 // cache-policy quotaEntryFresh owns freshness, quota-remaining owns
 // evidence acquisition, inventory-snapshot owns the one-acquisition
@@ -15,7 +17,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 import { selectRoute } from "./lib/selector.mjs";
-import { poolEntryFor } from "./lib/quota-verdict.mjs";
+import { deriveRuntimeHealth } from "./lib/command-registry.mjs";
 import { getQuotaEvidenceSnapshot as defaultGetQuotaSnapshot, QUOTA_SNAPSHOT_TTL_MS } from "./lib/quota-remaining.mjs";
 import { getInventorySnapshot as defaultGetInventorySnapshot } from "./lib/inventory-snapshot.mjs";
 import { withFileLock } from "./lib/runtime-refresh.mjs";
@@ -97,21 +99,6 @@ function collectExpiries({ quotaEvidenceByDomain, quotaByBillingPool, quotaSnaps
   return out;
 }
 
-function entryExpiryMs(entry, quotaSnapshot) {
-  if (entry && typeof entry === "object") {
-    const times = [];
-    for (const raw of [entry.expiresAt ?? entry.expires_at ?? entry.resetAt, entry.expiresAtMs, ...(entry.windows ?? []).map((w) => w?.resetAt ?? w?.reset_at ?? w?.resetsAt)]) {
-      const ms = parseExpiry(raw, "quota-entry");
-      if (ms != null) times.push(ms);
-    }
-    if (times.length) return Math.min(...times);
-  }
-  const cached = toMs(quotaSnapshot?.cacheExpiresAt ?? quotaSnapshot?.expiresAt);
-  if (cached != null) return cached;
-  const acq = toMs(quotaSnapshot?.acquiredAt);
-  return acq != null ? acq + QUOTA_SNAPSHOT_TTL_MS : null;
-}
-
 // Read-only held-lease input, only when a leases source is passed in.
 // A verdict object may be supplied directly (heldPctFromLeases result);
 // a raw leases array is reduced through heldPctFromLeases, never written.
@@ -168,6 +155,8 @@ export function buildRoleSnapshot({
   contextWindows = undefined,
   capabilitiesByRoute = undefined,
   benchmarks = undefined,
+  runtimeHealthByDomain = undefined,
+  runtimeHealthByRoute = undefined,
   evidenceExpiresAt = undefined,
   generatedAt = undefined,
   now = undefined,
@@ -202,6 +191,8 @@ export function buildRoleSnapshot({
       contextWindows,
       capabilitiesByRoute,
       benchmarks,
+      ...(runtimeHealthByDomain !== undefined ? { runtimeHealthByDomain } : {}),
+      ...(runtimeHealthByRoute !== undefined ? { runtimeHealthByRoute } : {}),
       now: nowMs,
       ...(quotaByBillingPool !== undefined ? { quotaByBillingPool } : {}),
       ...(reservations !== undefined ? { quotaReservations: reservations } : {}),
@@ -220,52 +211,33 @@ export function buildRoleSnapshot({
 
     if (!subject) {
       const reason = `no-candidate: no candidate rows for role ${role}`;
-      return {
-        role, provider: null, model: null, eligible: false, entitlement: "UNKNOWN", reason,
-        provenance: { evidence: reason, generatedAt: generatedIso, expiresAt: null },
-      };
+      return [role, { provider: null, model: null, eligible: false, entitlement: "UNKNOWN", reason }];
     }
-    // Provenance describes the candidate the entry is about: the eligible
-    // selection when eligible, else the pin/first blocked candidate.
     const entryCandidate = eligibleCandidate ?? subject;
     const quotaGate = gate7Of(entryCandidate);
-    const quotaEntry = (() => {
-      const poolId = entryCandidate.row?.billingPool ?? entryCandidate.row?.billing_pool ?? null;
-      if (poolId && quotaByBillingPool) return poolEntryFor(quotaByBillingPool, poolId, entryCandidate.domain) ?? quotaEvidenceByDomain?.[entryCandidate.domain];
-      return quotaEvidenceByDomain?.[entryCandidate.domain];
-    })();
-    const poolId = entryCandidate.row?.billingPool ?? entryCandidate.row?.billing_pool ?? quotaEntry?.billingPoolId ?? quotaEntry?.billingPool ?? null;
-    const provenanceOut = {
-      evidence: quotaGate?.evidence ?? subject.primaryReason ?? "unknown",
-      generatedAt: generatedIso,
-      expiresAt: iso(entryExpiryMs(quotaEntry, quotaSnapshot)),
-      ...(typeof poolId === "string" && poolId ? { billingPool: poolId } : {}),
-    };
     if (!eligibleCandidate) {
-      return {
-        role, provider: null, model: null, eligible: false,
+      return [role, {
+        provider: null, model: null, eligible: false,
         entitlement: entitlementOf(quotaGate?.status),
         reason: subject.primaryReason ?? `${quotaGate?.gate ?? "quota-policy"}: ${quotaGate?.status ?? "unknown"} \u2014 ${quotaGate?.evidence ?? "unknown"}`,
-        provenance: provenanceOut,
-      };
+      }];
     }
     const route = String(eligibleCandidate.route ?? "");
     const provider = typeof eligibleCandidate.row?.provider === "string" && eligibleCandidate.row.provider
       ? eligibleCandidate.row.provider
       : route.includes("/") ? route.slice(0, route.indexOf("/")) : route;
     const effort = supportedEffortOf(eligibleCandidate.row);
-    return {
-      role,
+    return [role, {
       provider,
       model: eligibleCandidate.model,
       eligible: true,
-      entitlement: entitlementOf(gate7Of(eligibleCandidate)?.status),
       ...(effort !== undefined ? { effort } : {}),
-      provenance: provenanceOut,
-    };
+      entitlement: entitlementOf(gate7Of(eligibleCandidate)?.status),
+    }];
   });
 
-  return { schemaVersion: 1, generatedAt: generatedIso, ttlMs, roles: entries };
+  // Object map keyed by role name, insertion order = discovery order.
+  return { schemaVersion: 1, generatedAt: generatedIso, ttlMs, roles: Object.fromEntries(entries) };
 }
 
 function rowsFromInventory(inventory) {
@@ -365,6 +337,13 @@ export async function publishRoleSnapshot(deps = {}) {
     quotaFreshThisOperation ??= false;
   }
 
+  // Gate 8 (#322): reuse the registry's existing health authority
+  // (health-probe artifact via injected seams or PI_MODEL_FIT_HEALTH_SNAPSHOT
+  // file, freshness-checked there). Absent/stale evidence stays undefined
+  // so selectRoute gate 8 remains UNKNOWN fail-closed; never invented here
+  // and no probe is run by this publisher.
+  const { runtimeHealthByDomain, runtimeHealthByRoute } = deriveRuntimeHealth({ ...deps, env, now: nowMs });
+
   const snapshot = buildRoleSnapshot({
     rows: rows ?? [],
     roles,
@@ -382,6 +361,8 @@ export async function publishRoleSnapshot(deps = {}) {
     contextWindows,
     capabilitiesByRoute,
     benchmarks: deps.benchmarks,
+    ...(runtimeHealthByDomain !== undefined ? { runtimeHealthByDomain } : {}),
+    ...(runtimeHealthByRoute !== undefined ? { runtimeHealthByRoute } : {}),
     evidenceExpiresAt: deps.evidenceExpiresAt,
     generatedAt: deps.generatedAt,
     now: nowMs,
@@ -409,7 +390,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   try {
     const { snapshot, path } = await publishRoleSnapshot({ ...deps, ...(opts.outputPath ? { outputPath: opts.outputPath } : {}), ...(opts.agentDir ? { agentDir: opts.agentDir } : {}) });
     if (opts.json) process.stdout.write(`${JSON.stringify(snapshot, null, 2)}\n`);
-    else process.stdout.write(`roles snapshot: published ${path} roles=${snapshot.roles.length} eligible=${snapshot.roles.filter((r) => r.eligible).length}\n`);
+    else { const values = Object.values(snapshot.roles); process.stdout.write(`roles snapshot: published ${path} roles=${values.length} eligible=${values.filter((r) => r.eligible).length}\n`); }
     return 0;
   } catch (error) {
     process.stderr.write(`publish-role-snapshot: ${error instanceof Error ? error.message : String(error)}\n`);
