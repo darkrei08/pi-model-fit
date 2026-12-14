@@ -286,10 +286,17 @@ test("pin naming an absent route blocks instead of substituting another candidat
   assert.match(entry.reason, /claude-absent/);
 });
 
-test("empty --out= / --agent-dir= values are usage errors (exit 2)", async () => {
-  assert.equal(await main(["--out="]), 2);
-  assert.equal(await main(["--agent-dir="]), 2);
-  assert.equal(await main(["--pi-dir="]), 2);
+test("empty --out= / --agent-dir= / --pi-dir= values are usage errors (exit 2) without publishing", async () => {
+  // Isolate with a tmp agentDir (and valid deps, so a regressed guard
+  // would publish under tmp, not ~/.pi/agent) and assert no publish.
+  const dir = mkdtempSync(join(tmpdir(), "role-snapshot-"));
+  try {
+    const deps = { ...base(), agentDir: dir };
+    for (const arg of ["--out=", "--agent-dir=", "--pi-dir="]) {
+      assert.equal(await main([arg], deps), 2, arg);
+      assert.equal(existsSync(join(dir, "pi-model-fit", "snapshot.json")), false, arg);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("future generatedAt fails publish without emitting a file", async () => {
