@@ -17,6 +17,16 @@
 // PASS evidence is recorded on #212/#222; ordinary `npm test` skips cleanly
 // where no Pi install exists, while PI_MODEL_FIT_REQUIRE_RUNTIME=1 makes a
 // missing runtime a FAILURE (dedicated CI job in .github/workflows/ci.yml).
+//
+// Taxonomy note (#293): cliproxyapi 1.5.2 is behavior-identical to 1.5.1
+// for this defect - installed extensions/auto-compact.ts is byte-identical
+// (empty diff), upstream router-for-me/pi-cliproxyapi-provider#62 is still
+// open, and the 1.5.2 npm bump changed only lib.ts apply_patch mapping.
+// CP-R02 B/D + H1 proves identical behavior on 1.5.2 (nothing at 200k,
+// threshold 255616 at 260k). The defect is therefore classified
+// BEHAVIORALLY (pending === undefined at 200k), not by a version pin:
+// bumping DEFECT_PINNED_VERSION to 1.5.2 would re-break on every
+// behavior-identical release.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -240,7 +250,7 @@ async function requireController(t, rt) {
   return makeController(t, rt);
 }
 
-test("CP-R04 DEFECT-REPRO (pinned cliproxyapi 1.5.1, upstream #62): controller resolves reserve WITHOUT model -> nothing scheduled at 200k", async (t) => {
+test("CP-R04 DEFECT-REPRO (upstream #62, behavioral): controller resolves reserve WITHOUT model -> nothing scheduled at 200k", async (t) => {
   const rt = await loadRuntime(t); if (!rt) return;
   const h = await requireController(t, rt); if (!h) return;
   const version = CLIPROXY_VERSION ?? "unknown";
@@ -260,8 +270,15 @@ test("CP-R04 DEFECT-REPRO (pinned cliproxyapi 1.5.1, upstream #62): controller r
     assert.deepEqual(h.controller.pending, { modelKey: "mockprov/bigwin", contextTokens: 200000, threshold: OVERRIDE_TRIGGER });
     return;
   }
-  assert.ok(compareSemver(version, DEFECT_PINNED_VERSION) <= 0, `defect still present at cliproxyapi@${version} (> ${DEFECT_PINNED_VERSION}): regression, not the pinned 1.5.1 defect (upstream #62)`);
-  assert.equal(h.controller.pending, undefined, `DEFECT-REPRODUCED (pinned @${DEFECT_PINNED_VERSION}, upstream #62): no-model resolution uses global 16384 (trigger ${GLOBAL_TRIGGER}), so nothing is scheduled at 200k`);
+  // Behavioral classification (#293): the defect evidence is
+  // pending === undefined at 200k, at ANY known version. The pin
+  // comparison below is diagnostic only, never a pass/fail gate:
+  // 1.5.2 is behavior-identical to the pinned 1.5.1 (see header).
+  // A defined-but-wrong pending still fails this assert (negative control).
+  const pinRelation = compareSemver(version, DEFECT_PINNED_VERSION) <= 0
+    ? `<= pinned ${DEFECT_PINNED_VERSION}`
+    : `> pinned ${DEFECT_PINNED_VERSION} (later, behavior-identical per #293 proof)`;
+  assert.equal(h.controller.pending, undefined, `DEFECT-REPRODUCED (cliproxyapi@${version}, ${pinRelation}, upstream #62): no-model resolution uses global 16384 (trigger ${GLOBAL_TRIGGER}), so nothing is scheduled at 200k`);
 });
 
 test("CP-R04 CONTRACT: compaction settings resolved WITH the model -> trigger at the effective (override) reserve", async (t) => {
@@ -285,17 +302,22 @@ test("CP-R04 CONTRACT: compaction settings resolved WITH the model -> trigger at
     assert.deepEqual(h.controller.pending, { modelKey: "mockprov/bigwin", contextTokens: 200000, threshold: OVERRIDE_TRIGGER });
     return;
   }
-  if (h.controller.pending === undefined && compareSemver(version, DEFECT_PINNED_VERSION) <= 0) {
-    // Pinned-defect state: the contract is blocked upstream (#62), not
-    // redefined here and never a plain pass. t.skip makes the block
-    // explicit and counted in TAP in BOTH ordinary and mandatory modes
-    // (mandatory CI stays green via DEFECT-REPRO while pinned); the
-    // defect pin itself lives in the DEFECT-REPRO test above.
-    t.diagnostic(`CONTRACT-BLOCKED: cliproxyapi@${version} still resolves without the model (upstream #62); controller-level contract cannot pass until the fix lands — see DEFECT-REPRO test`);
-    t.skip(`CONTRACT-BLOCKED upstream #62: cliproxyapi@${version} <= ${DEFECT_PINNED_VERSION} resolves compaction settings without the model; controller-level CONTRACT cannot pass until the upstream fix lands`);
+  if (h.controller.pending === undefined) {
+    // Behavioral classification (#293): pending === undefined at 200k is
+    // the upstream #62 defect shape at ANY known version (the version is
+    // already fail-closed via assertKnownCliproxyVersion above), not only
+    // at <= the 1.5.1 pin: 1.5.2 is behavior-identical (see header). The
+    // contract is blocked upstream (#62), not redefined here and never a
+    // plain pass. t.skip makes the block explicit and counted in TAP in
+    // BOTH ordinary and mandatory modes (mandatory CI stays green via
+    // DEFECT-REPRO while the defect shape holds).
+    t.diagnostic(`CONTRACT-BLOCKED: cliproxyapi@${version} still resolves without the model (upstream #62 open); controller-level contract cannot pass until the fix lands - see DEFECT-REPRO test`);
+    t.skip(`CONTRACT-BLOCKED upstream #62 (open): cliproxyapi@${version} resolves compaction settings without the model; controller-level CONTRACT cannot pass until the upstream fix lands`);
     return;
   }
-  assert.fail(`controller neither conforms (threshold ${OVERRIDE_TRIGGER} at 200k) nor matches the pinned @${DEFECT_PINNED_VERSION} defect; pending=${JSON.stringify(h.controller.pending)} version=${version}`);
+  // Negative control retained: every other non-conforming shape (e.g.
+  // pending defined with a wrong threshold) still fails here.
+  assert.fail(`controller neither conforms (threshold ${OVERRIDE_TRIGGER} at 200k) nor matches the #62 defect shape (pending === undefined); pending=${JSON.stringify(h.controller.pending)} version=${version}`);
 });
 
 test("CP-R02 B/D + CP-R04 H1: synthetic overflow + WS reset, with independent per-event callback counts", async (t) => {
