@@ -14,6 +14,47 @@ const latestDir = (root, prefix) => {
   return names.at(-1) ?? null;
 };
 
+// Weekly delta (#297 stage, rendered #300): newest references/weekly-delta/*.json
+// by generatedAt, filename date as tiebreak. Supports both artifact shapes:
+// the weekly-refresh wrapper ({generatedAt, researchNeeded, degraded, delta:{summary}})
+// and a bare weekly-delta compare ({generatedAt, summary, changes}). Only ids,
+// reasons, class counts and degraded strings already in the artifact are
+// exposed; absent or unparseable artifacts degrade to null (section omitted).
+function loadWeeklyDelta(root) {
+  const deltaRoot = join(root, "references", "weekly-delta");
+  if (!existsSync(deltaRoot)) return null;
+  const candidates = [];
+  for (const name of readdirSync(deltaRoot).filter((entry) => entry.endsWith(".json")).sort()) {
+    let doc;
+    try { doc = readJson(join(deltaRoot, name)); } catch { continue; }
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) continue;
+    const generatedMs = Date.parse(doc.generatedAt ?? "");
+    candidates.push({ name, doc, key: Number.isFinite(generatedMs) ? generatedMs : -1 });
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.key - b.key || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const { name, doc } = candidates.at(-1);
+  const summary = doc.delta?.summary ?? doc.summary ?? null;
+  const deltaClassCounts = {};
+  if (summary && typeof summary === "object" && !Array.isArray(summary)) {
+    for (const [cls, count] of Object.entries(summary)) if (typeof count === "number") deltaClassCounts[cls] = count;
+  } else {
+    for (const change of Array.isArray(doc.delta?.changes) ? doc.delta.changes : Array.isArray(doc.changes) ? doc.changes : []) {
+      if (typeof change?.class === "string") deltaClassCounts[change.class] = (deltaClassCounts[change.class] ?? 0) + 1;
+    }
+  }
+  return {
+    file: name,
+    date: typeof doc.generatedAt === "string" && doc.generatedAt ? doc.generatedAt.slice(0, 10) : name.replace(/\.json$/, ""),
+    generatedAt: typeof doc.generatedAt === "string" ? doc.generatedAt : null,
+    researchNeeded: (Array.isArray(doc.researchNeeded) ? doc.researchNeeded : [])
+      .filter((entry) => entry && typeof entry === "object" && entry.id != null)
+      .map((entry) => ({ id: String(entry.id), reason: String(entry.reason ?? "unknown") })),
+    deltaClassCounts,
+    degraded: (Array.isArray(doc.degraded) ? doc.degraded : []).filter((entry) => typeof entry === "string"),
+  };
+}
+
 export function loadEvidence(root) {
   const gatewayRoot = join(root, "references", "gateway-sync");
   const gatewayDate = latestDir(gatewayRoot, "2");
@@ -112,7 +153,10 @@ export function loadEvidence(root) {
   const sourceIndexPath = join(root, "references", "source-index.json");
   const sourceIndex = existsSync(sourceIndexPath) ? readJson(sourceIndexPath) : null;
 
+  const weeklyDelta = loadWeeklyDelta(root);
+
   return {
+    weeklyDelta,
     routes,
     gatewayDate,
     overlayDate,

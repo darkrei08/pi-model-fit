@@ -261,7 +261,7 @@ const modelLines = (label, row) => [
   ...["provider", "model", "context", "maxOut", "thinking", "images"].map((k) => `  ${k}: ${row[k] ?? "UNKNOWN"}`),
 ];
 
-export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage"];
+export const STATUS_VIEWS = ["quota", "routes", "candidates", "usage", "matrix"];
 
 // Shared quota snapshot (wave-3 C): one TTL/single-flight/deadline-bounded
 // acquisition path for status, fit select and fit explain. deps seams:
@@ -278,13 +278,26 @@ async function resolveSharedQuota(deps, { refresh } = {}) {
   return getSnap(extra);
 }
 
-async function spawnStatusDelegateJson(deps, writeErr, script, view) {
-  const { doc, code, error } = spawnDelegateJson(deps, script, ["--json"]);
+async function spawnStatusDelegateJson(deps, writeErr, script, view, delegateArgs = ["--json"]) {
+  const { doc, code, error } = spawnDelegateJson(deps, script, delegateArgs);
   if (!doc) {
     writeErr(`model-fit status: --view ${view} delegate ${script} failed (${String(error?.message ?? error).split("\n", 1)[0]})\n`);
     return { code: typeof code === "number" ? code : 1 };
   }
   return { doc };
+}
+
+async function spawnStatusDelegateText(deps, writeErr, script, view, delegateArgs) {
+  const execImpl = deps.execImpl ?? defaultExecFileSync;
+  let stdout;
+  try {
+    const spawned = execImpl(process.execPath, [join(SCRIPTS_DIR, script), ...delegateArgs], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    stdout = typeof spawned === "string" ? spawned : spawned?.stdout ?? spawned?.output?.[1];
+  } catch (error) {
+    writeErr(`model-fit status: --view ${view} delegate ${script} failed (${String(error?.message ?? error).split("\n", 1)[0]})\n`);
+    return { code: typeof error?.status === "number" ? error.status : 1 };
+  }
+  return { text: String(stdout ?? "") };
 }
 
 async function composeStatus({ args, json, deps, writeOut, writeErr }) {
@@ -360,6 +373,22 @@ async function composeStatus({ args, json, deps, writeOut, writeErr }) {
       else {
         writeOut(`status candidates: rows=${rows.length} capturedAt=${doc.capturedAt ?? "unknown"} lifecycle=${JSON.stringify(lifecycleCounts(lifecycle))}\n`);
         for (const r of rows.slice(0, 21)) writeOut(`  ${r.role ?? "unknown"} route=${r.route ?? "unknown"} effort=${r.effort ?? "unknown"} domain=${r.domain ?? "unknown"} plan=${r.plan ?? "unknown"} lifecycle=${r.lifecycle}\n`);
+      }
+      return 0;
+    }
+    if (view === "matrix") {
+      // #300: delegate matrix.mjs with views enabled. JSON passes the
+      // --views --json document through untouched (additive top-level
+      // views); text passes the delegated three-section render unchanged
+      // (width contract stays inside matrix.mjs).
+      if (json) {
+        const { doc, code } = await spawnStatusDelegateJson(deps, writeErr, "matrix.mjs", view, ["--views", "--json"]);
+        if (!doc) return code;
+        writeOut(`${JSON.stringify(doc, null, 2)}\n`);
+      } else {
+        const { text, code } = await spawnStatusDelegateText(deps, writeErr, "matrix.mjs", view, ["--views"]);
+        if (code !== undefined) return code;
+        writeOut(text);
       }
       return 0;
     }

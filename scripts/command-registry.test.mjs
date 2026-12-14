@@ -271,6 +271,49 @@ test("status --view quota/routes/candidates/usage compose over existing delegate
   assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...noSnapshot.deps, getSnapshot: fakeSnapshot } }), 0);
 });
 
+test("status --view matrix delegates to matrix.mjs --views (JSON passthrough, text unchanged, failure propagates)", async () => {
+  const matrixDoc = {
+    evidence: "e",
+    capturedAt: "2026-12-11",
+    speedCapturedAt: null,
+    rows: [{ role: "developer", route: "cliproxyapi/gpt-x" }],
+    views: {
+      taskClass: "Standard",
+      intent: "routine",
+      actual: [{ role: "developer", route: "cliproxyapi/gpt-x", view: "actual" }],
+      proposal: [{ role: "developer", selectedRoute: "cliproxyapi/gpt-x" }],
+      eligible: [{ role: "developer", route: "cliproxyapi/gpt-x", capacity: { category: "NOT_ESTIMABLE" } }],
+    },
+  };
+  const matrixText = "Actual (task class: Standard, intent: routine)\n  developer cliproxyapi/gpt-x\nProposal\n  developer cliproxyapi/gpt-x\nEligible\n  developer cliproxyapi/gpt-x\n";
+  const calls = [];
+  const execImpl = (_file, argv) => {
+    calls.push([...argv]);
+    assert.equal(argv[0].split("/").at(-1), "matrix.mjs");
+    return { stdout: argv.includes("--json") ? JSON.stringify(matrixDoc) : matrixText };
+  };
+  // JSON: spawn args carry --views --json and the document passes through untouched (additive top-level views).
+  const jc = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "matrix"], json: true, deps: { ...jc.deps, execImpl } }), 0);
+  assert.deepEqual(calls.at(-1).slice(1), ["--views", "--json"]);
+  assert.deepEqual(JSON.parse(jc.out.join("")), matrixDoc);
+  assert.equal(JSON.parse(jc.out.join("")).views.actual.length, 1);
+  // Text: spawn args carry --views only and delegated text (three sections) is written unchanged.
+  const tc = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "matrix"], deps: { ...tc.deps, execImpl } }), 0);
+  assert.deepEqual(calls.at(-1).slice(1), ["--views"]);
+  assert.equal(tc.out.join(""), matrixText);
+  // Delegate failure propagates its exit code with the sibling error shape.
+  const failing = () => { const e = new Error("boom"); e.status = 3; throw e; };
+  const dc = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "matrix"], json: true, deps: { ...dc.deps, execImpl: failing } }), 3);
+  assert.match(dc.err.join(""), /model-fit status: --view matrix delegate matrix\.mjs failed \(boom\)/);
+  assert.equal(dc.out.join(""), "");
+  const dt = collector();
+  assert.equal(await runCommand({ command: byName("status"), args: ["--view", "matrix"], deps: { ...dt.deps, execImpl: failing } }), 3);
+  assert.match(dt.err.join(""), /delegate matrix\.mjs failed/);
+});
+
 test("status composes inventory counts and the preflight summary", async () => {
   const c = collector();
   assert.equal(await runCommand({ command: byName("status"), args: [], json: true, deps: { ...c.deps, getSnapshot: fakeSnapshot } }), 0);

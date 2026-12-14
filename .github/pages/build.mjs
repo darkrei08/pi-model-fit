@@ -112,6 +112,8 @@ ${flashCard(data)}
 
 ${observedSection(data)}
 
+${weeklyDeltaSection(data)}
+
 <h2>Where the data comes from</h2>
 <ul>
   <li>Gateway catalog: <code>references/gateway-sync/${escapeHtml(data.gatewayDate)}/catalog.json</code></li>
@@ -372,6 +374,27 @@ ${independentSection(data)}
 <p class="note">Recorded at <code>${escapeHtml(community?.url ?? "")}</code> on ${escapeHtml(community?.accessedAt ?? "")}. Five of the ten names have no route in the local catalog, so the table shows what the local gateway cannot reach, not what it refuses to run.</p>
 `,
   });
+}
+
+function weeklyDeltaSection(data) {
+  const delta = data.weeklyDelta;
+  if (!delta) return "";
+  const classRows = Object.entries(delta.deltaClassCounts).map(([cls, count]) => `<tr><td class="mono">${escapeHtml(cls)}</td><td class="num">${count}</td></tr>`).join("\n");
+  const researchRows = delta.researchNeeded.map((entry) => `<tr><td class="mono">${escapeHtml(entry.id)}</td><td>${escapeHtml(entry.reason)}</td></tr>`).join("\n");
+  const degraded = delta.degraded.length ? `<p class="note">Degraded (${delta.degraded.length}):</p>\n<ul>${delta.degraded.map((entry) => `<li>${escapeHtml(entry)}</li>`).join("")}</ul>` : "";
+  return `<h2>Weekly changes</h2>
+<p class="section-note">Latest weekly evidence delta on ${escapeHtml(delta.date)}: ${delta.researchNeeded.length} items need research. Only ids, reasons, change classes and counts recorded in the artifact are shown.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Change class</th><th class="num">Count</th></tr></thead>
+<tbody>${classRows || '<tr><td colspan="2" class="empty">No change classes recorded.</td></tr>'}</tbody>
+</table></div>
+<h3>Research needed (${delta.researchNeeded.length})</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Id</th><th>Reason</th></tr></thead>
+<tbody>${researchRows || '<tr><td colspan="2" class="empty">None.</td></tr>'}</tbody>
+</table></div>
+${degraded}
+<p class="note"><b>Source</b> <code>references/weekly-delta/${escapeHtml(delta.file)}</code>.</p>`;
 }
 
 function observedSection(data) {
