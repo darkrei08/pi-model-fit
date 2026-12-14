@@ -191,6 +191,23 @@ test("RC-01 seam: buildViewsContext wires provenance+quota into eligible (empty 
   assert.deepEqual(blind.eligible, []);
 });
 
+test("#318 buildViewsContext forwards quotaReservations: over-ceiling blocks eligible, under-ceiling preserves it", async () => {
+  const rows = [row()];
+  const base = {
+    getSnapshot: async () => ({ provenance: { fresh: true }, inventory: { modelsMetadata: {} } }),
+    resolveSharedQuota: async () => ({ evidence: { testdom: { remaining: 10, windows: [{ key: "5h", remainingPercent: 50 }], fresh: true } }, byBillingPool: {}, stale: false }),
+  };
+  const overCtx = await buildViewsContext({ ...base, quotaReservations: { heldPct: 95, activeAgents: 1 } });
+  assert.deepEqual(overCtx.quotaReservations, { heldPct: 95, activeAgents: 1 });
+  const over = buildMatrixViews(rows, { ...overCtx, allowances: passingCtx().allowances });
+  assert.deepEqual(over.eligible, []);
+  const underCtx = await buildViewsContext({ ...base, quotaReservations: { heldPct: 5, activeAgents: 1 } });
+  const under = buildMatrixViews(rows, { ...underCtx, allowances: passingCtx().allowances });
+  assert.deepEqual(under.eligible.map((e) => e.route), ["testdom/strong-model"]);
+  const absentCtx = await buildViewsContext(base);
+  assert.equal("quotaReservations" in absentCtx, false);
+});
+
 test("buildViewsContext degrades to empty maps with a note on resolution failure", async () => {
   const ctx = await buildViewsContext({
     getSnapshot: async () => { throw new Error("snapshot boom"); },

@@ -202,6 +202,10 @@ export async function buildViewsContext(deps = {}) {
     quotaFreshThisOperation,
   };
   if (quotaByBillingPool !== undefined) ctx.quotaByBillingPool = quotaByBillingPool;
+  // #318 RC-01: forward caller-supplied reservation constraints (e.g. Keeper
+  // leases #264/#265) exactly like fit select/explain; undefined = no
+  // constraint supplied, so the 80% ceiling is skipped by quotaVerdict.
+  if (deps.quotaReservations !== undefined) ctx.quotaReservations = deps.quotaReservations;
   if (notes.length) ctx.viewsContextNote = notes.join("; ");
   return ctx;
 }
