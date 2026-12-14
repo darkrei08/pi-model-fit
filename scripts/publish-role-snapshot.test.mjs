@@ -4,7 +4,7 @@ import test from "node:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRoleSnapshot, publishRoleSnapshot } from "./publish-role-snapshot.mjs";
+import { buildRoleSnapshot, main, publishRoleSnapshot } from "./publish-role-snapshot.mjs";
 
 const GENERATED_AT = "2026-12-10T00:00:00.000Z";
 const NOW = Date.parse(GENERATED_AT);
@@ -238,6 +238,58 @@ test("stale acquired snapshot in publish yields UNKNOWN, never PASS", async () =
     assert.equal(snapshot.roles.developer.eligible, false);
     assert.equal(snapshot.roles.developer.entitlement, "UNKNOWN");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("stale refresh-failure evidence (acquiredAt and window resets in the past) publishes UNKNOWN with the TTL cap", async () => {
+  // Shape from quota-remaining refresh failure: markEntriesStale keeps the
+  // old acquiredAt, stamps stale:true/staleAt, forces entry freshness flags
+  // false, and returns fromCache + refreshError (lib/quota-remaining.mjs).
+  const staleAcquiredAt = new Date(NOW - 10 * 60_000).toISOString();
+  const staleSnapshot = {
+    evidence: {
+      anthropic: {
+        remaining: 50,
+        windows: [{ key: "5h", unit: "percent", limit: 100, remainingPercent: 50, resetAt: new Date(NOW - 60_000).toISOString(), exhausted: false }],
+        stale: true, acquiredInThisOperation: false, reusableForRouting: false, fresh: false,
+      },
+    },
+    byCredential: {}, byBillingPool: {}, sources: {},
+    acquiredAt: staleAcquiredAt,
+    stale: true, staleAt: GENERATED_AT, fromCache: true, refreshError: "quota snapshot deadline exceeded",
+  };
+  const dir = mkdtempSync(join(tmpdir(), "role-snapshot-"));
+  try {
+    const { snapshot, path } = await publishRoleSnapshot({
+      agentDir: dir, pins: {}, rows: [row()], roles: ["developer"], provenance: FRESH_LISTING,
+      generatedAt: GENERATED_AT, now: NOW,
+      getQuotaEvidenceSnapshot: async () => staleSnapshot,
+    });
+    assert.equal(existsSync(path), true);
+    assert.equal(snapshot.ttlMs, 5 * 60_000);
+    const entry = snapshot.roles.developer;
+    assert.equal(entry.eligible, false);
+    assert.equal(entry.provider, null);
+    assert.equal(entry.model, null);
+    assert.equal(entry.entitlement, "UNKNOWN");
+    assert.match(entry.reason, /^quota-policy: unknown/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("pin naming an absent route blocks instead of substituting another candidate", () => {
+  const snap = buildRoleSnapshot(base({ pins: { developer: "anthropic/claude-absent" } }));
+  const entry = onlyRole(snap);
+  assert.equal(entry.eligible, false);
+  assert.equal(entry.provider, null);
+  assert.equal(entry.model, null);
+  assert.equal(entry.entitlement, "UNKNOWN");
+  assert.match(entry.reason, /pin.*(absent|not found)/i);
+  assert.match(entry.reason, /claude-absent/);
+});
+
+test("empty --out= / --agent-dir= values are usage errors (exit 2)", async () => {
+  assert.equal(await main(["--out="]), 2);
+  assert.equal(await main(["--agent-dir="]), 2);
+  assert.equal(await main(["--pi-dir="]), 2);
 });
 
 test("future generatedAt fails publish without emitting a file", async () => {

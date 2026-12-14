@@ -167,12 +167,16 @@ export function buildRoleSnapshot({
   if (generatedMs > nowMs) throw new Error(`future generatedAt rejected: ${iso(generatedMs)} is after now ${iso(nowMs)}`);
   const expiries = collectExpiries({ quotaEvidenceByDomain, quotaByBillingPool, quotaSnapshot, provenance, evidenceExpiresAt });
   let ttlMs = QUOTA_SNAPSHOT_TTL_MS;
-  if (expiries.length) {
-    const minExpiry = Math.min(...expiries);
-    if (minExpiry <= generatedMs) throw new Error(`invalid evidence expiry: ${iso(minExpiry)} is not after generatedAt ${iso(generatedMs)}`);
+  // Past expiries from stale-marked evidence (old acquiredAt + TTL, passed
+  // window resets: quota-remaining refresh-failure shape) must not abort
+  // the publish: gate 7 surfaces them as UNKNOWN. Malformed expiries still
+  // throw in collectExpiries. With no future expiry, ttlMs keeps the
+  // positive cap instead of 0.
+  const futureExpiries = expiries.filter((ms) => ms > generatedMs);
+  if (futureExpiries.length) {
     // Effective quota evidence also expires at the shared snapshot TTL, so
     // an explicit later expiry caps at it, never replaces it.
-    ttlMs = Math.min(minExpiry, generatedMs + QUOTA_SNAPSHOT_TTL_MS) - generatedMs;
+    ttlMs = Math.min(Math.min(...futureExpiries), generatedMs + QUOTA_SNAPSHOT_TTL_MS) - generatedMs;
   }
   const reservations = deriveQuotaReservations({ quotaReservations, leases, heldPctFromLeases: heldVerdict }, nowMs);
   const names = boundRoleNames({ roles, rows, pins });
@@ -201,6 +205,12 @@ export function buildRoleSnapshot({
     const gate7Of = (c) => c?.gates?.find((g) => g.gate === "quota-policy");
     const pinRoute = typeof pins?.[role] === "string" ? pins[role] : pins?.[role]?.route ?? pins?.[role]?.model ?? null;
     const pinCandidate = pinRoute != null ? candidates.find((c) => String(c.route) === String(pinRoute)) ?? null : null;
+    // Diverges from selectRoute (absent pin => pinNotice, selection proceeds
+    // from rows): a publisher must never silently substitute another route
+    // for a named pin, so an absent pin blocks with a typed negative entry.
+    if (pinRoute != null && !pinCandidate) {
+      return [role, { provider: null, model: null, eligible: false, entitlement: "UNKNOWN", reason: `pin-route-absent: pin route ${String(pinRoute)} not found among candidates for role ${role}` }];
+    }
     // A pin never authorizes: eligible only when the pin candidate itself
     // passes every mandatory gate (gate 7 included).
     const subject = pinCandidate ?? candidates[0] ?? null;
@@ -382,9 +392,12 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       const value = argv[++i];
       if (!value) { process.stderr.write(`publish-role-snapshot: ${arg} requires a value\n`); return 2; }
       if (arg === "--out") opts.outputPath = value; else opts.agentDir = value;
-    } else if (arg.startsWith("--out=")) opts.outputPath = arg.slice("--out=".length);
-    else if (arg.startsWith("--agent-dir=")) opts.agentDir = arg.slice("--agent-dir=".length);
-    else if (arg.startsWith("--pi-dir=")) opts.agentDir = arg.slice("--pi-dir=".length);
+    } else if (arg.startsWith("--out=") || arg.startsWith("--agent-dir=") || arg.startsWith("--pi-dir=")) {
+      const name = arg.slice(0, arg.indexOf("="));
+      const value = arg.slice(name.length + 1);
+      if (!value) { process.stderr.write(`publish-role-snapshot: ${name} requires a value\n`); return 2; }
+      if (name === "--out") opts.outputPath = value; else opts.agentDir = value;
+    }
     else { process.stderr.write(`publish-role-snapshot: unknown argument: ${arg}\n`); return 2; }
   }
   try {
