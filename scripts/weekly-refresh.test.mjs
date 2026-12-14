@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import {
   ISSUE_LABEL,
   ISSUE_TITLE,
@@ -12,11 +13,13 @@ import {
   adaptSnapshot,
   appendOutcomeSection,
   assessSourceFreshness,
+  buildShadowRecommendation,
   buildWeeklyDelta,
   classifyOutcome,
   deriveResearchNeeded,
   errorHeadOf,
   evaluateQuotaMove,
+  fetchSourceContent,
   formatOutcomeSection,
   parseOutcomeEnv,
   probeSourceUrls,
@@ -394,8 +397,13 @@ test("buildWeeklyDelta degrades when the previous git snapshot cannot be read", 
   assert.equal(artifact.delta.previousUnavailable, true);
   assert.ok(artifact.degraded.length >= 2, "both previous reads degraded visibly");
   assert.ok(artifact.degraded.some((line) => /previous allowances/.test(line)));
+  // Adjusted for RC-03: shadow is a genuine recommendations array, not a rows-count note.
   assert.equal(artifact.shadow.rows, 2);
-  assert.equal(artifact.shadow.note, "shadow-routing lib not wired: signature mismatch");
+  assert.equal(artifact.shadow.applied, false);
+  assert.ok(Array.isArray(artifact.shadow.recommendations));
+  assert.equal(artifact.shadow.recommendations.length, 1);
+  assert.equal(artifact.shadow.recommendations[0].applied, false);
+  assert.doesNotMatch(String(artifact.shadow.note ?? ""), /not wired/);
   assert.equal(artifact.generatedAt, "2026-12-14T00:00:00.000Z");
 });
 
@@ -431,4 +439,198 @@ test("report.mjs accepts the outcome via env instead of a forked generator", () 
   assert.match(reportSource, /formatOutcomeSection\(weeklyRefreshOutcome\)/);
   const refreshSource = readFileSync(join(import.meta.dirname, "weekly-refresh.mjs"), "utf8");
   assert.match(refreshSource, /isEntrypoint\(import\.meta\.url\)/);
+});
+
+// --- RC-03 shadow adapter ---------------------------------------------------
+const FRESH_PROVENANCE = { reusableForRouting: true, state: "fresh" };
+const shadowRow = (over = {}) => ({
+  role: "developer", route: "p/aaa", effort: "high", domain: "d-a", billingPool: "pool-a",
+  plan: "UNKNOWN", price: "$0.15/$0.60", tps: 999, ttft: 10, coding: 50, tb4: "10%",
+  floor: "n/a", flags: "", health: "ok", ...over,
+});
+const shadowQuota = () => ({
+  "d-a": { remaining: 100, unit: "percent", billingPool: "pool-a", acquiredInThisOperation: true, windows: [{ key: "weekly", unit: "percent" }] },
+  "d-b": { remaining: 900, unit: "percent", billingPool: "pool-b", acquiredInThisOperation: true, windows: [{ key: "weekly", unit: "percent" }] },
+});
+
+test("RC-03 adapter: ttft drives latency, tps stays separate throughput, proxy labels honest", () => {
+  const out = buildShadowRecommendation({
+    matrixRows: [
+      shadowRow({ route: "p/aaa", domain: "d-a", billingPool: "pool-a", tps: 999, ttft: 10, coding: 50, tb4: "10%" }),
+      shadowRow({ route: "p/bbb", domain: "d-b", billingPool: "pool-b", tps: 10, ttft: 0.5, coding: 50, tb4: "10%" }),
+    ],
+    quotaByDomain: shadowQuota(),
+    taskFamilyByRole: { developer: "routine" },
+  }, { provenance: FRESH_PROVENANCE });
+  assert.equal(out.applied, false);
+  assert.equal(out.recommendations.length, 1);
+  const rec = out.recommendations[0];
+  assert.equal(rec.role, "developer");
+  assert.equal(rec.taskFamily, "routine");
+  // routine ranks latency first: low ttft (p/bbb) wins despite far lower tps.
+  assert.equal(rec.shadowRecommendation, "p/bbb");
+  assert.equal(rec.eligible, true);
+  assert.equal(rec.applied, false);
+  const aaa = rec.candidates.find((c) => c.route === "p/aaa");
+  const bbb = rec.candidates.find((c) => c.route === "p/bbb");
+  assert.equal(aaa.axes.latency.source, "ttft");
+  assert.equal(aaa.axes.latency.value, 10);
+  assert.equal(aaa.axes.throughput.source, "tps");
+  assert.equal(aaa.axes.throughput.value, 999);
+  assert.equal(bbb.axes.latency.value, 0.5);
+  assert.equal(aaa.axes.quality.label, "coding-score-proxy");
+  assert.equal(aaa.axes.quality.source, "coding");
+  assert.equal(aaa.axes.reliability.kind, "proxy-benchmark");
+  assert.notEqual(aaa.axes.reliability.kind, "measured-operational");
+  assert.equal(aaa.axes.quotaPreservation.status, "known");
+  assert.equal(bbb.axes.quotaPreservation.value, 900);
+});
+
+test("RC-03 adapter: quota pool mismatch -> quotaPreservation unknown with reason", () => {
+  const quota = shadowQuota();
+  quota["d-b"] = { remaining: 900, unit: "percent", billingPool: "pool-OTHER", acquiredInThisOperation: true };
+  const out = buildShadowRecommendation({
+    matrixRows: [shadowRow({ route: "p/bbb", domain: "d-b", billingPool: "pool-b" })],
+    quotaByDomain: quota,
+    taskFamilyByRole: { developer: "coding" },
+  }, { provenance: FRESH_PROVENANCE });
+  const cand = out.recommendations[0].candidates.find((c) => c.route === "p/bbb");
+  assert.equal(cand.axes.quotaPreservation.status, "unknown");
+  assert.equal(cand.axes.quotaPreservation.value, null);
+  assert.match(cand.axes.quotaPreservation.reason, /pool/);
+});
+
+test("RC-03 adapter: contradictory fail gate on shadow pick -> eligible=false", () => {
+  const rowA = shadowRow({ route: "p/aaa", domain: "d-a", billingPool: "pool-a" });
+  const selection = {
+    status: "selected", selected: rowA, eligible: [],
+    candidates: [{
+      route: "p/aaa", domain: "d-a", billingDomain: "d-a", passes: true, row: rowA,
+      gates: [{ gate: "quota-policy", status: "fail", evidence: "contradictory failure" }],
+    }],
+  };
+  const out = buildShadowRecommendation({
+    selectorResultsByRole: { developer: selection },
+    quotaByDomain: shadowQuota(),
+    taskFamilyByRole: { developer: "coding" },
+  }, {});
+  const rec = out.recommendations[0];
+  assert.equal(rec.applied, false);
+  assert.equal(rec.eligible, false);
+  assert.match(rec.reason, /contradictory|fail gate/i);
+});
+
+test("RC-03 adapter: missing axes stay unknown, applied always false", () => {
+  const out = buildShadowRecommendation({
+    matrixRows: [shadowRow({ route: "p/aaa", tps: "—", ttft: "—", coding: "—", tb4: "—" })],
+    quotaByDomain: {},
+    taskFamilyByRole: { developer: "coding" },
+  }, { provenance: FRESH_PROVENANCE });
+  const rec = out.recommendations[0];
+  assert.equal(rec.applied, false);
+  const cand = rec.candidates[0];
+  assert.equal(cand.axes.quality.status, "unknown");
+  assert.equal(cand.axes.latency.status, "unknown");
+  assert.equal(cand.axes.throughput.status, "unknown");
+  assert.equal(cand.axes.reliability.status, "unknown");
+  assert.equal(cand.axes.quotaPreservation.status, "unknown");
+});
+
+// --- RC-04 research execution ----------------------------------------------
+const fakeResponse = ({ status = 200, body = "", contentLength = null } = {}) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  headers: { get: (name) => (String(name).toLowerCase() === "content-length" ? contentLength : null) },
+  text: async () => body,
+});
+
+test("RC-04 fetchSourceContent: 200 -> deterministic sha256, title only, registry untouched", async () => {
+  const registry = {
+    sources: [
+      { id: "ok", url: "https://example.test/ok", verification: { checkedAt: "2026-01-01", status: "verified" } },
+      { id: "gone", url: "https://example.test/gone", verification: { checkedAt: "2026-01-01" } },
+      { id: "down", url: "https://example.test/down", verification: { checkedAt: "2026-01-01" } },
+      { id: "big", url: "https://example.test/big", verification: { checkedAt: "2026-01-01" } },
+    ],
+  };
+  const before = JSON.stringify(registry);
+  const body = "<html><head><title>  Hello &amp;   World </title></head><body>claims</body></html>";
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/ok")) return fakeResponse({ body });
+    if (url.endsWith("/gone")) return fakeResponse({ status: 404, body: "nope" });
+    if (url.endsWith("/big")) return fakeResponse({ body: "x".repeat(50), contentLength: "999999" });
+    throw new Error("socket hang up");
+  };
+  const out = await fetchSourceContent(registry, fetchImpl, { maxBytes: 1000, timeoutMs: 1000 });
+  const byId = Object.fromEntries(out.map((r) => [r.id, r]));
+  assert.equal(byId.ok.retrieval, "retrieved");
+  assert.equal(byId.ok.reachability, 200);
+  assert.equal(byId.ok.sha256, createHash("sha256").update(body).digest("hex"));
+  assert.equal(byId.ok.bytes, Buffer.byteLength(body));
+  assert.equal(byId.ok.extractedTitle, "Hello & World");
+  assert.equal(byId.ok.nextAction, "agent-research-required");
+  assert.equal(byId.gone.retrieval, "unavailable");
+  assert.equal(byId.gone.reachability, 404);
+  assert.equal(byId.gone.sha256, null);
+  assert.equal(byId.gone.nextAction, "operator-source-check");
+  assert.equal(byId.down.retrieval, "unavailable");
+  assert.equal(byId.down.reachability, null);
+  assert.equal(byId.big.retrieval, "too-large");
+  assert.equal(JSON.stringify(registry), before, "HTTP 200 must NOT refresh semantic checkedAt / mutate registry");
+});
+
+test("RC-04 fetchSourceContent: oversize body without content-length -> too-large", async () => {
+  const out = await fetchSourceContent(
+    [{ id: "big", url: "https://example.test/big" }],
+    async () => fakeResponse({ body: "x".repeat(50) }),
+    { maxBytes: 10, timeoutMs: 1000 },
+  );
+  assert.equal(out[0].retrieval, "too-large");
+  assert.equal(out[0].sha256, null);
+});
+
+test("RC-04 enrichment: researchNeeded gains reachability/retrieval/contentHash/nextAction", async () => {
+  const body = "<title>T</title>body";
+  const exec = await fetchSourceContent(
+    [{ id: "s1", url: "https://example.test/s1" }, { id: "s2", url: "https://example.test/s2" }],
+    async (url) => (url.endsWith("s1") ? fakeResponse({ body }) : fakeResponse({ status: 500, body: "err" })),
+    { maxBytes: 1000, timeoutMs: 1000 },
+  );
+  const needed = deriveResearchNeeded({
+    freshness: { s1: { status: "stale" }, s2: { status: "stale" } },
+    probes: {},
+    delta: null,
+    researchExecutions: exec,
+  });
+  const byId = Object.fromEntries(needed.map((e) => [e.id, e]));
+  assert.equal(byId.s1.reachability, 200);
+  assert.equal(byId.s1.retrieval, "retrieved");
+  assert.equal(byId.s1.contentHash, createHash("sha256").update(body).digest("hex"));
+  assert.equal(byId.s1.nextAction, "agent-research-required");
+  assert.equal(byId.s2.retrieval, "unavailable");
+  assert.equal(byId.s2.contentHash, null);
+  assert.equal(byId.s2.nextAction, "operator-source-check");
+});
+
+test("RC-04 buildWeeklyDelta: researchExecution semantics, checkedAt never refreshed", () => {
+  const sourceIndex = { sources: [{ id: "src-a", url: "https://example.test/a", verification: { status: "verified", checkedAt: "2026-01-01" } }] };
+  const before = JSON.stringify(sourceIndex);
+  const hash = "ab".repeat(32);
+  const artifact = buildWeeklyDelta({
+    gitShow: () => { throw new Error("no HEAD"); },
+    currentAllowances: { domains: {} },
+    currentSources: sourceIndex,
+    freshness: { "src-a": { status: "stale" } },
+    probes: {},
+    researchExecutions: [{ id: "src-a", reachability: 200, retrieval: "retrieved", sha256: hash, bytes: 42, extractedTitle: "T", nextAction: "agent-research-required" }],
+    now: new Date("2026-12-14T00:00:00.000Z"),
+    runMatrix: () => JSON.stringify({ rows: [] }),
+  });
+  assert.equal(artifact.researchExecution.executed, true);
+  assert.equal(artifact.researchExecution.semanticVerification, "pending-agent-or-operator");
+  assert.match(artifact.researchExecution.note, /HTTP 200 does not refresh semantic checkedAt/);
+  const item = artifact.researchNeeded.find((e) => e.id === "src-a");
+  assert.equal(item.contentHash, hash);
+  assert.equal(item.nextAction, "agent-research-required");
+  assert.equal(JSON.stringify(sourceIndex), before);
 });
