@@ -297,7 +297,9 @@ test("registry: fit explain spawns matrix --json once, parses it, emits one JSON
     deps: { ...c.deps, ...registryDeps(fake.execImpl) },
   });
   assert.equal(code, 0);
-  assert.equal(fake.calls.length, 1);
+  // MI-R03: explain also spawns quota.mjs once (best-effort billing boundaries).
+  assert.equal(fake.calls.filter((x) => String(x.args[0]).endsWith("matrix.mjs")).length, 1);
+  assert.equal(fake.calls.filter((x) => String(x.args[0]).endsWith("quota.mjs")).length, 1);
   assert.ok(fake.calls[0].args[0].endsWith("matrix.mjs"));
   assert.ok(fake.calls[0].args.includes("--json"));
   const parsed = JSON.parse(c.out.join(""));
