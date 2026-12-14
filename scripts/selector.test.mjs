@@ -249,6 +249,16 @@ test("lifecycle gate: retired cheapest/fastest row is excluded, same row announc
   assert.match(gateOf(announced, "lifecycle").evidence, /announced deprecation: deprecated/);
 });
 
+test("pin on an announced-but-not-retired row is selected by pin: lifecycle passes with announced evidence", () => {
+  const announced = row({ lifecycle: "deprecated effective 2099-01-01" });
+  const r = selectRoute(base({ rows: [announced], role: "developer", pins: { developer: announced.route } }));
+  assert.equal(r.status, "pinned");
+  assert.equal(r.selectedByPin, true);
+  assert.equal(r.selected.route, announced.route);
+  assert.equal(gateOf(r, "lifecycle").status, "pass");
+  assert.match(gateOf(r, "lifecycle").evidence, /announced deprecation: deprecated effective 2099-01-01/);
+});
+
 test("pin on a retired row is rejected at the lifecycle gate and selection falls through to eligible rows", () => {
   const retired = row({ route: "p/retired", domain: "p", lifecycle: "retired" });
   const current = row({ route: "p/current", domain: "p" });
