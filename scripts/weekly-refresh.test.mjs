@@ -8,12 +8,18 @@ import {
   ISSUE_LABEL,
   ISSUE_TITLE,
   QUOTA_MOVE_ENV,
+  SOURCE_MAX_AGE_ENV,
+  adaptSnapshot,
   appendOutcomeSection,
+  assessSourceFreshness,
+  buildWeeklyDelta,
   classifyOutcome,
+  deriveResearchNeeded,
   errorHeadOf,
   evaluateQuotaMove,
   formatOutcomeSection,
   parseOutcomeEnv,
+  probeSourceUrls,
   quotaMoveStepOutcome,
   runRefreshSteps,
   surfaceOutcome,
@@ -140,7 +146,7 @@ function fakeSteps(failures = {}) {
   const ran = [];
   const reportOutcomes = [];
   const stepFns = {};
-  for (const name of ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]) {
+  for (const name of ["sync", "overlay", "usage", "quota-move", "ingest", "freshness", "retrieval", "delta", "report", "site"]) {
     stepFns[name] = (outcome) => {
       ran.push(name);
       if (name === "report") reportOutcomes.push(outcome);
@@ -150,9 +156,9 @@ function fakeSteps(failures = {}) {
   return { stepFns, ran, reportOutcomes };
 }
 
-test("partial failure skips the site step and embeds the outcome in the report", () => {
+test("partial failure skips the site step and embeds the outcome in the report", async () => {
   const { stepFns, ran, reportOutcomes } = fakeSteps({ usage: new Error("observed-usage exploded\nstack follows") });
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "partial");
   assert.equal(result.outcome.failedStep, "usage");
   assert.equal(result.outcome.errorHead, "observed-usage exploded");
@@ -162,26 +168,29 @@ test("partial failure skips the site step and embeds the outcome in the report",
   assert.equal(result.needsOutcomeAppend, false);
 });
 
-test("failure at the first step is failed, not partial", () => {
+test("failure at the first step is failed, not partial", async () => {
   const { stepFns, ran } = fakeSteps({ sync: new Error("gateway down") });
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "failed");
   assert.equal(result.outcome.failedStep, "sync");
   assert.ok(!ran.includes("site"));
   assert.equal(classifyOutcome([], "sync", new Error("gateway down")).status, "failed");
 });
 
-test("a green run reaches the site step with an ok report outcome", () => {
+test("a green run reaches the site step with an ok report outcome", async () => {
   const { stepFns, ran, reportOutcomes } = fakeSteps();
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "ok");
-  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]);
+  // Adjustment for #297: research stages run between ingest and report.
+  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "freshness", "retrieval", "delta", "report", "site"]);
+  assert.equal(result.outcome.researchStages.delta.status, "ok");
+  assert.equal(reportOutcomes[0].researchStages.freshness.status, "ok");
   assert.equal(result.quotaMoveOutcome.outcome, "unknown");
   assert.equal(reportOutcomes[0].status, "ok");
   assert.equal(result.needsOutcomeAppend, false);
 });
 
-test("quota-move without env is a recorded unknown/no-op and never runs or fails (#19 C10)", () => {
+test("quota-move without env is a recorded unknown/no-op and never runs or fails (#19 C10)", async () => {
   let calls = 0;
   const evaluated = evaluateQuotaMove({ env: {}, run: () => { calls += 1; return "{}"; } });
   assert.equal(calls, 0);
@@ -199,11 +208,12 @@ test("quota-move without env is a recorded unknown/no-op and never runs or fails
   assert.equal(enabled.ran, true);
   // A throwing step function still cannot fail the refresh.
   const { stepFns, ran } = fakeSteps({ "quota-move": new Error("fit select exploded") });
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "ok");
   assert.equal(result.quotaMoveOutcome.outcome, "unknown");
   assert.match(result.quotaMoveOutcome.detail, /fit select exploded/);
-  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "report", "site"]);
+  // Adjustment for #297: research stages run between ingest and report.
+  assert.deepEqual(ran, ["sync", "overlay", "usage", "quota-move", "ingest", "freshness", "retrieval", "delta", "report", "site"]);
 });
 
 test("quota-move with env evaluates through the runner and records move/blocked without failing", () => {
@@ -235,9 +245,9 @@ test("quota-move dry run never evaluates or moves routing, even with the opt-in 
   assert.equal(live.outcome, "unknown");
 });
 
-test("site failure re-runs the report with the failure outcome", () => {
+test("site failure re-runs the report with the failure outcome", async () => {
   const { stepFns, ran, reportOutcomes } = fakeSteps({ site: new Error("pages build broke") });
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.status, "partial");
   assert.equal(result.outcome.failedStep, "site");
   assert.deepEqual(reportOutcomes.map((outcome) => outcome.status), ["ok", "partial"]);
@@ -245,9 +255,9 @@ test("site failure re-runs the report with the failure outcome", () => {
   assert.equal(result.needsOutcomeAppend, false);
 });
 
-test("report failure leaves needsOutcomeAppend for the dated-report fallback", () => {
+test("report failure leaves needsOutcomeAppend for the dated-report fallback", async () => {
   const { stepFns } = fakeSteps({ report: new Error("report broke") });
-  const result = runRefreshSteps(stepFns);
+  const result = await runRefreshSteps(stepFns);
   assert.equal(result.outcome.failedStep, "report");
   assert.equal(result.needsOutcomeAppend, true);
 });
@@ -278,6 +288,141 @@ test("appendOutcomeSection creates the dated report fallback with the section", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a failing research stage degrades visibly and never changes an ok outcome (#297)", async () => {
+  const { stepFns, ran } = fakeSteps({ freshness: new Error("source-index unreadable") });
+  const result = await runRefreshSteps(stepFns);
+  assert.equal(result.outcome.status, "ok");
+  assert.equal(result.outcome.researchStages.freshness.status, "degraded");
+  assert.match(result.outcome.researchStages.freshness.errorHead, /source-index unreadable/);
+  assert.equal(result.outcome.researchStages.retrieval.status, "ok");
+  assert.ok(ran.includes("site"), "gate steps still complete the refresh");
+  assert.ok(result.outcome.completedSteps.includes("freshness"));
+});
+
+test("assessSourceFreshness classifies fresh, stale and unavailable sources", () => {
+  const now = new Date("2026-12-14T00:00:00.000Z");
+  const sources = [
+    { id: "fresh", url: "https://example.test/fresh", verification: { checkedAt: "2026-12-01", status: "verified" } },
+    { id: "edge", url: "https://example.test/edge", checkedAt: "2026-11-14T00:00:00.000Z" },
+    { id: "stale", url: "https://example.test/stale", verification: { checkedAt: "2026-11-13T00:00:00.000Z" } },
+    { id: "no-url", verification: { checkedAt: "2026-12-13" } },
+    { id: "no-date", url: "https://example.test/no-date" },
+    { id: "bad-date", url: "https://example.test/bad", checkedAt: "not-a-date" },
+  ];
+  const out = assessSourceFreshness(sources, now, 30);
+  assert.equal(out.fresh.status, "fresh");
+  assert.equal(out.edge.status, "fresh", "age exactly maxAgeDays is fresh");
+  assert.equal(out.stale.status, "stale");
+  assert.equal(out["no-url"].status, "unavailable");
+  assert.equal(out["no-date"].status, "unavailable");
+  assert.equal(out["bad-date"].status, "unavailable");
+  assert.equal(out.fresh.checkedAt, "2026-12-01");
+});
+
+test("assessSourceFreshness defaults maxAgeDays from the env, else 30", () => {
+  const now = new Date("2026-12-14T00:00:00.000Z");
+  const sources = [{ id: "s", url: "https://example.test/s", checkedAt: "2026-11-24T00:00:00.000Z" }];
+  const previous = process.env[SOURCE_MAX_AGE_ENV];
+  try {
+    delete process.env[SOURCE_MAX_AGE_ENV];
+    assert.equal(assessSourceFreshness(sources, now).s.status, "fresh", "20 days is within the default 30");
+    process.env[SOURCE_MAX_AGE_ENV] = "10";
+    assert.equal(assessSourceFreshness(sources, now).s.status, "stale", "20 days exceeds env max age 10");
+    process.env[SOURCE_MAX_AGE_ENV] = "bogus";
+    assert.equal(assessSourceFreshness(sources, now).s.status, "fresh", "invalid env falls back to 30");
+  } finally {
+    if (previous === undefined) delete process.env[SOURCE_MAX_AGE_ENV];
+    else process.env[SOURCE_MAX_AGE_ENV] = previous;
+  }
+});
+
+test("probeSourceUrls records httpStatus per source and degrades failures to source-unavailable", async () => {
+  const calls = [];
+  const timeout = new Error("The operation was aborted due to timeout");
+  timeout.name = "TimeoutError";
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/ok")) return { status: 200 };
+    if (url.endsWith("/missing")) return { status: 404 };
+    if (url.endsWith("/slow")) throw timeout;
+    throw new Error("socket hang up");
+  };
+  const out = await probeSourceUrls([
+    { id: "ok", url: "https://example.test/ok" },
+    { id: "missing", url: "https://example.test/missing" },
+    { id: "slow", url: "https://example.test/slow" },
+    { id: "down", url: "https://example.test/down" },
+    { id: "no-url" },
+  ], fetchImpl);
+  assert.deepEqual(out.ok, { status: "ok", httpStatus: 200, url: "https://example.test/ok" });
+  assert.equal(out.missing.status, "source-unavailable");
+  assert.equal(out.missing.httpStatus, 404);
+  assert.equal(out.slow.status, "source-unavailable");
+  assert.match(out.slow.reason, /timeout/i);
+  assert.equal(out.down.status, "source-unavailable");
+  assert.match(out.down.reason, /socket hang up/);
+  assert.equal(out["no-url"].status, "source-unavailable");
+  assert.ok(calls.every(({ options }) => options.method === "GET" && options.signal), "bounded direct GET with abort signal");
+});
+
+test("adaptSnapshot maps allowances by domain and sources by id into compare sections", () => {
+  const snapped = adaptSnapshot(
+    { capturedAt: "2026-12-14", domains: { "opencode-go": { kind: "dollar-metered", evidenceRefreshedAt: "2026-12-10" } } },
+    { sources: [{ id: "src-a", url: "https://example.test/a", verification: { status: "verified", checkedAt: "2026-12-01" } }] },
+  );
+  assert.deepEqual(Object.keys(snapped.allowances), ["opencode-go"]);
+  assert.equal(snapped.allowances["opencode-go"].checkedAt, "2026-12-10");
+  assert.equal(snapped.sources["src-a"].status, "verified");
+  assert.equal(snapped.sources["src-a"].checkedAt, "2026-12-01");
+  assert.equal(snapped.sources["src-a"].url, "https://example.test/a");
+});
+
+test("buildWeeklyDelta degrades when the previous git snapshot cannot be read", () => {
+  const allowances = { capturedAt: "2026-12-14", domains: { go: { evidenceRefreshedAt: "2026-12-14" } } };
+  const sourceIndex = { sources: [{ id: "src-a", url: "https://example.test/a", verification: { status: "verified", checkedAt: "2026-12-14" } }] };
+  const artifact = buildWeeklyDelta({
+    gitShow: () => { throw new Error("HEAD:path not in HEAD"); },
+    currentAllowances: allowances,
+    currentSources: sourceIndex,
+    freshness: {},
+    probes: {},
+    now: new Date("2026-12-14T00:00:00.000Z"),
+    runMatrix: () => JSON.stringify({ rows: [{ route: "a/b" }, { route: "c/d" }] }),
+  });
+  assert.equal(artifact.delta.previousUnavailable, true);
+  assert.ok(artifact.degraded.length >= 2, "both previous reads degraded visibly");
+  assert.ok(artifact.degraded.some((line) => /previous allowances/.test(line)));
+  assert.equal(artifact.shadow.rows, 2);
+  assert.equal(artifact.shadow.note, "shadow-routing lib not wired: signature mismatch");
+  assert.equal(artifact.generatedAt, "2026-12-14T00:00:00.000Z");
+});
+
+test("deriveResearchNeeded maps freshness, probes and delta classes to reasons", () => {
+  const needed = deriveResearchNeeded({
+    freshness: { stale1: { status: "stale" }, gone1: { status: "unavailable" }, fresh1: { status: "fresh" } },
+    probes: { stale1: { status: "source-unavailable" } },
+    delta: {
+      changes: [
+        { section: "sources", id: "chg1", class: "confirmed-change" },
+        { section: "sources", id: "dep1", class: "announced-deprecation" },
+        { section: "allowances", id: "ret1", class: "verified-retirement" },
+        { section: "sources", id: "conf1", class: "new-conflict" },
+        { section: "sources", id: "same1", class: "unchanged" },
+        { section: "sources", id: "flag1", class: "unchanged", stale: true },
+      ],
+    },
+  });
+  const byId = Object.fromEntries(needed.map((entry) => [entry.id, entry.reason]));
+  assert.equal(byId.stale1, "stale-source");
+  assert.equal(byId.gone1, "source-unavailable");
+  assert.equal(byId.chg1, "confirmed-change");
+  assert.equal(byId.dep1, "announced-deprecation");
+  assert.equal(byId.ret1, "verified-retirement");
+  assert.equal(byId.conf1, "new-conflict");
+  assert.equal(byId.flag1, "stale-source");
+  assert.ok(!("same1" in byId) && !("fresh1" in byId));
 });
 
 test("report.mjs accepts the outcome via env instead of a forked generator", () => {
