@@ -21,6 +21,7 @@
 //   routes apply      delegate agent-routing.mjs, --apply passed through only when the user passed --apply to model-fit
 //   roles list        delegate inventory.mjs --table (the deterministic role view)
 //   roles recommend   delegate matrix.mjs
+//   roles snapshot    delegate publish-role-snapshot.mjs (publishes <agentDir>/pi-model-fit/snapshot.json; selectRoute gate 7 quota verdict only, a pin never authorizes; writes that one file under lock)
 //   quota             delegate quota.mjs
 //   usage             delegate usage.mjs
 //   usage audit       compose  observed-usage.mjs readEvents()+aggregate() in-process, without its file write
@@ -88,6 +89,7 @@ export const COMMANDS = [
   { name: "routes apply", aliases: [], description: "Project routes into gentle-pi models.json; writes only with --apply", readOnly: false, applyCapable: true, ...delegate("agent-routing.mjs") },
   { name: "roles list", aliases: [], description: "Role, route, effort, context and max-output table (inventory.mjs --table)", readOnly: true, ...delegate("inventory.mjs", { inject: ["--table"], injectUnlessPresent: ["--table", "--json"] }) },
   { name: "roles recommend", aliases: [], description: "Recommended route per role with evidence (matrix.mjs)", readOnly: true, ...delegate("matrix.mjs") },
+  { name: "roles snapshot", aliases: [], description: "Publish the role snapshot to <agentDir>/pi-model-fit/snapshot.json (publish-role-snapshot.mjs; eligible only when every gate and quota verdict pass)", readOnly: false, ...delegate("publish-role-snapshot.mjs") },
   { name: "quota", aliases: [], description: "Billing domain, plan and published allowance per route (quota.mjs)", readOnly: true, ...delegate("quota.mjs") },
   { name: "usage", aliases: [], description: "Observed token draw per route and plan window (usage.mjs)", readOnly: true, ...delegate("usage.mjs") },
   { name: "usage audit", aliases: [], description: "Observed spend per model from the Beacon log, in-process, no file written", readOnly: true, ...compose("usageAudit") },
@@ -933,7 +935,11 @@ function runtimeHealthFromSnapshot(snapshot) {
   }
   return { runtimeHealthByDomain: byDomain, runtimeHealthByRoute: byRoute };
 }
-function deriveRuntimeHealth(deps) {
+// Exported for the roles-snapshot publisher delegate (same authority, #322):
+// the publisher subprocess cannot receive registry deps, so it reuses this
+// exact derivation (injected seams, env/file snapshot, freshness) instead
+// of forking health normalization.
+export function deriveRuntimeHealth(deps) {
   if (deps.runtimeHealthByDomain !== undefined || deps.runtimeHealthByRoute !== undefined) {
     return { runtimeHealthByDomain: deps.runtimeHealthByDomain, runtimeHealthByRoute: deps.runtimeHealthByRoute };
   }
