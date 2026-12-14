@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-11-22",
-  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate. A $0 route with no published monthly figure stays UNVERIFIED, not unlimited.",
+  "capturedAt": "2026-12-14",
+  "note": "Allowance evidence only. Presence here never proves account entitlement. Dollar amounts are vendor-published spending allowances, not token quotas; token volume is an estimate the vendor publishes per model and must be quoted as an estimate. A $0 route with no published monthly figure stays UNVERIFIED, not unlimited. MI-12 correction: OpenCode Go is one shared allowance per API key; model dollar figures are exclusive-model equivalents and must never be summed.",
   "sources": [
     {
       "id": "opencode-go",
@@ -31,6 +31,12 @@
       "url": "https://www.antigravity.google/docs/plans",
       "accessed": "2026-10-31",
       "states": "free tier refreshes weekly; AI Pro and AI Ultra refresh every 5 hours plus a weekly limit; work-based, no published request or token numbers"
+    },
+    {
+      "id": "opencode-go-2026-12-14",
+      "url": "https://opencode.ai/docs/console/go/",
+      "accessed": "2026-12-14",
+      "states": "one shared OpenCode Go allowance per key; 5h rolling 20%, weekly Monday-fixed 50%, monthly 100%; model dollars are exclusive equivalents, never additive; current and deprecated catalog rows"
     }
   ],
   "domains": {
@@ -52,10 +58,11 @@
         "week": 0.5,
         "month": 1
       },
-      "windowsSource": "opencode-go",
-      "evidenceRefreshedAt": "2026-11-22",
+      "windowsSource": "opencode-go-2026-12-14",
+      "evidenceRefreshedAt": "2026-12-14",
       "localAccountCount": 1,
-      "billingBoundary": "pi native provider `opencode-go` and CLIProxyAPI prefix `go` share one API key",
+      "billingBoundary": "ONE shared OpenCode Go allowance per API key; pi native provider `opencode-go` and CLIProxyAPI prefix `go` share one API key. Model monthlyUsd values are exclusive-model equivalents, never additive.",
+      "windowSemantics": "5h is rolling 20%; week is a fixed Monday reset at 50%; month is 100%. All model rows spend from the same pool.",
       "models": {
         "deepseek-v4.1-flash": {
           "monthlyUsd": 100,
@@ -211,7 +218,23 @@
           "contextTokens": 1048576,
           "maxOutputTokens": 131072,
           "provenance": "https://pi.dev/models/opencode-go/beam-free and https://reflection.ai/beam-model-card, read 2026-11-22; no monthly allowance published, so the ceiling stays UNVERIFIED",
-          "restriction": "time-limited promotional window and region-limited; not assignable to a role or scheduled job"
+          "restriction": "deprecated/replaced by beam-contributor; historical snapshot retained; not assignable to a role or scheduled job",
+          "lifecycle": "deprecated",
+          "successor": "beam-contributor",
+          "lifecycleSource": "mi06-opencode-go-catalog-2026-12-14"
+        },
+        "beam-contributor": {
+          "monthlyUsd": null,
+          "price": {
+            "input": 0,
+            "output": 0
+          },
+          "contextTokens": 1048576,
+          "maxOutputTokens": 131072,
+          "provenance": "https://opencode.ai/inference/go/v1/models, read 2026-12-14; no monthly allowance published",
+          "restriction": "current catalog row; entitlement, inference and quota UNKNOWN",
+          "lifecycle": "current",
+          "source": "mi06-opencode-go-catalog-2026-12-14"
         },
         "hy4-flash": {
           "monthlyUsd": null,
@@ -235,6 +258,43 @@
           "provenance": "https://pi.dev/models/opencode-go/iceman-contributor-free and https://opencode.ai/inference/go/v1/models, read 2026-11-22; lab undisclosed, no monthly allowance published",
           "restriction": "free fallback only; prompts and completions used for training; entitlement, inference and quota UNKNOWN"
         },
+        "mimo-v2.5": {
+          "monthlyUsd": null,
+          "price": {"input": null, "output": null},
+          "priceNote": "UNKNOWN (deprecated row; current price not published in the retrieved Go catalog)",
+          "lifecycle": "deprecated",
+          "successor": "mimo-v2.6-flash",
+          "lifecycleSource": "mi06-mimo-deprecations-2026-12-14",
+          "restriction": "historical provider row; no current Go allowance published"
+        },
+        "mimo-v2.5-pro": {
+          "monthlyUsd": null,
+          "price": {"input": null, "output": null},
+          "priceNote": "UNKNOWN (deprecated row; current price not published in the retrieved Go catalog)",
+          "lifecycle": "deprecated",
+          "successor": "mimo-v2.6-pro",
+          "lifecycleSource": "mi06-mimo-deprecations-2026-12-14",
+          "restriction": "historical provider row; no current Go allowance published"
+        },
+        "glm-5.2": {
+          "monthlyUsd": null,
+          "price": {"input": null, "output": null},
+          "priceNote": "UNKNOWN (deprecated/provider-scoped row; current price not published)",
+          "lifecycle": "deprecated/provider-scoped",
+          "successor": "glm-5.3",
+          "lifecycleSource": "mi06-opencode-go-catalog-2026-12-14",
+          "restriction": "OpenCode-Go-only historical row; no current Go allowance published"
+        },
+        "muse-ember-1.1-free": {
+          "monthlyUsd": null,
+          "price": {"input": null, "output": null},
+          "priceNote": "UNKNOWN (catalog row did not publish a stable allowance price in the retrieved evidence)",
+          "lifecycle": "current candidate",
+          "funnelStage": 4,
+          "limitedRegions": true,
+          "lifecycleSource": "mi06-opencode-go-catalog-2026-12-14",
+          "restriction": "catalog presence only; limited_regions=true makes Italy availability UNKNOWN; allowance, entitlement and inference UNKNOWN"
+        },
         "longcat-2.5-free": {
           "monthlyUsd": null,
           "price": {
@@ -253,12 +313,16 @@
             "output": 10,
             "cachedRead": 0.1
           },
-          "note": "50% discount through 2026-11-30; list price $4.00/$20.00/$0.20",
+          "note": "Historical 2026-11-22 allowance snapshot; 50% discount through 2026-11-30; list price $4.00/$20.00/$0.20",
           "estRequests": {
             "5h": 440,
             "week": 1080,
             "month": 2120
-          }
+          },
+          "lifecycle": "deprecated effective 2026-12-15",
+          "successor": "gemini-4-carbon",
+          "lifecycleNote": "Pi listing conflict retained: provider catalog and deprecation notice disagree on exact route visibility.",
+          "lifecycleSource": "mi06-google-models-2026-12-14"
         }
       },
       "retention": {
@@ -270,15 +334,21 @@
         "minimax-m3.1-flash": "0 days",
         "qwen3.8-flash": "0 days",
         "claude-haiku-5-5": "30 days",
-        "gemini-4-argon": "0 days",
-        "beam-free": "30 days",
+        "gemini-4-argon": "0 days (historical snapshot; lifecycle effective 2026-12-15)",
+        "beam-free": "30 days (historical snapshot; deprecated)",
+        "beam-contributor": "UNKNOWN (current catalog row; vendor privacy row not retrieved)",
+        "muse-ember-1.1-free": "UNKNOWN (current candidate; vendor privacy row not retrieved)",
+        "mimo-v2.5": "UNKNOWN (deprecated historical row)",
+        "mimo-v2.5-pro": "UNKNOWN (deprecated historical row)",
+        "glm-5.2": "UNKNOWN (deprecated/provider-scoped historical row)",
         "hy4-flash": "vendor privacy terms not read per model; treat as UNKNOWN",
         "longcat-2.5-free": "0 days (LongCat ZDR, vendor docs read 2026-11-22)",
         "iceman-contributor-free": "prompts and completions used for training"
       },
       "retentionSource": "vendor privacy table on the same plan page, read 2026-11-20; free-route rows read 2026-11-22",
       "unverified": [
-        "entitlement, inference and remaining allowance of beam-free, hy4-flash, iceman-contributor-free and longcat-2.5-free",
+        "entitlement, inference and remaining allowance of beam-contributor, muse-ember-1.1-free, hy4-flash, iceman-contributor-free and longcat-2.5-free",
+        "historical/deprecated rows mimo-v2.5, mimo-v2.5-pro, glm-5.2, beam-free and gemini-4-argon are not current allowance evidence",
         "two live inference probes of cliproxyapi/gemini-3.8-flash-high timed out on 2026-11-21; no probe was retried on 2026-11-22"
       ]
     },

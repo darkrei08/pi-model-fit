@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-provider-index",
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-14",
   "purpose": "Stable registry of providers, subscription tiers, model families, billing boundaries and published quota windows used by pi-model-fit.",
   "refreshPolicy": {
     "readEveryRun": true,
@@ -77,6 +77,10 @@
         "DeepSeek V4.1 Flash",
         "DeepSeek V4 Pro",
         "GPT-6/5.6 Luna",
+        "muse-ember-1.1-free",
+        "beam-contributor",
+        "GLM-5.2 (deprecated, OpenCode-Go-only)",
+        "MiMo V2.5/V2.5 Pro (deprecated)",
         "Kimi K3.1 Pro",
         "GLM-5.3",
         "GLM-5.3-Flash",
@@ -84,23 +88,26 @@
         "MiniMax M3.1",
         "MiMo V2.6",
         "Claude Haiku 5.5",
-        "Gemini 4 Argon",
+        "Gemini 4 Argon (deprecated effective 2026-12-15)",
         "grok-4.7",
-        "beam-free",
+        "beam-free (deprecated)",
+        "beam-contributor",
         "hy4-flash",
         "iceman-contributor-free",
         "longcat-2.5-free"
       ],
-      "billingBoundary": "One dollar-metered key; native and cliproxyapi/go routes share it.",
-      "quotaWindow": "5h 20%, week 50%, month 100% of each model's monthly USD where published; free routes UNKNOWN",
+      "billingBoundary": "ONE shared dollar-metered allowance per API key; native and cliproxyapi/go routes share it. Per-model dollar values are exclusive-use equivalents, never additive.",
+      "quotaWindow": "5h rolling 20%, weekly Monday-fixed 50%, month 100% of the shared allowance; per-model USD is an exclusive equivalent; free routes UNKNOWN",
       "evidenceSourceIds": [
         "opencode-go-models",
-        "opencode-go-pricing-and-plans"
+        "opencode-go-pricing-and-plans",
+        "mi06-opencode-go-catalog-2026-12-14"
       ],
-      "accessDate": "2026-11-22",
+      "accessDate": "2026-12-14",
       "confidence": "high for allowance accounting; free-route quota UNKNOWN",
       "caveats": [
-        "Do not change OpenCode routes in this refresh."
+        "Retain deprecated beam-free, GLM-5.2 and MiMo V2.5 rows as historical evidence; current successors are beam-contributor, GLM-5.3 and MiMo V2.6.",
+        "Gemini 4 Argon is retained as a historical row with a Pi-listing conflict note and effective deprecation date 2026-12-15."
       ]
     },
     {
@@ -162,6 +169,8 @@
         "GPT-6 Astra",
         "GPT-6.1 Sol",
         "GPT-6.2 Sol",
+        "GPT-6.3 Astra (candidate)",
+        "GPT-6.3 Aira (candidate, UNKNOWN)",
         "GPT-5.6 Luna",
         "gpt-oss-120b"
       ],
@@ -170,7 +179,8 @@
       "evidenceSourceIds": [
         "openai-models",
         "openai-pricing",
-        "codex-issue-62195"
+        "codex-issue-62195",
+        "mi06-openai-models-2026-12-14"
       ],
       "accessDate": "2026-11-23",
       "confidence": "high for tier structure; quota UNVERIFIED",
