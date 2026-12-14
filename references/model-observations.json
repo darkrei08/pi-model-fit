@@ -338,7 +338,7 @@
       },
       "lifecycle": "deprecated effective 2026-12-15",
       "successor": "gemini-4-carbon",
-      "lifecycleNote": "Pi-listing conflict retained; do not infer route removal from the deprecation date alone.",
+      "lifecycleNote": "Announced deprecation effective 2026-12-15 (auto-routes to gemini-4-carbon), not yet retired at 2026-12-14 access; Pi-listing conflict retained; do not infer route removal from the deprecation date alone.",
       "lifecycleSource": "mi06-google-models-2026-12-14",
       "source": "artificial-analysis-2026-11-19",
       "comparedAt": "2026-11-19 default model page; effort rows shown",
@@ -399,16 +399,20 @@
       "confidence": "measured, disputed against AA intelligence 4"
     },
     "mimo-v2.5": {
-      "lifecycle": "deprecated",
+      "lifecycle": "retired effective 2026-10-21",
       "successor": "mimo-v2.6-flash",
+      "lifecycleNote": "Global retirement: Xiaomi deprecation page states MiMo-V2.5 retired Oct 21 2026 10:00 UTC+8 and its model ID no longer works; replacement V2.6 series. Source mi06-mimo-deprecations-2026-12-14 (https://mimo.mi.com/docs/en-US/updates/deprecate), accessed 2026-12-14.",
+      "lifecycleSource": "mi06-mimo-deprecations-2026-12-14",
       "benchmarks": "UNKNOWN (deprecated row; no current MI-08 score)",
       "source": "mi06-mimo-deprecations-2026-12-14",
       "comparedAt": "2026-12-14",
       "confidence": "official lifecycle evidence; not current route evidence"
     },
     "mimo-v2.5-pro": {
-      "lifecycle": "deprecated",
+      "lifecycle": "retired effective 2026-10-21",
       "successor": "mimo-v2.6-pro",
+      "lifecycleNote": "Global retirement: Xiaomi deprecation page states MiMo-V2.5-Pro retired Oct 21 2026 10:00 UTC+8 and its model ID no longer works; replacement V2.6 series. Source mi06-mimo-deprecations-2026-12-14 (https://mimo.mi.com/docs/en-US/updates/deprecate), accessed 2026-12-14.",
+      "lifecycleSource": "mi06-mimo-deprecations-2026-12-14",
       "benchmarks": "UNKNOWN (deprecated row; no current MI-08 score)",
       "source": "mi06-mimo-deprecations-2026-12-14",
       "comparedAt": "2026-12-14",
@@ -423,8 +427,10 @@
       "confidence": "catalog/lifecycle evidence; not current route evidence"
     },
     "beam-free": {
-      "lifecycle": "deprecated",
+      "lifecycle": "retired (removed from OpenCode Go catalog; observed 2026-12-14)",
       "successor": "beam-contributor",
+      "lifecycleNote": "Provider-scoped removal: beam-free only existed on OpenCode Go and is absent from its catalog observed 2026-12-14 (beam-contributor present); removal date UNKNOWN, catalog absence is not a global retirement. Source mi06-opencode-go-catalog-2026-12-14 (https://opencode.ai/inference/go/v1/models), accessed 2026-12-14.",
+      "lifecycleSource": "mi06-opencode-go-catalog-2026-12-14",
       "benchmarks": "UNKNOWN (historical promotional row)",
       "source": "mi06-opencode-go-catalog-2026-12-14",
       "comparedAt": "2026-12-14",
