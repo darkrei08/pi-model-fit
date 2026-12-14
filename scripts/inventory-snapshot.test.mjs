@@ -19,6 +19,7 @@ function fixture() {
   writeFileSync(join(rolesDir, "developer.md"), "---\nmodel: anthropic/claude-sonnet-5-5:high\n---\n");
   writeFileSync(join(piDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: { fast: "cliproxyapi/gpt-6-luna" } }));
   writeFileSync(join(piDir, "auth.json"), JSON.stringify({ anthropic: { access: "secret" } }));
+  writeFileSync(join(piDir, "settings.json"), JSON.stringify({ enabledModels: ["anthropic/claude-sonnet-5-5"] }));
   writeFileSync(join(root, "ha.json"), JSON.stringify({ groups: { development: { entries: [{ id: "anthropic/claude-sonnet-5-5" }] } } }));
   return { root, piDir, cachePath: join(root, "preflight.json"), haConfigPath: join(root, "ha.json") };
 }
@@ -95,6 +96,37 @@ test("cacheOnly with no cached catalog fails closed instead of probing", async (
   );
   assert.equal(probes, 0);
   resetInventorySnapshots();
+});
+
+test("#320 alias diagnostics distinguish catalog-listed, enabled, not-enabled and unknown routes", () => {
+  const { piDir } = fixture();
+  const inventory = buildInventory({
+    piDir,
+    hasCommand: () => false,
+    models: [
+      { provider: "anthropic", model: "claude-sonnet-5-5", id: "anthropic/claude-sonnet-5-5", context: "1M", maxOut: "128K", thinking: true, images: true },
+      { provider: "cliproxyapi", model: "gemini-4-hydrogen-xhigh", id: "cliproxyapi/gemini-4-hydrogen-xhigh", context: "1M", maxOut: "65K", thinking: true, images: true },
+    ],
+  });
+  writeFileSync(join(piDir, "pi-ext-roles", "settings.json"), JSON.stringify({ modelAliases: { fast: "cliproxyapi/gpt-6-luna", reviewer: "cliproxyapi/gemini-4-hydrogen-xhigh", dev: "anthropic/claude-sonnet-5-5:high" } }));
+  const withAliases = buildInventory({
+    piDir,
+    hasCommand: () => false,
+    models: [
+      { provider: "anthropic", model: "claude-sonnet-5-5", id: "anthropic/claude-sonnet-5-5", context: "1M", maxOut: "128K", thinking: true, images: true },
+      { provider: "cliproxyapi", model: "gemini-4-hydrogen-xhigh", id: "cliproxyapi/gemini-4-hydrogen-xhigh", context: "1M", maxOut: "65K", thinking: true, images: true },
+    ],
+  });
+  assert.deepEqual(withAliases.enabledModels, ["anthropic/claude-sonnet-5-5"]);
+  assert.equal(withAliases.aliases.dev.enabled, true);
+  assert.equal(withAliases.aliases.reviewer.available, true);
+  assert.equal(withAliases.aliases.reviewer.enabled, false);
+  assert.deepEqual(withAliases.aliasDiagnostics, [
+    { alias: "dev", role: "dev", route: "anthropic/claude-sonnet-5-5", effort: "high", code: "OK", available: true, enabled: true },
+    { alias: "fast", role: "fast", route: "cliproxyapi/gpt-6-luna", effort: null, code: "UNKNOWN_MODEL", available: false, enabled: false },
+    { alias: "reviewer", role: "reviewer", route: "cliproxyapi/gemini-4-hydrogen-xhigh", effort: null, code: "MODEL_DISABLED", available: true, enabled: false },
+  ]);
+  assert.equal(inventory.aliasDiagnostics.length, 1);
 });
 
 test("buildInventory derives metadata, aliases and roles from catalog rows alone", () => {
