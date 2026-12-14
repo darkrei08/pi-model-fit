@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { buildMatrixViews, TASK_CLASS_INTENTS } from "./matrix.mjs";
+import { buildMatrixViews, buildViewsContext, TASK_CLASS_INTENTS, TASK_FAMILY_BY_INTENT } from "./matrix.mjs";
 
 // Fixture rows follow the real buildMatrixRows shape (role/route/effort/domain/
 // plan/window5h/week/month/price/tps/ttft/coding/tb4/floor/flags). Extra fields
@@ -107,12 +107,16 @@ test("eligible excludes candidates failing gates, incl. unknown provenance", () 
   assert.equal(views.eligible[0].billingDomain, "testdom");
   assert.equal(views.eligible[0].billingBoundary, "one shared test pool");
   assert.equal(views.eligible[0].billingPool, null);
-  // No freshness provenance -> gate 2 unknown for every row -> nothing eligible,
-  // and the proposal reports a blocking reason instead of inventing a route.
+  // No freshness provenance -> gate 2 unknown for every row -> nothing eligible.
+  // RC-02: runtime-listing unknown is unknown-tolerant for the informational
+  // proposal (it blocks eligibility, not the proposal), so the alias still
+  // names the hard-passing candidate with the missing evidence recorded.
   const blind = buildMatrixViews(rows, { quotaEvidenceByDomain: { testdom: { remaining: 10, fresh: true } } });
   assert.deepEqual(blind.eligible, []);
-  assert.equal(blind.proposal[0].selectedRoute, null);
-  assert.match(blind.proposal[0].blockingReason, /runtime-listing/);
+  assert.equal(blind.proposal[0].proposedRoute, "testdom/strong-model");
+  assert.equal(blind.proposal[0].selectedRoute, "testdom/strong-model");
+  assert.equal(blind.proposal[0].operationallyEligible, false);
+  assert.deepEqual(blind.proposal[0].missingEvidence, ["runtime-listing"]);
 });
 
 test("eligible effort fields are never manufactured", () => {
@@ -164,6 +168,102 @@ test("CLI --views --json adds views and rejects unknown task class with exit 2",
 test("CLI default --json keys are unchanged (backward compatible)", () => {
   const out = execFileSync("node", ["scripts/matrix.mjs", "--json"], { encoding: "utf8" });
   assert.deepEqual(Object.keys(JSON.parse(out)).sort(), ["capturedAt", "evidence", "rows", "speedCapturedAt"]);
+});
+
+test("RC-01 seam: buildViewsContext wires provenance+quota into eligible (empty ctx stays empty)", async () => {
+  const rows = [row({ route: "testdom/weak-model", coding: 20 }), row()];
+  const allowances = passingCtx().allowances;
+  const ctx = await buildViewsContext({
+    getSnapshot: async () => ({
+      provenance: { fresh: true },
+      inventory: { modelsMetadata: { "testdom/strong-model": { context: "1M", thinking: ["high"], images: false } } },
+    }),
+    resolveSharedQuota: async () => ({ evidence: { testdom: { remaining: 10, fresh: true } }, byBillingPool: {}, stale: false }),
+  });
+  assert.equal(ctx.contextWindows["testdom/strong-model"], 1000000);
+  assert.deepEqual(ctx.capabilitiesByRoute["testdom/strong-model"].thinking, ["high"]);
+  assert.equal(ctx.quotaFreshThisOperation, true);
+  const views = buildMatrixViews(rows, { ...ctx, allowances });
+  assert.deepEqual(views.eligible.map((e) => e.route), ["testdom/strong-model"]);
+  assert.equal(views.proposal[0].operationallyEligible, true);
+  assert.equal(views.proposal[0].quotaStatus, "pass");
+  const blind = buildMatrixViews(rows, { allowances });
+  assert.deepEqual(blind.eligible, []);
+});
+
+test("buildViewsContext degrades to empty maps with a note on resolution failure", async () => {
+  const ctx = await buildViewsContext({
+    getSnapshot: async () => { throw new Error("snapshot boom"); },
+    resolveSharedQuota: async () => { throw new Error("quota boom"); },
+  });
+  assert.deepEqual(ctx.quotaEvidenceByDomain, {});
+  assert.deepEqual(ctx.contextWindows, {});
+  assert.deepEqual(ctx.capabilitiesByRoute, {});
+  assert.equal(ctx.quotaFreshThisOperation, false);
+  assert.match(ctx.viewsContextNote, /snapshot boom/);
+  assert.match(ctx.viewsContextNote, /quota boom/);
+  const views = buildMatrixViews([row()], { ...ctx, allowances: passingCtx().allowances });
+  assert.equal(views.viewsContextNote, ctx.viewsContextNote);
+  assert.deepEqual(views.eligible, []);
+});
+
+test("RC-02 proposal with unknown quota is informational: proposed, not eligible, actual unchanged", () => {
+  const rows = [row({ route: "testdom/weak-model", coding: 20 }), row()];
+  const views = buildMatrixViews(rows, passingCtx({ quotaEvidenceByDomain: {} }));
+  const [p] = views.proposal;
+  assert.equal(p.proposedRoute, "testdom/strong-model");
+  assert.equal(p.proposedEffort, "high");
+  assert.equal(p.selectedRoute, p.proposedRoute);
+  assert.equal(p.selectedEffort, p.proposedEffort);
+  assert.equal(p.operationallyEligible, false);
+  assert.equal(p.quotaStatus, "unknown");
+  assert.deepEqual(p.missingEvidence, ["quota-policy"]);
+  assert.deepEqual(p.advisoryNotes, []);
+  assert.equal(p.hardBlockingReason, null);
+  assert.deepEqual(views.eligible, []);
+  assert.deepEqual(views.actual, rows.map((r) => ({ ...r, operatorDecision: null, view: "actual" })));
+});
+
+test("hard block: retired lifecycle candidate is never proposed", () => {
+  const rows = [row({ lifecycle: "retired 2026-01-01" })];
+  const views = buildMatrixViews(rows, passingCtx());
+  const [p] = views.proposal;
+  assert.equal(p.proposedRoute, null);
+  assert.equal(p.selectedRoute, null);
+  assert.equal(p.operationallyEligible, false);
+  assert.match(p.hardBlockingReason, /lifecycle/);
+  assert.match(p.blockingReason, /lifecycle/);
+  assert.deepEqual(views.eligible, []);
+});
+
+test("quota fail (exhausted/stale evidence) blocks proposal and names quota", () => {
+  const rows = [row()];
+  const views = buildMatrixViews(rows, passingCtx({ quotaEvidenceByDomain: { testdom: { remaining: 0, exhausted: true, stale: true, fresh: false, reusableForRouting: false } } }));
+  const [p] = views.proposal;
+  assert.equal(p.proposedRoute, null);
+  assert.match(p.hardBlockingReason, /quota/);
+  assert.deepEqual(views.eligible, []);
+});
+
+test("RC-06 intent override, taskFamily per intent, and unknown intent rejection", () => {
+  assert.deepEqual(Object.keys(TASK_FAMILY_BY_INTENT).sort(), ["balanced-development", "critical-review", "deep-reasoning", "fast-routine", "free-routes-only", "long-context-research", "subscription-only"]);
+  const rows = [row()];
+  const views = buildMatrixViews(rows, passingCtx({ taskClass: "Exceptional", intentOverride: "critical-review" }));
+  assert.equal(views.intent, "critical-review");
+  assert.equal(views.taskClass, "Exceptional");
+  assert.equal(views.complexity, "Exceptional");
+  assert.equal(views.taskFamily, "review");
+  assert.equal(views.proposal[0].complexity, "Exceptional");
+  assert.equal(views.proposal[0].taskFamily, "review");
+  assert.equal(views.eligible[0].taskFamily, "review");
+  const dflt = buildMatrixViews(rows, passingCtx({ taskClass: "Exceptional" }));
+  assert.equal(dflt.intent, "long-context-research");
+  assert.equal(dflt.taskFamily, "research");
+  assert.throws(() => buildMatrixViews(rows, passingCtx({ intentOverride: "nope" })), /unknown intent/);
+  let code = 0;
+  try { execFileSync("node", ["scripts/matrix.mjs", "--views", "--json", "--intent", "nope"], { encoding: "utf8", stdio: "pipe" }); }
+  catch (error) { code = error.status; }
+  assert.equal(code, 2);
 });
 
 test("CLI --views text mode prints three headed sections within width", () => {
