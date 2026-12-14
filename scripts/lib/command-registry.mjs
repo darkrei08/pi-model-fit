@@ -664,9 +664,10 @@ async function composeFitExplain({ args, json, deps, writeOut, writeErr }) {
   }
   const rows = Array.isArray(doc.rows) ? doc.rows : [];
   // MI-R03: canonical billing boundaries are projected at handler level
-  // from a best-effort quota spawn; failure/parse miss yields {} and
-  // never fails explain (mapQuotaEvidence semantics unchanged).
-  const quotaBoundaries = spawnDelegateJson(deps, "quota.mjs", ["--json"]);
+  // from a best-effort quota spawn (JSON output only; text explain never
+  // emits the field); failure/parse miss yields {} and never fails
+  // explain (mapQuotaEvidence semantics unchanged).
+  const quotaBoundaries = json ? spawnDelegateJson(deps, "quota.mjs", ["--json"]) : { doc: null };
   const billingBoundariesByDomain = quotaBoundaries.doc ? projectBillingBoundaries(quotaBoundaries.doc) : {};
   const plans = { ...Object.fromEntries(rows.filter((r) => r.domain && r.plan && String(r.plan).toUpperCase() !== "UNKNOWN").map((r) => [r.domain, r.plan])), ...(deps.plans ?? {}) };
   const now = deps.now ?? Date.now();

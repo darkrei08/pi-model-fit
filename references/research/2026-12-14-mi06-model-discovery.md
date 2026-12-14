@@ -35,7 +35,8 @@ Recovered URLs:
 - OpenAI models: `https://developers.openai.com/api/docs/models` (200).
 - Google models/deprecations: `https://ai.google.dev/gemini-api/docs/models`
   and `https://ai.google.dev/gemini-api/docs/deprecations#gemini-4-models`
-  (200; content checked, see Argon below).
+  (200; content checked, see Argon below; base path also recorded in mi07,
+  the `#gemini-4-models` anchor verified on the live page itself).
 - Anthropic models: `https://platform.claude.com/docs/en/models/overview` (200).
 - Xiaomi MiMo deprecations: `https://mimo.mi.com/docs/en-US/updates/deprecate`
   (200; content checked, see MiMo below).
