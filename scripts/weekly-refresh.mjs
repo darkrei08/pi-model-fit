@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
-import { appendOutcomeSection, assessSourceFreshness, buildWeeklyDelta, probeSourceUrls, quotaMoveStepOutcome, runRefreshSteps, surfaceOutcome } from "./lib/weekly-refresh-outcome.mjs";
+import { appendOutcomeSection, assessSourceFreshness, buildWeeklyDelta, fetchSourceContent, quotaMoveStepOutcome, runRefreshSteps, surfaceOutcome } from "./lib/weekly-refresh-outcome.mjs";
+import { getQuotaEvidenceSnapshot } from "./lib/quota-remaining.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -48,6 +49,7 @@ async function main() {
   let researchSources = [];
   let researchFreshness = null;
   let researchProbes = null;
+  let researchExecutions = [];
   const stepFns = {
     sync: () => run("node", ["scripts/cliproxyapi-sync.mjs"]),
     overlay: () => run("node", ["scripts/opencode-overlay.mjs", "--check"]),
@@ -77,23 +79,35 @@ async function main() {
     },
     retrieval: async () => {
       const staleSources = researchSources.filter((src) => researchFreshness?.[src.id]?.status === "stale" && typeof src.url === "string" && src.url);
-      researchProbes = staleSources.length > 0 ? await probeSourceUrls(staleSources) : {};
-      const unavailable = Object.values(researchProbes).filter((probe) => probe.status !== "ok").length;
-      const detail = `probed=${staleSources.length} unavailable=${unavailable}`;
+      // RC-04: bounded content fetch (sha256 + title only); probes are
+      // derived from the same fetch. HTTP 200 never refreshes semantic
+      // checkedAt in source-index (no registry write anywhere here).
+      researchExecutions = staleSources.length > 0 ? await fetchSourceContent(staleSources) : [];
+      researchProbes = Object.fromEntries(researchExecutions.map((rec) => [rec.id, { status: rec.retrieval === "retrieved" ? "ok" : "source-unavailable", httpStatus: rec.reachability, url: staleSources.find((s) => s.id === rec.id)?.url ?? null }]));
+      const counts = { retrieved: 0, unavailable: 0, "too-large": 0 };
+      for (const rec of researchExecutions) counts[rec.retrieval] = (counts[rec.retrieval] ?? 0) + 1;
+      const detail = `probed=${staleSources.length} retrieved=${counts.retrieved} unavailable=${counts.unavailable} too-large=${counts["too-large"]}`;
       console.log(`retrieval: ${detail}`);
       return { status: "ok", detail };
     },
-    delta: () => {
+    delta: async () => {
       const gitShow = (path) => execFileSync("git", ["show", `HEAD:${path}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
       const currentAllowances = JSON.parse(readFileSync(join(ROOT, "references/plan-allowances.json"), "utf8"));
       const currentSources = JSON.parse(readFileSync(join(ROOT, "references/source-index.json"), "utf8"));
       const runMatrix = () => run("node", ["scripts/matrix.mjs", "--json"], { maxBuffer: 1024 * 1024 });
-      const artifact = buildWeeklyDelta({ gitShow, currentAllowances, currentSources, freshness: researchFreshness ?? {}, probes: researchProbes ?? {}, now: new Date(), runMatrix });
+      // RC-03 live shadow deps: shared quota snapshot read-only
+      // (refresh:false, the resolveSharedQuota path in command-registry),
+      // injectable by replacing this binding in tests/wiring. A failure
+      // degrades to no quota evidence (axes unknown), never a gate failure.
+      let resolveSharedQuotaResult = null;
+      try { resolveSharedQuotaResult = await getQuotaEvidenceSnapshot({ refresh: false }); } catch { resolveSharedQuotaResult = null; }
+      const artifact = buildWeeklyDelta({ gitShow, currentAllowances, currentSources, freshness: researchFreshness ?? {}, probes: researchProbes ?? {}, now: new Date(), runMatrix, researchExecutions, resolveSharedQuotaResult });
       const artifactPath = `references/weekly-delta/${today}.json`;
       mkdirSync(join(ROOT, "references/weekly-delta"), { recursive: true });
       writeFileSync(join(ROOT, artifactPath), `${JSON.stringify(artifact, null, 2)}\n`);
       for (const line of artifact.degraded) console.log(`delta: degraded: ${line}`);
-      const detail = `researchNeeded=${artifact.researchNeeded.length} degraded=${artifact.degraded.length}`;
+      const shadowEligible = (artifact.shadow.recommendations ?? []).filter((r) => r.eligible).length;
+      const detail = `researchNeeded=${artifact.researchNeeded.length} degraded=${artifact.degraded.length} shadowRecommendations=${artifact.shadow.recommendations?.length ?? 0} shadowEligible=${shadowEligible} researchRetrieved=${artifact.researchExecution.counts.retrieved}`;
       console.log(`delta: ${detail}; artifact=${artifactPath}`);
       return { status: artifact.degraded.length > 0 ? "degraded" : "ok", artifactPath, detail };
     },
