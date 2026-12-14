@@ -29,17 +29,18 @@
 //   16 no production writes                 -> "16 fit select without --apply..."
 //
 // HONEST GAPS / adaptations against current interfaces (never faked):
-// - Items 2/3 (lifecycle): selector.mjs has NO lifecycle/retired gate; a
-//   row.lifecycle field is ignored by selection. Item 2 therefore asserts
-//   (a) actual-view passthrough of the lifecycle field, (b) the row still
-//   being a candidate/proposal pick, and (c) weekly-delta classifying
-//   announced-deprecation separately from verified-retirement. Item 3
-//   expresses verified retirement through the marker matrix.mjs itself
-//   emits for an unlisted route (flags "not listed", selector gate 8
-//   runtime-health), plus the weekly-delta verified-retirement class for
-//   the same id; the negative control flips only flags/lifecycle. A pure
-//   lifecycle-only retirement does NOT exclude today: that is a product
-//   finding, recorded here, not hidden by the fixture.
+// - Items 2/3 (lifecycle, #299 closed): selector.mjs and explainFit now
+//   share a lifecycle gate (classifier in fit-intents.mjs): verified-
+//   retired rows fail and are excluded at BOTH fit select and fit explain
+//   (a pin on a retired row is rejected, gate 'lifecycle'); announced
+//   deprecations pass with the announced value as evidence. Item 2 proves
+//   the announced row eligible at fit select with lifecycle-gate pass
+//   evidence (plus actual-view passthrough and the weekly-delta class).
+//   Item 3 proves pure lifecycle-only retirement (no flags marker)
+//   excludes at fit select AND fit explain, with the identical row minus
+//   lifecycle as negative control, a pin-on-retired rejection, and the
+//   effective-date transition: the same fixture flips announced->retired
+//   when deps.now crosses the effective date, at handler level.
 // - Item 7 (effort support): there is no per-route supported-efforts gate
 //   (contextWindows carry token counts, not efforts; capabilitiesByRoute
 //   carries thinking/images booleans and the fit select handler exposes no
@@ -201,17 +202,21 @@ test("01 new model enters universe: fit select + buildMatrixViews proposal inclu
   assert.deepEqual(views.eligible.map((e) => e.route), ["testdom/new-model"]);
 });
 
-test("02 announced deprecation distinct: passthrough at views level, classified separately by weekly-delta", async () => {
-  const rows = [row({ route: "testdom/fading-model", lifecycle: "announced-deprecated" })];
+test("02 announced deprecation distinct: eligible at fit select with lifecycle pass evidence, passthrough, weekly-delta class", async () => {
+  const rows = [row({ route: "testdom/fading-model", lifecycle: "deprecated effective 2027-06-01" })];
   const { code, parsed } = await runFitSelect(rows);
   assert.equal(code, 0);
-  // Selector has no lifecycle gate today: the row remains a candidate and
-  // the proposal pick (documented gap in the file header).
+  // Lifecycle gate (#299): announced deprecation passes with evidence and
+  // the row stays selectable today (candidate + proposal pick).
   assert.deepEqual(parsed.candidates.map((c) => c.route), ["testdom/fading-model"]);
   assert.equal(parsed.selected.route, "testdom/fading-model");
+  assert.deepEqual(parsed.eligible.map((e) => e.route), ["testdom/fading-model"]);
+  const gate = gateOf(parsed.candidates[0], "lifecycle");
+  assert.equal(gate.status, "pass");
+  assert.match(gate.evidence, /announced deprecation: deprecated effective 2027-06-01/);
 
   const views = buildMatrixViews(rows, passingCtx());
-  assert.equal(views.actual[0].lifecycle, "announced-deprecated");
+  assert.equal(views.actual[0].lifecycle, "deprecated effective 2027-06-01");
   assert.equal(views.proposal[0].selectedRoute, "testdom/fading-model");
 
   const delta = compareSnapshots(
@@ -223,13 +228,12 @@ test("02 announced deprecation distinct: passthrough at views level, classified 
   assert.equal(delta.summary.removed, 0);
 });
 
-test("03 verified retirement: retired row excluded even with best price/speed; negative control eligible", async () => {
+test("03 verified retirement: lifecycle-only retired row excluded at fit select AND fit explain even with best price/speed; pin rejected; date transition flips; negative control eligible", async () => {
   const retired = row({
     route: "testdom/retired-model",
     lifecycle: "retired",
-    // The marker matrix.mjs itself emits for an unlisted route; selector
-    // gate 8 (runtime-health) is the handler-level exclusion mechanism.
-    flags: "not listed",
+    // Pure lifecycle retirement: NO flags/health marker. The lifecycle
+    // gate (#299) alone excludes the row.
     price: "$0.10/$0.20",
     tps: 900,
     coding: 99,
@@ -238,9 +242,40 @@ test("03 verified retirement: retired row excluded even with best price/speed; n
   const { code, parsed } = await runFitSelect(rows);
   assert.equal(code, 0);
   assert.deepEqual(parsed.eligible.map((e) => e.route), ["testdom/strong-model"]);
+  assert.equal(parsed.selected.route, "testdom/strong-model");
   const retiredCandidate = parsed.candidates.find((c) => c.route === "testdom/retired-model");
-  assert.equal(gateOf(retiredCandidate, "runtime-health").status, "fail");
-  assert.match(gateOf(retiredCandidate, "runtime-health").evidence, /not listed/);
+  assert.equal(gateOf(retiredCandidate, "lifecycle").status, "fail");
+  assert.match(gateOf(retiredCandidate, "lifecycle").evidence, /lifecycle retired: retired/);
+  assert.match(retiredCandidate.primaryReason, /^lifecycle: fail/);
+
+  // Same fixture through fit explain: lifecycle gate fails there too.
+  const explained = await runFitExplain(rows);
+  const expCandidate = explained.parsed.candidates.find((c) => c.route === "testdom/retired-model");
+  assert.equal(gateOf(expCandidate, "lifecycle").status, "fail");
+  assert.equal(explained.parsed.selected.route, "testdom/strong-model");
+
+  // Operator pin on the retired row: rejected at the lifecycle gate,
+  // selection falls through to the eligible row (never selected-by-pin).
+  const pinned = await runFitSelect(rows, { deps: { pins: { developer: "testdom/retired-model" } } });
+  assert.equal(pinned.parsed.pinRejected.gate, "lifecycle");
+  assert.match(pinned.parsed.pinRejected.reason, /lifecycle retired: retired/);
+  assert.equal(pinned.parsed.selectedByPin, false);
+  assert.equal(pinned.parsed.selected.route, "testdom/strong-model");
+
+  // Date transition at handler level: same fixture announced before the
+  // effective date, retired after it (deps.now crosses 2026-12-15).
+  const dated = row({ route: "testdom/dated-model", lifecycle: "deprecated effective 2026-12-15" });
+  const before = await runFitSelect([dated], { deps: { now: Date.parse("2026-12-01T00:00:00.000Z") } });
+  assert.equal(before.parsed.selected.route, "testdom/dated-model");
+  assert.equal(gateOf(before.parsed.candidates[0], "lifecycle").status, "pass");
+  assert.match(gateOf(before.parsed.candidates[0], "lifecycle").evidence, /announced deprecation/);
+  const after = await runFitSelect([dated], { deps: { now: Date.parse("2026-12-16T00:00:00.000Z") } });
+  assert.equal(after.parsed.selected, null);
+  assert.deepEqual(after.parsed.eligible, []);
+  assert.equal(gateOf(after.parsed.candidates[0], "lifecycle").status, "fail");
+  const afterExplain = await runFitExplain([dated], { deps: { now: Date.parse("2026-12-16T00:00:00.000Z") } });
+  assert.equal(afterExplain.parsed.selected, null);
+  assert.equal(gateOf(afterExplain.parsed.candidates[0], "lifecycle").status, "fail");
 
   // Weekly delta classifies the same id as verified-retirement (distinct
   // from announced-deprecation in test 02).

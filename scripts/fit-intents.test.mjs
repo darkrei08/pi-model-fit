@@ -161,6 +161,33 @@ test("#244-2 quota gate: supplied reservations without an evidence map never pas
   assert.equal(gate(explainOne(row(), "fast-routine"), "quota-evidence").status, "pass", "legacy no-reservations freshness pass preserved");
 });
 
+test("lifecycle gate parity: retired fails explain too, announced/absent pass, retired pin is rejected", () => {
+  const retired = explainOne(row({ lifecycle: "retired" }), "fast-routine");
+  assert.equal(gate(retired, "lifecycle").status, "fail");
+  assert.match(gate(retired, "lifecycle").evidence, /lifecycle retired: retired/);
+  assert.equal(retired.selected, null);
+  const announced = explainOne(row({ lifecycle: "deprecated" }), "fast-routine");
+  assert.equal(gate(announced, "lifecycle").status, "pass");
+  assert.match(gate(announced, "lifecycle").evidence, /announced deprecation: deprecated/);
+  assert.equal(gate(explainOne(row(), "fast-routine"), "lifecycle").status, "pass");
+  // Selector/explain parity on the identical row + injected now.
+  const fixture = row({ lifecycle: "deprecated effective 2026-12-15" });
+  const before = new Date("2026-12-01T00:00:00.000Z");
+  const expBefore = explainOne(fixture, "fast-routine", { now: before });
+  const selBefore = selectRoute({ rows: [fixture], intent: "fast-routine", pins: {}, provenance: FRESH, plans: {}, now: before });
+  assert.equal(gate(expBefore, "lifecycle").status, selBefore.candidates[0].gates.find((g) => g.gate === "lifecycle").status);
+  const after = new Date("2026-12-16T00:00:00.000Z");
+  const expAfter = explainOne(fixture, "fast-routine", { now: after });
+  const selAfter = selectRoute({ rows: [fixture], intent: "fast-routine", pins: {}, provenance: FRESH, plans: {}, now: after });
+  assert.equal(gate(expAfter, "lifecycle").status, "fail");
+  assert.equal(gate(expAfter, "lifecycle").status, selAfter.candidates[0].gates.find((g) => g.gate === "lifecycle").status);
+  // A pin on a retired row is rejected in explain, never emitted as selected.
+  const pinned = explainFit({ rows: [row({ lifecycle: "retired" }), row({ route: "p/other", domain: "p" })], intent: "fast-routine", pins: { developer: row().route }, provenance: FRESH, plans: {} });
+  assert.notEqual(pinned.selected?.route, row().route);
+  assert.match(pinned.pinNotice, /safety beats pin/);
+  assert.match(pinned.pinNotice, /lifecycle/);
+});
+
 // #251 zero-extra-spend (OI-05): synthetic exhaustion only (mock evidence;
 // paid inference NOT RUN, live exhaustion NOT RUN until #192). Same fixture
 // as selector.test.mjs: exhausted opencode-go pool-go must never silently

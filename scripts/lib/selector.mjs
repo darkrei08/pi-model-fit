@@ -112,7 +112,18 @@
 //                       (documented choice: absence of a health signal is not
 //                       evidence of health, and matrix rows carry no health
 //                       field today, so this gate is unknown on live rows).
-//   9+ intent gates     when `intent` is supplied, INTENTS[intent].gates are
+//   9 lifecycle         model lifecycle (#299): verified-retired rows fail
+//                       ('lifecycle retired: <value>'); announced
+//                       deprecations pass with the announced value as
+//                       evidence (selectable today); current/unknown/
+//                       absent pass neutral. Classifier + verdict are
+//                       imported from fit-intents.mjs (no cycle: this
+//                       module already imports fit-intents).
+//                       A pin on a retired row is rejected
+//                       (pinRejected gate 'lifecycle') and selection
+//                       falls through to eligible rows, like fresh quota
+//                       exhaustion: a retired route is never emitted.
+//  10+ intent gates     when `intent` is supplied, INTENTS[intent].gates are
 //                       appended unchanged (imported, not forked), evaluated
 //                       with ctx {plans, contextWindows, benchmarks} exactly
 //                       as explainFit does.
@@ -157,7 +168,9 @@
 // with unchanged evidence (e.g. >=3 alternations), recorded by an existing
 // owner -- then a cooldown belongs in that owner, composed here, not a
 // second memory invented by the selector.
-import { INTENTS, parseMeasured } from "./fit-intents.mjs";
+import { INTENTS, parseMeasured, lifecycleVerdict } from "./fit-intents.mjs";
+
+export { classifyLifecycle, lifecycleVerdict } from "./fit-intents.mjs";
 import { assessFreshness, quotaEntryFresh } from "./cache-policy.mjs";
 import { poolEntryFor, quotaVerdict } from "./quota-verdict.mjs";
 
@@ -170,6 +183,7 @@ export const GATE_ORDER = [
   "entitlement",
   "quota-policy",
   "runtime-health",
+  "lifecycle",
 ];
 export const PRIORITY_AXES = ["quality", "speed", "context", "cost", "quotaPreservation"];
 export const BILLING_TYPES = ["any", "free", "subscription", "api"];
@@ -406,7 +420,9 @@ export function selectRoute({
     gates.push({ gate: "quota-policy", ...quotaVerdict({ row, domain, billing, quotaEvidenceByDomain: quotaByDomain, quotaFreshThisOperation, quotaByBillingPool, quotaReservations }) });
     // 8 runtime health (row markers, then ctx per-route/per-domain evidence)
     gates.push({ gate: "runtime-health", ...healthVerdict(row, runtimeHealthByRoute?.[route] ?? (domain !== null ? runtimeHealthByDomain?.[domain] : undefined)) });
-    // 9+ intent gates (reused, not forked)
+    // 9 lifecycle (#299): imported verdict, shared with explainFit parity.
+    gates.push({ gate: "lifecycle", ...lifecycleVerdict(row, now) });
+    // 10+ intent gates (reused, not forked)
     for (const g of intentGates) gates.push({ gate: g.name, ...g.check(row, ctx) });
 
     const passes = gates.every((g) => g.status === "pass");
@@ -512,7 +528,14 @@ export function selectRoute({
       ? mandatory.map((n) => pinCandidate.gates.find((g) => g.gate === n)).find((g) => g && g.status !== "pass") ?? null
       : (() => { const g = pinCandidate.gates.find((x) => x.gate === "billing-domain"); return g && g.status !== "pass" && /no billing domain|is not in authorizedDomains/.test(g.evidence) ? g : null; })();
     const safetyLabel = strictFinancial ? "billing=subscription" : "unknown financial eligibility";
-    if (blocker) {
+    const lifecycleGate = pinCandidate.gates.find((g) => g.gate === "lifecycle");
+    const lifecycleBlocked = lifecycleGate?.status === "fail";
+    if (lifecycleBlocked && !blocker) {
+      pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: "lifecycle", reason: `lifecycle: fail \u2014 ${lifecycleGate.evidence}` };
+      pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but its model lifecycle is verified-retired (${lifecycleGate.evidence}); safety beats pin for lifecycle, the pin is rejected and selection proceeds from eligible rows`;
+      if (eligible.length) { status = "selected"; selectedCandidate = eligible[0]; }
+      else status = "unavailable";
+    } else if (blocker) {
       status = "unknown";
       pinRejected = { role: pinCandidate.role, route: pinCandidate.route, gate: blocker.gate, reason: `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}` };
       pinNotice = `pin for role ${pinCandidate.role} names ${pinCandidate.route} but fails ${blocker.gate}; safety beats pin for identity/listing, the pin is reported not selected`;

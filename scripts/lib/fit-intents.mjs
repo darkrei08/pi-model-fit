@@ -76,6 +76,81 @@ const pass = (evidence) => ({ status: "pass", evidence });
 const fail = (evidence) => ({ status: "fail", evidence });
 const unknown = (evidence) => ({ status: "unknown", evidence });
 
+// Model lifecycle classification (#299): the single owner for both the
+// selector gate and explainFit parity (selector.mjs already imports this
+// module, so housing the classifier here keeps fit-intents -> selector
+// free of import cycles). Conservative and deterministic:
+//   - contains 'retired' (case-insensitive) -> 'retired' (verified retired).
+//   - 'deprecated effective YYYY-MM-DD': effective date <= now-date ->
+//     'retired'; a future effective date -> 'announced'.
+//   - provider-scoped deprecation ('deprecated/provider-scoped') is NEVER
+//     retired: -> 'announced' even with an effective date present.
+//   - any other 'deprecated'/'deprecation' marker -> 'announced'.
+//   - empty/missing, or explicit current/active/available -> 'current'
+//     (no gate effect: absent lifecycle changes no existing outcome).
+//   - anything else unparseable -> 'unknown' (also no gate effect).
+// `now` may be a Date, an ISO date/datetime string, or epoch ms; the
+// comparison date is the UTC YYYY-MM-DD of `now` (today when absent).
+function lifecycleNowDate(now) {
+  if (now == null) return new Date().toISOString().slice(0, 10);
+  if (typeof now === "string") {
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(now.trim());
+    if (m) {
+      const d = new Date(`${m[1]}T00:00:00.000Z`);
+      if (Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === m[1]) return m[1];
+    }
+    const parsed = new Date(now);
+    return Number.isFinite(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : null;
+  }
+  const d = now instanceof Date ? now : new Date(now);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+}
+function isRealDateString(s) {
+  const d = new Date(`${s}T00:00:00.000Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+export function classifyLifecycle(lifecycleValue, now = undefined) {
+  if (lifecycleValue == null) return "current";
+  const raw = String(lifecycleValue).trim();
+  if (!raw) return "current";
+  const v = raw.toLowerCase();
+  if (v.includes("retired")) return "retired";
+  if (v === "current" || v === "active" || v === "available") return "current";
+  if (/deprecat/.test(v)) {
+    if (v.includes("provider-scoped")) return "announced";
+    const eff = /effective\s+(\d{4}-\d{2}-\d{2})/.exec(v);
+    if (eff) {
+      if (!isRealDateString(eff[1])) return "unknown";
+      const today = lifecycleNowDate(now);
+      if (today === null) return "unknown";
+      return eff[1] <= today ? "retired" : "announced";
+    }
+    if (/effective/.test(v)) return "unknown";
+    return "announced";
+  }
+  return "unknown";
+}
+// Lifecycle gate verdict shared by selector gate 'lifecycle' and the
+// explainFit lifecycle gate, so the same row + now yields the same outcome
+// on both surfaces. Retired fails; announced/current/unknown pass (an
+// announced deprecation is selectable today, with the note as evidence).
+export function lifecycleVerdict(row, now = undefined) {
+  const value = row?.lifecycle ?? null;
+  const cls = classifyLifecycle(value, now);
+  if (cls === "retired") return fail(`lifecycle retired: ${String(value)}`);
+  if (cls === "announced") return pass(`announced deprecation: ${String(value)}`);
+  if (cls === "unknown") return pass(`lifecycle unknown: ${String(value)}; no lifecycle gate effect`);
+  return pass(value == null || String(value).trim() === "" ? "no lifecycle evidence on row" : `lifecycle current: ${String(value)}`);
+}
+function lifecycleGate() {
+  return {
+    name: "lifecycle",
+    check(row, ctx) {
+      return lifecycleVerdict(row, ctx?.now ?? ctx?.lifecycleNow);
+    },
+  };
+}
+
 function speedGate(minTps) {
   return {
     name: "speed",
@@ -290,6 +365,7 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     quotaEvidenceByDomain: quotaEvidenceByDomain ?? null,
     quotaByBillingPool: quotaByBillingPool ?? null,
     quotaReservations,
+    now,
   };
   // Caller may also fold plans/contextWindows/quotaEvidenceByDomain into a ctx-shaped provenance arg; explicit params win.
   if (provenance && typeof provenance === "object") {
@@ -301,7 +377,9 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
     if (quotaReservations === undefined && Object.hasOwn(provenance, "quotaReservations")) ctx.quotaReservations = provenance.quotaReservations;
   }
   const freshness = resolveFreshness(provenance, now);
-  const gates = [...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations)];
+  // Lifecycle first (selector parity: it precedes intent gates there, so a
+  // retired row's primaryReason names lifecycle on both surfaces).
+  const gates = [lifecycleGate(), ...spec.gates, quotaGate(freshness, ctx.quotaEvidenceByDomain, quotaFreshThisOperation === true || provenance?.quotaFreshThisOperation === true, ctx.quotaByBillingPool ?? undefined, ctx.quotaReservations)];
   const pinByRole = pinMap(pins);
 
   const wanted = role != null ? rows.filter((r) => r.role === role || r.role === `alias:${role}`) : rows;
@@ -349,6 +427,9 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
   // unknown eligibility fails closed, the pin is rejected not emitted.
   const badGateOf = (c) => c.gates.find((g) => g.status !== "pass");
   const safetyBlocked = intent === "subscription-only" && selected?.pinned && Boolean(badGateOf(selected));
+  // Lifecycle safety (#299): a pin on a verified-retired row never wins,
+  // under any intent (selector lifecycle pin parity).
+  const lifecycleBlocked = Boolean(selected?.pinned && selected.gates.find((g) => g.gate === "lifecycle")?.status === "fail");
   if (selected?.pinned && !safetyBlocked) {
     selectedByPin = !selected.passes;
     pinNotice = selectedByPin
@@ -357,7 +438,11 @@ export function explainFit({ rows = [], role = null, intent, pins = {}, provenan
   } else if (pinMissing && (role != null || pinRoles.length)) {
     pinNotice = `pin for role ${pinMissing.role} names ${pinMissing.route}, which is not present in matrix rows; it is not emitted and intent ${intent} selection proceeds from rows only`;
   }
-  if (safetyBlocked) {
+  if (lifecycleBlocked) {
+    const bad = selected.gates.find((g) => g.gate === "lifecycle");
+    pinNotice = `pin for role ${selected.role} names ${selected.route} but fails the lifecycle gate (${bad.gate}: ${bad.status}); safety beats pin, the pin is rejected and selection proceeds from rows`;
+    selected = null;
+  } else if (safetyBlocked) {
     const bad = badGateOf(selected);
     pinNotice = `pin for role ${selected.role} names ${selected.route} but fails financial safety under subscription-only (${bad.gate}: ${bad.status}); safety beats pin, the pin is rejected and selection proceeds from rows`;
     selected = null;
