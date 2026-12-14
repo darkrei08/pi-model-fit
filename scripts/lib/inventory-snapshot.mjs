@@ -76,6 +76,11 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
   }
 
   const aliases = settings.modelAliases ?? {};
+  // #320: Pi settings gate which catalog models a workflow child may use.
+  // A route can be catalog-listed yet not enabled; surfacing that gap here
+  // lets pre-dispatch callers fail with a typed code instead of UNKNOWN_MODEL.
+  const enabledModels = readJson(join(dir, "settings.json"))?.enabledModels ?? [];
+  const enabled = new Set(Array.isArray(enabledModels) ? enabledModels : []);
   const resolve = (name) => {
     const suffixed = /^(.*):(off|minimal|low|medium|high|xhigh|max)$/.exec(String(name ?? ""));
     let ref = suffixed ? suffixed[1] : String(name ?? "");
@@ -89,6 +94,7 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
       model: ref,
       effort: effort ?? null,
       available: available.has(ref),
+      enabled: enabled.has(ref),
       context: meta?.context ?? null,
       maxOut: meta?.maxOut ?? null,
       thinking: meta?.thinking ?? null,
@@ -115,8 +121,21 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
       settings: settingsSource,
     },
     availableModels: [...available],
+    enabledModels: [...enabled],
     modelsMetadata,
     aliases: Object.fromEntries(Object.keys(aliases).map((a) => [a, resolve(a)])),
+    aliasDiagnostics: Object.keys(aliases).sort().map((alias) => {
+      const r = resolve(alias);
+      return {
+        alias,
+        role: alias.replace(/-model$/, ""),
+        route: r.model,
+        effort: r.effort,
+        code: !r.available ? "UNKNOWN_MODEL" : !r.enabled ? "MODEL_DISABLED" : "OK",
+        available: r.available,
+        enabled: r.enabled,
+      };
+    }),
     roles: roles.map((r) => ({ ...r, ...(r.model ? resolve(r.model) : {}) })),
   };
 }
