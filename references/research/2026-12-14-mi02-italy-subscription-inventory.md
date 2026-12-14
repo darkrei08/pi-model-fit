@@ -7,6 +7,47 @@ No purchase, no checkout, no inference. Italy EUR checkout prices are UNKNOWN
 where the official page did not render amounts; USD list prices below are
 vendor-published list, never converted to EUR by this ticket.
 
+## Corrigendum MI-R02 (2026-12-14, consolidation)
+
+MI-15 defect: this artifact cited domain names/path fragments only (0 https
+URLs). Repair method: `research_status` reported discovery
+`blocked_by_policy` (hosted-keyless not allowed; not bypassed); direct HTTP
+fetch (the repo toolchain's first fallback) was re-run per recovered URL on
+2026-12-14. A fragment was promoted to a full URL only where the exact
+host+path fragment already existed in this artifact (bullet or source
+list); every URL below returned HTTP 200 on that re-fetch. HTTP 200 proves
+the URL exists today; it does not by itself re-prove each figure, so the
+original wave-1 figures keep their original confidence and the UNKNOWN
+labels below are unchanged.
+
+Recovered URLs (fragment in artifact -> full URL, HTTP 200 2026-12-14):
+`one.google.com/about/google-ai-plans`, `antigravity.google/docs/plans`,
+`claude.com/it/pricing`, `claude.com/pricing`, `chatgpt.com/pricing`,
+`chatgpt.com/it-IT/pricing`, `opencode.ai/go`,
+`opencode.ai/docs/console/go`, `commandcode.ai/pricing`,
+`commandcode.ai/docs/provider`, `commandcode.ai/docs/resources/usage-limits`,
+`docs.z.ai/devpack/overview`, `z.ai/subscribe`, `kimi.ai/membership/pricing`,
+`kimi.com/code/docs/en/kimi-code/membership`,
+`platform.minimax.io/docs/m-plan/intro`, `minimax.io/m-plan`,
+`api-docs.deepseek.com/quick_start/pricing`,
+`github.com/features/copilot/plans`, `cursor.com/pricing`,
+`ai.google.dev/gemini-api/docs/pricing` — each prefixed with `https://`.
+Source-index ids `mi02-*` (2026-12-14) mirror this list.
+
+Explicit downgrades (unchanged figures, weaker standing):
+- OpenAI Help claims cited by article number only (6950777, 9793128,
+  10421635): UNVERIFIED in this artifact. Full Help URLs exist in mi03's
+  summary; that is a cross-reference, not mi02 evidence.
+- OpenCode, Command Code, Kimi, MiniMax, DeepSeek and Copilot bullets had
+  no host/path in the bullet itself (URLs only in the source list):
+  claim-to-URL linkage is INFERRED from the source list, not recorded
+  per claim.
+- Cursor/X Subscription details beyond `cursor.com/pricing`: UNVERIFIED
+  (`docs.grok.com` was host-only/garbled in-artifact).
+- Qwen: remains UNKNOWN (no official page retrieved), as originally stated.
+- Italy EUR checkout totals and VAT-inclusive totals: remain UNKNOWN
+  exactly where the bullets say so; no USD figure was converted.
+
 ## Verified prices
 
 Italy EUR (official IT pages, retrieved):

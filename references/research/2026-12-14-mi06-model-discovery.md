@@ -12,6 +12,54 @@ workflow result. Parent re-verified headline counts against local files where
 noted below. Funnel stages 5-10 (enabled/entitled/inference/quota/financial/
 capability) are UNKNOWN or NOT RUN for every candidate — no inference was run.
 
+## Corrigendum MI-R02 (2026-12-14, consolidation)
+
+MI-15 defect: this artifact named domains/publishers only (0 https URLs).
+Repair: `research_status` discovery is `blocked_by_policy` (hosted-keyless
+off, not bypassed); direct HTTP re-fetch on 2026-12-14. URLs below are
+recovered only from exact fragments in this artifact, from
+`scripts/catalog.mjs`'s fetch template, or from the `mi06-*` source-index
+ids added by MI-12, and each returned HTTP 200 on re-fetch unless stated.
+Everything not listed here stays UNVERIFIED at artifact level.
+
+Recovered URLs:
+- Pi provider catalogs: `https://pi.dev/api/models/providers/{provider}`
+  (template in `scripts/catalog.mjs`; per-provider pages as in mi07).
+  Re-fetched `.../providers/google` 200: both `gemini-4-argon` and
+  `gemini-4-carbon` still listed, no deprecated flag in the entry.
+- OpenCode Go native catalog: `https://opencode.ai/inference/go/v1/models`
+  (200). Current-content check: `glm-5.2` ABSENT, `glm-5.3` present;
+  `beam-free` ABSENT, `beam-contributor` present. Standing: REMOVED in the
+  current catalog (actual today); the removal date is UNKNOWN — a catalog
+  snapshot does not prove when removal happened.
+- OpenAI models: `https://developers.openai.com/api/docs/models` (200).
+- Google models/deprecations: `https://ai.google.dev/gemini-api/docs/models`
+  and `https://ai.google.dev/gemini-api/docs/deprecations#gemini-4-models`
+  (200; content checked, see Argon below).
+- Anthropic models: `https://platform.claude.com/docs/en/models/overview` (200).
+- Xiaomi MiMo deprecations: `https://mimo.mi.com/docs/en-US/updates/deprecate`
+  (200; content checked, see MiMo below).
+
+Deprecation standing after re-fetch (announced != retired):
+- Gemini Argon: ANNOUNCED deprecation VERIFIED — Google: "deprecated.
+  Effective December 15, 2026, it will no longer be available to select in
+  Google AI Studio. API requests automatically route to gemini-4-carbon."
+  As of the 2026-12-14 fetch it was still listed (Google models page and
+  pi.dev), so it was NOT yet retired at access time; Pi listing is not
+  evidence of continued availability after 2026-12-15.
+- MiMo V2.5 / V2.5 Pro: RETIRED VERIFIED — Xiaomi page: "retired on
+  Oct 21, 2026, at 10:00 (UTC+8), and their model IDs no longer work";
+  replacement is the V2.6 series.
+- GLM-5.2 / beam-free on OpenCode Go: REMOVED in current catalog (above);
+  removal date UNKNOWN. CommandCode listing status: UNVERIFIED here.
+
+Explicit downgrades: CommandCode registry/deals enumeration, the OpenAI
+flagship-section specifics, the Google shutdown list beyond Argon, and
+the MARKET-ANNOUNCED watchlist had no in-artifact path and remain
+UNVERIFIED at artifact level (traceable via mi07/source-index `mi06-*`
+ids where those record a URL). The local gateway-cache path cited below
+remains local-file evidence, not a URL.
+
 ## Pi registry (pi.dev, HTTP 200, 2026-12-14)
 
 - openai-codex (11): gpt-5.6-luna/sol/terra, gpt-6-astra, gpt-6-luna, gpt-6-sol,
