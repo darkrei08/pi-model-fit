@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "indexId": "pi-model-fit-parameter-index",
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-12-14",
   "purpose": "Stable registry of the parameters used to compare model routes, prices, context budgets and subscription tiers. Every value cell in a report must name a parameter id from this file.",
   "refreshPolicy": {
     "readEveryRun": true,
@@ -141,17 +141,17 @@
     },
     {
       "id": "monthly-allowance-usd",
-      "label": "Monthly allowance",
+      "label": "Monthly allowance or exclusive-model equivalent",
       "group": "quota",
       "unit": "USD per month",
       "valueType": "number",
       "sourceOfTruth": "vendor plan page",
-      "evidenceSourceIds": ["opencode-go-pricing-and-plans"],
+      "evidenceSourceIds": ["opencode-go-pricing-and-plans", "mi06-opencode-go-catalog-2026-12-14"],
       "gate": "quota-verified",
       "refresh": "every-run",
-      "comparability": "Per model, not per domain; OpenCode Go windows are 5h 20%, week 50%, month 100%.",
-      "unknownValue": "not published",
-      "caveat": "A published ceiling is not observed remaining quota."
+      "comparability": "OpenCode Go is one shared pool; a model USD value is an exclusive-use equivalent, never additive. Windows are 5h rolling 20%, weekly Monday-fixed 50%, monthly 100%.",
+      "unknownValue": "UNKNOWN (not published or shared-pool value not attributable)",
+      "caveat": "A published ceiling is not observed remaining quota; never sum model equivalents."
     },
     {
       "id": "vendor-request-estimate",
@@ -356,17 +356,18 @@
       "unit": "object",
       "valueType": "object",
       "sourceOfTruth": "references/source-index.json",
-      "evidenceSourceIds": ["models-dev-api", "litellm-model-price-map", "pi-dev-provider-index"],
+      "evidenceSourceIds": ["models-dev-api", "litellm-model-price-map", "pi-dev-provider-index", "mi06-pi-catalog-2026-12-14"],
       "gate": "pi-listed",
       "refresh": "every-run",
       "comparability": "Every value cell names a source id, access date and confidence.",
-      "unknownValue": "UNVERIFIED (source not indexed)",
+      "unknownValue": "UNKNOWN (source not indexed)",
       "caveat": "An unindexed URL in a value cell is a defect."
     }
   ],
   "caveats": [
     "A parameter's presence never proves a route is entitled, reachable or in budget.",
-    "A USD 0 route with no published monthly figure stays UNVERIFIED, not unlimited.",
+    "A USD 0 route with no published monthly figure stays UNKNOWN/UNVERIFIED, not unlimited.",
+    "OpenCode Go model dollar figures are exclusive-use equivalents within one shared allowance and are never summed.",
     "Vendor request estimates are estimates at the vendor's assumed request shape, not quotas.",
     "This index defines parameters only; the per-route values remain in references/comparison-canon.md."
   ]

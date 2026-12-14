@@ -1,6 +1,6 @@
 # Model comparison table
 
-Companion table for [`provider-index.md`](provider-index.md) and [`parameter-index.md`](parameter-index.md). Per-route canonical values remain in [`comparison-canon.md`](comparison-canon.md); this file holds the subscription-tier and model-family view used to decide which routes deserve a deeper per-route comparison. Access date for online rows: 2026-11-23.
+Companion table for [`provider-index.md`](provider-index.md) and [`parameter-index.md`](parameter-index.md). Per-route canonical values remain in [`comparison-canon.md`](comparison-canon.md); this file holds the subscription-tier and model-family view used to decide which routes deserve a deeper per-route comparison. Access date for online rows: 2026-12-14.
 
 ## Selected comparison parameters
 
@@ -21,9 +21,9 @@ The full 24-parameter registry is in `parameter-index.md`. These eight parameter
 
 | Provider | Tier | Price/mo | Model families | Billing boundary | Quota window | Evidence gate |
 |---|---|---:|---|---|---|---|
-| `opencode-go` | Go | $10 | DeepSeek V4.1 Flash/V4 Pro, GLM-5.3, GPT-6 Luna and others | dollar-metered key | 5h 20% / week 50% / month 100% | published allowance; remaining quota UNKNOWN |
+| `opencode-go` | Go | $10 | DeepSeek V4.1 Flash/V4 Pro, GLM-5.3, GPT-6 Luna, MiMo V2.6, muse-ember-1.1-free, beam-contributor | ONE shared dollar-metered key; model USD is exclusive equivalent, never additive | 5h rolling 20% / weekly Monday-fixed 50% / month 100% | published allowance; remaining quota UNKNOWN |
 | `opencode-go` | Plus | $40 | same families, higher per-model USD allowance | dollar-metered key | same windows | published allowance; remaining quota UNKNOWN |
-| `opencode-go` | Free | $0 | beam-free, hy4-flash, iceman-contributor-free, longcat-2.5-free | same key, no published ceiling | UNKNOWN | UNVERIFIED, not unlimited |
+| `opencode-go` | Free | $0 | beam-contributor, hy4-flash, iceman-contributor-free, longcat-2.5-free; beam-free historical/deprecated | same key, no published ceiling | UNKNOWN | UNVERIFIED, not unlimited |
 | `openai-codex` | Plus | $20 | GPT-6 Luna/Sol/Astra, 6.1/6.2 Sol | opaque shared account | 5h + weekly, no token quota | quota UNVERIFIED |
 | `openai-codex` | Pro | $100/$200/$500 | same families | opaque shared account | weekly only, no token quota | quota UNVERIFIED |
 | `google-antigravity` | Free / AI Pro / Ultra | $0 / $19.99 / $99.99-$199.99 | Gemini 3.8 Flash, 4 Argon/Carbon/Hydrogen/Neon | gateway projectId | free weekly; paid 5h + weekly, work-based | quota UNVERIFIED |
@@ -53,3 +53,17 @@ The full 24-parameter registry is in `parameter-index.md`. These eight parameter
 - Gemini 4 output limits conflict between unified model-card budgets and route caps; keep both values until a vendor page settles it.
 - Zhipu GLM Coding Plan windows are not published in indexed evidence.
 - No new inference probe was authorized in this task; every recommendation above is document-based and marked accordingly.
+
+## 2026-12-14 candidate and lifecycle overlay
+
+| Candidate / lifecycle item | Stage | Current statement | Source | Next gate |
+|---|---|---|---|---|
+| `gpt-6.3-astra` | 4: catalog evidence | Candidate in OpenAI API catalog; not a Codex route claim | `mi06-openai-models-2026-12-14` | Pi listing, entitlement, inference, quota |
+| `gpt-6.3-aira` | UNKNOWN | Candidate name retained, no retrieved model evidence | `mi06-openai-models-2026-12-14` | retrieve official model evidence |
+| `muse-ember-1.1-free` | 4: catalog evidence | Current Go candidate; not proven Italy-available or entitled | `mi06-opencode-go-catalog-2026-12-14` | Pi listing and bounded inference |
+| `mimo-v2.5` / `mimo-v2.5-pro` | lifecycle: deprecated | Replace with `mimo-v2.6-flash` / `mimo-v2.6-pro`; preserve old rows | `mi06-mimo-deprecations-2026-12-14` | none for current routing |
+| `glm-5.2` | lifecycle: deprecated/provider-scoped | Replace with `glm-5.3`; historical OpenCode-Go-only row | `mi06-opencode-go-catalog-2026-12-14` | none for current routing |
+| `beam-free` | lifecycle: deprecated | Replace with `beam-contributor`; retain promotional snapshot | `mi06-opencode-go-catalog-2026-12-14` | entitlement, inference and quota |
+| `gemini-4-argon` | lifecycle: deprecated 2026-12-15 | Retain historical pricing and Pi-listing conflict note | `mi06-google-models-2026-12-14` | resolve catalog conflict if needed |
+
+All benchmark values remain methodology-specific and dated. UNKNOWN is preferred to an unverified score; no benchmark row is averaged across AA, Terminal-Bench, LiveBench, SWE-bench, Epoch, Arena or Vals.

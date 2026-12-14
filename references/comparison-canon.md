@@ -442,3 +442,26 @@ Sources accessed 2026-11-29: `https://opencode.ai/inference/go/v1/models` (prima
 - Post-2026-11-21 task-matched independent benchmark for the four routes: UNVERIFIED.
 - DeepSeek training/retention conflict and the V4 Pro routing notice versus distinct OpenCode entries: UNRESOLVED.
 - 16.4K gateway output floor versus assigned role requirements: confirmed by the local benchmark; no route substitution is authorized.
+
+## 10. MI-12 regeneration snapshot (2026-12-14)
+
+This snapshot is additive: prior dated rows remain historical evidence. Source ids below are indexed in [`source-index.json`](source-index.json).
+
+| Subject | Current canonical statement | Evidence | Unknowns / conflicts |
+|---|---|---|---|
+| OpenCode Go allowance | One shared allowance per API key. 5h rolling 20%, weekly Monday-fixed 50%, monthly 100%. Model USD figures are exclusive-use equivalents, never additive. | `opencode-go-2026-12-14` | Remaining balance and exact local entitlement UNKNOWN. |
+| MiMo V2.5 / V2.5 Pro | Deprecated; successors MiMo V2.6 Flash / Pro. | `mi06-mimo-deprecations-2026-12-14` | Provider-specific availability after deprecation UNKNOWN. |
+| GLM-5.2 | Deprecated and OpenCode-Go-only historical row; successor GLM-5.3. | `mi06-opencode-go-catalog-2026-12-14` | No current allowance or entitlement evidence. |
+| beam-free | Deprecated; successor beam-contributor. | `mi06-opencode-go-catalog-2026-12-14` | Free-route allowance and inference UNKNOWN. |
+| Gemini 4 Argon | Deprecated effective 2026-12-15; historical pricing retained. | `mi06-google-models-2026-12-14` | Pi catalog listing conflict retained, not resolved. |
+| GPT-6.3 Astra | Candidate, API catalog evidence; not a subscription or gateway entitlement claim. | `mi06-openai-models-2026-12-14` | Codex route, local listing, quota and inference UNKNOWN. |
+| GPT-6.3 Aira | Candidate placeholder retained with explicit UNKNOWN status. | `mi06-openai-models-2026-12-14` | No retrieved model evidence; do not route. |
+| muse-ember-1.1-free | Current candidate catalog row. | `mi06-opencode-go-catalog-2026-12-14` | Italy availability, entitlement, inference, quota, retention and benchmarks UNKNOWN. |
+| Benchmark layer | MI-08 values remain separate by methodology: AA, Terminal-Bench, LiveBench, SWE-bench, Epoch, Arena and Vals are not averaged. | `mi08-artificial-analysis-2026-12-14`, `mi08-terminal-bench-2026-12-14`, `mi08-livebench-2026-12-14`, `mi08-swebench-2026-12-14`, `mi08-epoch-2026-12-14`, `mi08-arena-2026-12-14`, `mi08-vals-2026-12-14` | Local route-level speed, TTFT and inference remain NOT RUN unless separately stated. |
+
+### 10a. MI-12 canonical regeneration rules
+
+- Preserve all older dated observations and decisions; a newer catalog row does not erase a valid historical benchmark.
+- Every new value names a source id and date. Missing evidence is written as `UNKNOWN (reason)` or `NOT APPLICABLE (reason)`.
+- Candidate stages are evidence stages only: catalog evidence does not imply Italy availability, entitlement, inference or quota.
+- The OpenCode Go table must never sum `$100` DeepSeek and `$15` Kimi as `$115`; those are alternative exclusive-use equivalents against one shared pool.

@@ -1,6 +1,6 @@
 # Plan, Allowance and Effort Matrix
 
-Which subscription pays for a route, what ceiling that subscription publishes, and which effort level to spend there. Evidence date: **2026-10-31**. Machine-readable copy: [`plan-allowances.json`](plan-allowances.json). Route attribution and floor checks: `node scripts/quota.mjs --table`.
+Which subscription pays for a route, what ceiling that subscription publishes, and which effort level to spend there. Evidence date: **2026-12-14**. Machine-readable copy: [`plan-allowances.json`](plan-allowances.json). Route attribution and floor checks: `node scripts/quota.mjs --table`.
 
 > **Active policy:** this evidence matrix ranks billing and quota constraints, but the current role assignment is CLIProxyAPI-only. Native provider routes remain candidates/manual overrides and are not silently substituted into active aliases.
 
@@ -8,12 +8,12 @@ Which subscription pays for a route, what ceiling that subscription publishes, a
 
 | Domain | Serves | Kind | Published ceiling | Local accounts | Failure shape |
 |---|---|---|---|---|---|
-| `opencode-go` | native `opencode-go/*`, gateway prefix `go/*` | **dollar-metered** | per-model monthly USD, 5h = 20 %, week = 50 %, month = 100 % | 1 API key | a model refuses; other models keep their own allowance |
+| `opencode-go` | native `opencode-go/*`, gateway prefix `go/*` | **dollar-metered** | ONE shared allowance: 5h rolling = 20 %, weekly Monday-fixed = 50 %, monthly = 100 %; per-model USD is an exclusive equivalent, never additive | 1 API key | the shared pool is depleted; model price differences change burn rate |
 | `openai-codex` | `openai-codex/*`, `cliproxyapi/gpt-*` | opaque | 5-hour **and** weekly limit, no token number | 1 account | one burst starves every gpt route at once |
 | `google-antigravity` | `cliproxyapi/gemini-*` (and Claude when healthy) | opaque | weekly (free tier), 5-hour + weekly (AI Pro/Ultra) | 8 accounts | a tripped cap blocks the **whole account**, not one model |
 | `anthropic` | `anthropic/*`, `cliproxyapi/claude-*` | opaque | 5-hour session + weekly across all models | dead (OAuth expired) | total unavailability until re-login |
 
-Never treat a domain as one pool. `opencode-go` meters per model: DeepSeek V4.1 Flash carries $100/month while Kimi K3.1 Pro carries $15.
+Treat `opencode-go` as one shared pool, not one pool per model. The published per-model dollar figures are exclusive-use equivalents: DeepSeek V4.1 Flash carries $100/month and Kimi K3.1 Pro carries $15/month only when each is considered alone; never sum them. Source: `opencode-go-2026-12-14` / https://opencode.ai/docs/console/go/.
 
 > **Live availability, 2026-11-21 (measured, not vendor):** the 82-probe matrix and sequential confirmations found 49 of 61 Pi-listed routes answering. All 20 active aliases that had used the antigravity domain were blocked: Gemini 3.8/3.5 returned `429 RESOURCE_EXHAUSTED` or `403 VALIDATION_REQUIRED / Verify your account`, and gateway Claude Sonnet returned `429` from the same `antigravity` provider slot. Codex-backed GPT routes and OpenCode Go DeepSeek routes answered in the same run. The active matrix therefore uses `cliproxyapi/go/deepseek-v4.1-flash` and `cliproxyapi/go/deepseek-v4-pro` from the published $10 Go allowance. Gateway visibility and one-line inference remain separate from entitlement and quota; the gateway exposes no rate-limit headers.
 
@@ -29,7 +29,7 @@ Never treat a domain as one pool. `opencode-go` meters per model: DeepSeek V4.1 
 | MiniMax M3.1 Flash | $20 | $4 | $10 | 19,380 | cheap fast tier |
 | Qwen3.8 Flash | $30 | $6 | $15 | 27,000 | cheap fast tier |
 | Claude Haiku 5.5 | $15 | $3 | $7.50 | 19,230 | $0.10/$0.50 under 100K |
-| Beam Free | — | — | — | unlimited | promotional, region-limited: never assign a role |
+| Beam Free | — | — | — | UNKNOWN (no published allowance) | deprecated/replaced by Beam Contributor; historical promotional row, never assign a role |
 
 Request counts are the vendor's own estimate at its own assumed request shape (for DeepSeek: 410 input + 71,300 cached + 310 output tokens), not a quota. Quote them as estimates.
 
