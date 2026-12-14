@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -112,6 +112,56 @@ test("the reports index lists every report and each page renders its markdown", 
   const rendered = read(`${newest.slice(0, -3)}.html`);
   assert.match(rendered, /<article class="report">/);
   assert.doesNotMatch(rendered, /<pre>[^<]*^#/m, "raw markdown leaked into a pre block");
+});
+
+function weeklyDeltaFixtureRoot(deltaFiles) {
+  const root = mkdtempSync(join(tmpdir(), "pi-model-fit-pages-delta-"));
+  mkdirSync(join(root, "references", "gateway-sync", "2026-01-01"), { recursive: true });
+  writeFileSync(join(root, "references", "gateway-sync", "2026-01-01", "catalog.json"), JSON.stringify({ rows: [] }));
+  mkdirSync(join(root, "references", "benchmarks"), { recursive: true });
+  mkdirSync(join(root, "reports"), { recursive: true });
+  if (deltaFiles) for (const [name, doc] of Object.entries(deltaFiles)) {
+    mkdirSync(join(root, "references", "weekly-delta"), { recursive: true });
+    writeFileSync(join(root, "references", "weekly-delta", name), JSON.stringify(doc));
+  }
+  return root;
+}
+
+test("weekly delta: latest artifact renders a Weekly changes section; absent artifact omits it", () => {
+  const older = { generatedAt: "2026-01-08T00:00:00.000Z", researchNeeded: [{ id: "old-model", reason: "stale-source" }], degraded: [], delta: { summary: { added: 9 }, changes: [] } };
+  const latest = {
+    generatedAt: "2026-01-15T10:00:00.000Z",
+    researchNeeded: [{ id: "model-a", reason: "stale-source" }, { id: "model-b", reason: "confirmed-change" }],
+    degraded: ["delta: previous allowances unavailable: boom"],
+    delta: { summary: { added: 1, "confirmed-change": 2, unchanged: 5 }, changes: [{ section: "models", id: "model-a", class: "added" }] },
+  };
+  const root = weeklyDeltaFixtureRoot({ "2026-01-08.json": older, "2026-01-15.json": latest });
+  const out = mkdtempSync(join(tmpdir(), "pi-model-fit-pages-out-"));
+  try {
+    const built = build({ sourceDir: join(root, "reports"), outputDir: out, root });
+    assert.equal(built.data.weeklyDelta.file, "2026-01-15.json");
+    assert.equal(built.data.weeklyDelta.date, "2026-01-15");
+    assert.deepEqual(built.data.weeklyDelta.researchNeeded, latest.researchNeeded);
+    assert.deepEqual(built.data.weeklyDelta.deltaClassCounts, { added: 1, "confirmed-change": 2, unchanged: 5 });
+    assert.deepEqual(built.data.weeklyDelta.degraded, latest.degraded);
+    const index = readFileSync(join(out, "index.html"), "utf8");
+    assert.match(index, /Weekly changes/);
+    assert.match(index, /2026-01-15/);
+    assert.match(index, /model-a/);
+    assert.match(index, /stale-source/);
+    assert.match(index, /model-b/);
+    assert.match(index, /confirmed-change/);
+    assert.match(index, /added/);
+    assert.doesNotMatch(index, /old-model/, "only the latest delta artifact is rendered");
+    assert.doesNotMatch(index, /<script[^>]+src=/i);
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+  const bare = weeklyDeltaFixtureRoot(null);
+  const bareOut = mkdtempSync(join(tmpdir(), "pi-model-fit-pages-out-"));
+  try {
+    const built = build({ sourceDir: join(bare, "reports"), outputDir: bareOut, root: bare });
+    assert.equal(built.data.weeklyDelta, null);
+    assert.doesNotMatch(readFileSync(join(bareOut, "index.html"), "utf8"), /Weekly changes/);
+  } finally { rmSync(bare, { recursive: true, force: true }); rmSync(bareOut, { recursive: true, force: true }); }
 });
 
 test("the markdown reader escapes HTML and keeps tables and code fences", () => {
