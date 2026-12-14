@@ -46,6 +46,40 @@ sudo systemctl enable --now weekly-refresh.timer
 systemctl list-timers weekly-refresh.timer
 ```
 
+## Dedicated weekly worktree (host recovery, 2026-12-14, #259)
+
+The service must not run in an interactive checkout: the first scheduled
+elapse (2026-12-14 06:17:13 CET) failed because the main clone held eight
+uncommitted paths from a manual session. Recovery on this host:
+
+- The dirty main-clone state was preserved verbatim on local branch
+  `checkpoint/weekly-recovery-20261214` (not pushed), then the clone was
+  fast-forwarded clean to `origin/main` (`ff5c163`, v0.8.0).
+- A dedicated worktree `/root/git/personale/pi.dev/pi-model-fit-weekly` on
+  branch `weekly/evidence-refresh` (tracking `origin/dev`) is owned solely
+  by the timer. Interactive/research sessions never work there, so a running
+  workflow cannot dirty the timer's tree; the script's dirty-tree guard
+  stays as the backstop.
+- Drop-in `/etc/systemd/system/weekly-refresh.service.d/override.conf`
+  (the installed unit file itself is untouched) sets that
+  `WorkingDirectory` and two `ExecStartPre` steps: `git fetch origin dev`
+  then `git rebase origin/dev`, so each run rebases the weekly evidence
+  commits onto the newest dev before executing. A failed fetch/rebase does
+  not mask the script's dirty-tree refusal, which fails the run visibly.
+- Verified before enabling: `node scripts/weekly-refresh.mjs --dry-run` in
+  the dedicated worktree → outcome ok, exit 0 (quota-move skipped in
+  dry-run, no routing change). A dry-run is not a production execution;
+  #259 closes only after a real scheduled run succeeds.
+- Weekly evidence commits land on `weekly/evidence-refresh` and are pushed
+  by the script; merge that branch to dev through the normal PR path.
+- Rollback: remove the drop-in (`sudo rm /etc/systemd/system/weekly-refresh.service.d/override.conf`,
+  `sudo systemctl daemon-reload`) and remove the worktree
+  (`git worktree remove /root/git/personale/pi.dev/pi-model-fit-weekly`);
+  the unit falls back to the main clone checkout. The checkpoint branch
+  keeps the pre-recovery main-clone state on this host.
+- No `EnvironmentFile` is set by the drop-in: live quota legs (#192) stay a
+  separate operator provisioning question and never block this path.
+
 Monday 06:15 local, with `Persistent=true` so a machine that was off catches up.
 `journalctl -u weekly-refresh -n 50` shows the last run.
 
