@@ -5,13 +5,18 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, appendFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { compareSnapshots } from "../weekly-delta.mjs";
 
 export const ISSUE_TITLE = "Weekly refresh failed";
 export const ISSUE_LABEL = "weekly-refresh-failed";
 // Canonical triage label (docs/agents/triage-labels.md) so the auto-filed failure enters triage.
 const TRIAGE_LABEL = "needs-triage";
 export const GATE_STEPS = ["sync", "overlay", "usage", "quota-move", "ingest", "report"];
-export const STEP_ORDER = [...GATE_STEPS, "site"];
+// Continuous-research stages (#297): non-gating, run after ingest and before
+// report so the dated report can carry their detail. A failure degrades
+// visibly in researchStages and never changes outcome.status.
+export const RESEARCH_STEPS = ["freshness", "retrieval", "delta"];
+export const STEP_ORDER = ["sync", "overlay", "usage", "quota-move", "ingest", ...RESEARCH_STEPS, "report", "site"];
 
 const STATUSES = new Set(["ok", "failed", "partial"]);
 
@@ -23,19 +28,23 @@ export function errorHeadOf(error, maxLength = 200) {
   return collapsed.length > maxLength ? `${collapsed.slice(0, maxLength - 1)}…` : collapsed;
 }
 
-export function okOutcome(completedSteps = []) {
-  return { status: "ok", failedStep: null, errorHead: null, completedSteps: [...completedSteps] };
+export function okOutcome(completedSteps = [], researchStages = null) {
+  const outcome = { status: "ok", failedStep: null, errorHead: null, completedSteps: [...completedSteps] };
+  if (researchStages) outcome.researchStages = researchStages;
+  return outcome;
 }
 
 // No completed gate step means nothing refreshed ("failed"); any progress
 // before the failure means the evidence on disk is a mix ("partial").
-export function classifyOutcome(completedSteps, failedStep, error) {
-  return {
+export function classifyOutcome(completedSteps, failedStep, error, researchStages = null) {
+  const outcome = {
     status: completedSteps.length > 0 ? "partial" : "failed",
     failedStep,
     errorHead: errorHeadOf(error),
     completedSteps: [...completedSteps],
   };
+  if (researchStages) outcome.researchStages = researchStages;
+  return outcome;
 }
 
 const inlineCode = (value) => String(value ?? "").replace(/`/g, "'").replace(/\r?\n/g, " ");
@@ -47,6 +56,14 @@ export function formatOutcomeSection(outcome) {
     lines.push(`- Completed steps: ${outcome.completedSteps.filter((step) => step !== "site").map((step) => `\`${inlineCode(step)}\``).join(", ")}`);
   }
   if (outcome.errorHead) lines.push(`- Error: \`${inlineCode(outcome.errorHead)}\``);
+  if (outcome.researchStages && typeof outcome.researchStages === "object") {
+    for (const [name, stage] of Object.entries(outcome.researchStages)) {
+      const bits = [`status: ${stage?.status ?? "unknown"}`];
+      if (stage?.artifactPath) bits.push(`artifact: ${stage.artifactPath}`);
+      if (stage?.detail) bits.push(inlineCode(stage.detail));
+      lines.push(`- Research ${inlineCode(name)}: ${inlineCode(bits.join("; "))}`);
+    }
+  }
   return lines.join("\n");
 }
 
@@ -62,12 +79,14 @@ export function parseOutcomeEnv(raw) {
   try {
     const parsed = JSON.parse(raw);
     if (!STATUSES.has(parsed?.status)) return null;
-    return {
+    const outcome = {
       status: parsed.status,
       failedStep: typeof parsed.failedStep === "string" ? parsed.failedStep : null,
       errorHead: typeof parsed.errorHead === "string" ? parsed.errorHead : null,
       completedSteps: Array.isArray(parsed.completedSteps) ? parsed.completedSteps.filter((s) => typeof s === "string") : [],
     };
+    if (parsed.researchStages && typeof parsed.researchStages === "object" && !Array.isArray(parsed.researchStages)) outcome.researchStages = parsed.researchStages;
+    return outcome;
   } catch {
     return null;
   }
@@ -198,33 +217,197 @@ export function quotaMoveStepOutcome({ dryRun = false, env = process.env, run } 
   return evaluateQuotaMove({ env, run });
 }
 
-// Runs the refresh steps in order, stopping at the first failure. The site
-// (scratch build) step runs only when every gate step is green. On failure
-// before a usable report, or when the site step fails after one, the report
-// step is re-run best-effort with the outcome so the dated report carries it;
-// if that also fails the caller appends the section (needsOutcomeAppend).
-export function runRefreshSteps(stepFns) {
+// --- Continuous research (#297): freshness, targeted retrieval, delta -----
+// Pure/injectable helpers so the weekly script stays thin wiring. Nothing
+// here mutates production routing: read-only probes and shadow-only delta.
+export const SOURCE_MAX_AGE_ENV = "PI_MODEL_FIT_SOURCE_MAX_AGE_DAYS";
+export const DEFAULT_SOURCE_MAX_AGE_DAYS = 30;
+const DAY_MS = 86_400_000;
+const PROBE_TIMEOUT_MS = 10_000;
+const isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+
+export function sourceMaxAgeDays(env = process.env) {
+  const parsed = Number(env?.[SOURCE_MAX_AGE_ENV]);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_SOURCE_MAX_AGE_DAYS;
+}
+
+const toMs = (value) => {
+  if (value == null) return null;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  return Number.isFinite(ms) ? ms : null;
+};
+
+// Source-index adaptation: entries are a list under `sources` (or a bare
+// list / id map); checkedAt lives at verification.checkedAt in the registry.
+function sourceEntries(sources) {
+  const list = Array.isArray(sources) ? sources : Array.isArray(sources?.sources) ? sources.sources : isPlain(sources) ? Object.entries(sources).map(([id, entry]) => ({ id, ...(isPlain(entry) ? entry : {}) })) : [];
+  return list.map((entry, index) => {
+    const src = isPlain(entry) ? entry : {};
+    return {
+      id: src.id != null ? String(src.id) : `source-${index}`,
+      url: typeof src.url === "string" && src.url.trim() ? src.url : null,
+      checkedAt: src.verification?.checkedAt ?? src.checkedAt ?? src.capturedAt ?? src.accessed ?? null,
+      status: src.verification?.status ?? src.status ?? null,
+      raw: src,
+    };
+  });
+}
+
+export function assessSourceFreshness(sources, now = new Date(), maxAgeDays) {
+  const maxAge = Number.isFinite(maxAgeDays) && maxAgeDays >= 0 ? maxAgeDays : sourceMaxAgeDays();
+  const nowMs = toMs(now) ?? Date.now();
+  const out = {};
+  for (const entry of sourceEntries(sources)) {
+    const checkedMs = toMs(entry.checkedAt);
+    if (!entry.url || checkedMs === null) {
+      out[entry.id] = { status: "unavailable", checkedAt: entry.checkedAt != null ? String(entry.checkedAt) : null, ageDays: null, url: entry.url };
+      continue;
+    }
+    const ageDays = (nowMs - checkedMs) / DAY_MS;
+    out[entry.id] = { status: ageDays <= maxAge ? "fresh" : "stale", checkedAt: String(entry.checkedAt), ageDays, url: entry.url };
+  }
+  return out;
+}
+
+export async function probeSourceUrls(sources, fetchImpl) {
+  const doFetch = typeof fetchImpl === "function" ? fetchImpl : globalThis.fetch;
+  const signal = typeof globalThis.AbortSignal?.timeout === "function" ? globalThis.AbortSignal.timeout(PROBE_TIMEOUT_MS) : undefined;
+  const entries = await Promise.all(sourceEntries(sources).map(async (entry) => {
+    if (!entry.url || typeof doFetch !== "function") {
+      return [entry.id, { status: "source-unavailable", httpStatus: null, url: entry.url, reason: entry.url ? "fetch unavailable" : "missing-url" }];
+    }
+    try {
+      const res = await doFetch(entry.url, { method: "GET", signal });
+      const httpStatus = typeof res?.status === "number" ? res.status : null;
+      return [entry.id, httpStatus !== null && httpStatus < 400 ? { status: "ok", httpStatus, url: entry.url } : { status: "source-unavailable", httpStatus, url: entry.url, reason: httpStatus === null ? "no http status" : `http ${httpStatus}` }];
+    } catch (error) {
+      return [entry.id, { status: "source-unavailable", httpStatus: null, url: entry.url, reason: errorHeadOf(error) }];
+    }
+  }));
+  return Object.fromEntries(entries);
+}
+
+// Delta adapter: plan-allowances domains and source-index entries become the
+// compareSnapshots sections allowances/sources keyed by domain/id. Only the
+// comparable fields weekly-delta reads are carried (status, price/context/
+// output/efforts passthrough, checkedAt, url); nothing is invented.
+export function adaptSnapshot(allowancesData, sourceIndexData) {
+  const domains = isPlain(allowancesData?.domains) ? allowancesData.domains : {};
+  const allowances = {};
+  for (const [domain, raw] of Object.entries(domains)) {
+    const entry = isPlain(raw) ? raw : {};
+    const picked = { status: entry.status ?? null, checkedAt: entry.evidenceRefreshedAt ?? entry.checkedAt ?? allowancesData?.capturedAt ?? null };
+    for (const key of ["priceUsd", "price", "contextWindow", "context", "maxOutput", "maxTokens", "efforts"]) {
+      if (entry[key] !== undefined) picked[key] = entry[key];
+    }
+    allowances[domain] = picked;
+  }
+  const sources = {};
+  for (const entry of sourceEntries(sourceIndexData)) {
+    sources[entry.id] = { status: entry.status, checkedAt: entry.checkedAt != null ? String(entry.checkedAt) : null, url: entry.url };
+  }
+  return { allowances, sources };
+}
+
+const DELTA_REASONS = new Map([
+  ["confirmed-change", "confirmed-change"],
+  ["announced-deprecation", "announced-deprecation"],
+  ["verified-retirement", "verified-retirement"],
+  ["new-conflict", "new-conflict"],
+  ["source-unavailable", "source-unavailable"],
+]);
+
+export function deriveResearchNeeded({ freshness = {}, probes = {}, delta = null } = {}) {
+  const seen = new Set();
+  const needed = [];
+  const add = (id, reason) => {
+    if (id == null || seen.has(`${id} ${reason}`)) return;
+    seen.add(`${id} ${reason}`);
+    needed.push({ id: String(id), reason });
+  };
+  for (const [id, entry] of Object.entries(freshness ?? {})) {
+    if (entry?.status === "stale") add(id, "stale-source");
+    else if (entry?.status === "unavailable") add(id, "source-unavailable");
+  }
+  for (const [id, entry] of Object.entries(probes ?? {})) {
+    if (entry?.status === "source-unavailable") add(id, "source-unavailable");
+  }
+  for (const change of Array.isArray(delta?.changes) ? delta.changes : []) {
+    const reason = DELTA_REASONS.get(change?.class);
+    if (reason) add(change.id, reason);
+    else if (change?.stale === true) add(change.id, "stale-source");
+  }
+  needed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.reason < b.reason ? -1 : a.reason > b.reason ? 1 : 0));
+  return needed;
+}
+
+// Builds the weekly-delta artifact. gitShow(path) returns file text or throws
+// (injected in tests); a failed previous read degrades visibly and marks
+// delta.previousUnavailable instead of failing the refresh. Shadow: matrix
+// rows carry no selector passes/gates evidence, so shadowRouting (which
+// requires a selection with gate-passing candidates) is not wired; the note
+// records that mismatch honestly rather than forcing a fake selection.
+export function buildWeeklyDelta({ gitShow, currentAllowances, currentSources, freshness = {}, probes = {}, now = new Date(), runMatrix, maxAgeDays } = {}) {
+  const degraded = [];
+  const readPrevious = (path, label) => {
+    try { return JSON.parse(gitShow(path)); } catch (error) { degraded.push(`delta: previous ${label} unavailable: ${errorHeadOf(error)}`); return null; }
+  };
+  const previous = adaptSnapshot(readPrevious("references/plan-allowances.json", "allowances"), readPrevious("references/source-index.json", "sources"));
+  const next = adaptSnapshot(currentAllowances, currentSources);
+  // Same age bound as freshness (env or 30d), not weekly-delta's own 7d default.
+  const delta = compareSnapshots(previous, next, { now, maxAgeDays: Number.isFinite(maxAgeDays) && maxAgeDays >= 0 ? maxAgeDays : sourceMaxAgeDays() });
+  delta.previousUnavailable = degraded.length > 0;
+
+  let shadow = { rows: 0, note: "shadow-routing lib not wired: signature mismatch" };
+  try {
+    const raw = typeof runMatrix === "function" ? runMatrix() : null;
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const rows = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.rows) ? parsed.rows : [];
+    shadow = { rows: rows.length, note: "shadow-routing lib not wired: signature mismatch" };
+  } catch (error) {
+    degraded.push(`delta: matrix shadow unavailable: ${errorHeadOf(error)}`);
+  }
+
+  const nowMs = toMs(now);
+  return {
+    generatedAt: nowMs !== null ? new Date(nowMs).toISOString() : String(now),
+    freshness,
+    probes,
+    researchNeeded: deriveResearchNeeded({ freshness, probes, delta }),
+    delta,
+    shadow,
+    degraded,
+  };
+}
+
+// Runs the refresh steps in order, stopping at the first gate failure. The
+// site (scratch build) step runs only when every gate step is green. Research
+// stages are failure-isolated: a throw or degraded return is recorded in
+// outcome.researchStages and never fails the refresh. Async because the
+// retrieval stage awaits bounded fetch probes; sync step fns still work.
+// On failure before a usable report, or when the site step fails after one,
+// the report step is re-run best-effort with the outcome so the dated report
+// carries it; if that also fails the caller appends (needsOutcomeAppend).
+export async function runRefreshSteps(stepFns) {
   const ran = [];
   const completed = [];
+  const researchStages = {};
   let reportEmbedded = false;
   let outcome = null;
   let quotaMoveOutcome = null;
 
-  const invoke = (name, arg) => {
+  const invoke = async (name, arg) => {
     ran.push(name);
-    return stepFns[name](arg);
+    return await stepFns[name](arg);
   };
 
   for (const name of STEP_ORDER) {
     if (name === "quota-move") {
-      // Non-gating (#19 C10): absent env/source or any evaluation error is
-      // a recorded unknown/no-op, never a refresh failure. A missing step
-      // function (older callers/tests) counts as that same no-op.
       if (typeof stepFns[name] !== "function") {
         quotaMoveOutcome = { outcome: "unknown", ran: false, detail: "no quota-move step configured (no-op)" };
       } else {
         try {
-          quotaMoveOutcome = invoke(name) ?? { outcome: "unknown", ran: true, detail: "quota-move step returned no outcome" };
+          quotaMoveOutcome = await invoke(name) ?? { outcome: "unknown", ran: true, detail: "quota-move step returned no outcome" };
         } catch (error) {
           quotaMoveOutcome = { outcome: "unknown", ran: true, detail: `quota-move evaluation unavailable: ${errorHeadOf(error)}` };
         }
@@ -232,40 +415,57 @@ export function runRefreshSteps(stepFns) {
       completed.push(name);
       continue;
     }
+    if (RESEARCH_STEPS.includes(name)) {
+      if (typeof stepFns[name] !== "function") {
+        researchStages[name] = { status: "degraded", detail: `no ${name} step configured (no-op)` };
+      } else {
+        try {
+          const returned = await invoke(name);
+          const detail = isPlain(returned) ? returned : {};
+          researchStages[name] = { status: detail.status === "degraded" ? "degraded" : "ok", ...detail };
+          if (researchStages[name].status === "degraded") console.log(`weekly-refresh: research stage ${name} degraded: ${researchStages[name].errorHead ?? researchStages[name].detail ?? "see artifact"}`);
+        } catch (error) {
+          researchStages[name] = { status: "degraded", errorHead: errorHeadOf(error) };
+          console.log(`weekly-refresh: research stage ${name} degraded: ${errorHeadOf(error)}`);
+        }
+      }
+      completed.push(name);
+      continue;
+    }
     if (name === "site") {
       if (!GATE_STEPS.every((step) => completed.includes(step))) {
-        outcome ??= classifyOutcome(completed, "site", new Error("gate steps incomplete"));
+        outcome ??= classifyOutcome(completed, "site", new Error("gate steps incomplete"), { ...researchStages });
         break;
       }
       try {
-        invoke("site");
+        await invoke("site");
         completed.push("site");
       } catch (error) {
-        outcome = classifyOutcome(completed, "site", error);
+        outcome = classifyOutcome(completed, "site", error, { ...researchStages });
       }
       break;
     }
     try {
       if (name === "report") {
-        invoke("report", okOutcome(completed));
+        await invoke("report", okOutcome(completed, { ...researchStages }));
         reportEmbedded = true;
       } else {
-        invoke(name);
+        await invoke(name);
       }
       completed.push(name);
     } catch (error) {
-      outcome = classifyOutcome(completed, name, error);
+      outcome = classifyOutcome(completed, name, error, { ...researchStages });
       break;
     }
   }
 
-  outcome ??= okOutcome(completed);
+  outcome ??= okOutcome(completed, { ...researchStages });
 
   if (outcome.status !== "ok") {
     const needsEmbeddedReport = !completed.includes("report") || outcome.failedStep === "site";
     if (needsEmbeddedReport) {
       try {
-        invoke("report", outcome);
+        await invoke("report", outcome);
         reportEmbedded = true;
         if (!completed.includes("report")) completed.push("report");
       } catch {
@@ -274,5 +474,5 @@ export function runRefreshSteps(stepFns) {
     }
   }
 
-  return { outcome, ran, completed, needsOutcomeAppend: outcome.status !== "ok" && !reportEmbedded, quotaMoveOutcome };
+  return { outcome, ran, completed, needsOutcomeAppend: outcome.status !== "ok" && !reportEmbedded, quotaMoveOutcome, researchStages };
 }
