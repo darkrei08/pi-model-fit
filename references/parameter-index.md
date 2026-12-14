@@ -16,7 +16,7 @@ Read this file before any model comparison. Every material cell in a report must
 | 6 | `subscription-price-usd-month` | Subscription price | USD/month | vendor plan page | catalog-listed | not published |
 | 7 | `five-hour-window` | 5-hour window | percent or enum | vendor plan page | quota-verified | not published |
 | 8 | `weekly-window` | Weekly window | percent or enum | vendor plan page | quota-verified | not published |
-| 9 | `monthly-allowance-usd` | Monthly allowance | USD/month | vendor plan page | quota-verified | not published |
+| 9 | `monthly-allowance-usd` | Monthly allowance or exclusive-model equivalent | USD/month | vendor plan page | quota-verified | UNKNOWN (shared pool; model value is not additive) |
 | 10 | `vendor-request-estimate` | Vendor request estimate | requests/window | vendor plan page | catalog-listed | UNKNOWN (no vendor estimate) |
 | 11 | `price-input-per-mtok` | Price in / 1M | USD/1M | vendor pricing + `scripts/prices.mjs` | catalog-listed | UNKNOWN (no published API price) |
 | 12 | `price-output-per-mtok` | Price out / 1M | USD/1M | vendor pricing + `scripts/prices.mjs` | catalog-listed | UNKNOWN (no published API price) |
@@ -31,14 +31,14 @@ Read this file before any model comparison. Every material cell in a report must
 | 21 | `intelligence-index` | Intelligence index | score | observations + benchmark | catalog-listed | UNKNOWN (no comparable score) |
 | 22 | `retention-and-training` | Retention / training use | days + enum | vendor privacy terms | catalog-listed | UNKNOWN (vendor terms not read) |
 | 23 | `evidence-state` | Four-gate evidence state | enum set | derived | pi-listed | UNVERIFIED |
-| 24 | `provenance` | Source id, URL, date, confidence | object | `source-index.json` | pi-listed | UNVERIFIED (source not indexed) |
+| 24 | `provenance` | Source id, URL, date, confidence | object | `source-index.json` | pi-listed | UNKNOWN (source must be indexed before use) |
 
 ## Evidence rules
 
 - **E1** One gate per cell: `pi-listed`, `entitled`, `inference-verified`, `quota-verified`. A success promotes exactly one gate.
 - **E2** Every value cites an `evidenceSourceIds` entry that exists in `source-index.json`. An unindexed URL is a defect.
 - **E3** `UNKNOWN`, `not published` and `UNVERIFIED` with a reason beat an inferred number. An empty cell is a defect.
-- **E4** Quotas and prices never substitute. No allowance-to-token conversion without a vendor formula.
+- **E4** Quotas and prices never substitute. No allowance-to-token conversion without a vendor formula. OpenCode Go model dollar figures are exclusive-use equivalents within one shared pool and must never be summed.
 - **E5** Vendor request estimates carry "vendor estimate, not quota" plus the assumed request shape.
 - **E6** Route caps are not vendor limits; record both when they disagree.
 - **E7** Benchmark cells carry index version, effort, filter state and capture date. Disputed values stay paired, never averaged.
