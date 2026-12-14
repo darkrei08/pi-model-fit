@@ -7,6 +7,9 @@ import { detectOpenAIPlan } from "./plan-status.mjs";
 import { getInventorySnapshot } from "./lib/inventory-snapshot.mjs";
 import { allowanceFor, attributeDomain, checkOutputFloor, parseTokenCount } from "./quota.mjs";
 import { selectRoute } from "./lib/selector.mjs";
+import { INTENTS } from "./lib/fit-intents.mjs";
+import { getQuotaEvidenceSnapshot } from "./lib/quota-remaining.mjs";
+import { parseCountBounds } from "./context-policy.mjs";
 import { empiricalFromObserved, findAllowanceEntry, pricesFromAllowanceEntry } from "./capacity-estimate.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -109,6 +112,100 @@ export const TASK_CLASS_INTENTS = Object.freeze({
   Exceptional: "long-context-research",
 });
 
+// RC-06 task family per fit intent, derived from each INTENTS description in
+// fit-intents.mjs (routine=low-latency everyday, development=general coding,
+// reasoning=deep reasoning, review=critical review, cost=$0/$0 price,
+// subscription=detected plan, research=long-context coverage). The full
+// two-axis (complexity x family) API is deliberately deferred: complexity
+// stays the task class and family stays derived from the single intent, so
+// --intent remains a one-value override, not a second axis.
+export const TASK_FAMILY_BY_INTENT = Object.freeze({
+  "fast-routine": "routine",
+  "balanced-development": "development",
+  "deep-reasoning": "reasoning",
+  "critical-review": "review",
+  "free-routes-only": "cost",
+  "subscription-only": "subscription",
+  "long-context-research": "research",
+});
+
+// Views-context acquisition (RC-01): provenance + context/capability maps
+// from the SAME inventory snapshot seam the rows use, and shared quota
+// evidence via the quota-remaining snapshot owner. Adaptation note:
+// resolveSharedQuota lives unexported in command-registry.mjs (importing it
+// would cycle and duplicate its deps plumbing); the owner it wraps is
+// getQuotaEvidenceSnapshot in quota-remaining.mjs, called here with
+// {refresh:false} exactly as fit select/explain call resolveSharedQuota.
+// Bound parsing reuses context-policy parseCountBounds (the helper
+// command-registry deriveSelectContext uses), not a fork. Every dep is
+// injectable; any resolution failure degrades to empty maps plus a
+// viewsContextNote string - never fabricated evidence.
+export async function buildViewsContext(deps = {}) {
+  const notes = [];
+  let provenance = deps.provenance ?? deps.provenanceFreshness ?? undefined;
+  let contextWindows = deps.contextWindows;
+  let capabilitiesByRoute = deps.capabilitiesByRoute;
+  if (provenance === undefined || contextWindows === undefined || capabilitiesByRoute === undefined) {
+    try {
+      const getSnapshot = deps.getSnapshot ?? getInventorySnapshot;
+      const snap = await getSnapshot({ refresh: false, ...(deps.piDir ? { piDir: deps.piDir } : {}) });
+      provenance ??= snap?.provenance ?? null;
+      const metadata = snap?.inventory?.modelsMetadata ?? {};
+      if (contextWindows === undefined) {
+        contextWindows = {};
+        for (const [route, meta] of Object.entries(metadata)) {
+          const bounds = parseCountBounds(meta?.context);
+          if (bounds) contextWindows[route] = bounds.upper;
+        }
+      }
+      if (capabilitiesByRoute === undefined) {
+        capabilitiesByRoute = {};
+        for (const [route, meta] of Object.entries(metadata)) {
+          if (meta?.thinking != null || meta?.images != null) capabilitiesByRoute[route] = { thinking: meta.thinking, images: meta.images };
+        }
+      }
+    } catch (error) {
+      notes.push(`views context snapshot unavailable: ${String(error?.message ?? error).split("\n", 1)[0]}`);
+      provenance ??= null;
+      contextWindows ??= {};
+      capabilitiesByRoute ??= {};
+    }
+  }
+  let quotaEvidenceByDomain = deps.quotaEvidenceByDomain ?? {};
+  let quotaByBillingPool = deps.quotaByBillingPool;
+  let quotaFreshThisOperation = deps.quotaFreshThisOperation ?? false;
+  if (!deps.quotaEvidenceByDomain) {
+    try {
+      const resolveShared = deps.resolveSharedQuota ?? (async ({ refresh = false } = {}) => getQuotaEvidenceSnapshot({
+        refresh,
+        ...(deps.env ? { env: deps.env } : {}),
+        ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+        ...(deps.now !== undefined ? { now: deps.now } : {}),
+        ...(deps.snapshotPath !== undefined ? { snapshotPath: deps.snapshotPath } : {}),
+      }));
+      const remaining = await resolveShared({ refresh: false });
+      quotaEvidenceByDomain = remaining?.evidence ?? {};
+      quotaByBillingPool ??= remaining?.byBillingPool ?? undefined;
+      // Fresh = !stale, mirroring the fit select handler semantics.
+      quotaFreshThisOperation = remaining != null && remaining.stale !== true;
+    } catch (error) {
+      notes.push(`views context quota unavailable: ${String(error?.message ?? error).split("\n", 1)[0]}`);
+      quotaEvidenceByDomain = {};
+      quotaFreshThisOperation = false;
+    }
+  }
+  const ctx = {
+    provenance: provenance ?? null,
+    contextWindows: contextWindows ?? {},
+    capabilitiesByRoute: capabilitiesByRoute ?? {},
+    quotaEvidenceByDomain,
+    quotaFreshThisOperation,
+  };
+  if (quotaByBillingPool !== undefined) ctx.quotaByBillingPool = quotaByBillingPool;
+  if (notes.length) ctx.viewsContextNote = notes.join("; ");
+  return ctx;
+}
+
 const NOT_ESTIMABLE_CAPACITY = Object.freeze({
   category: "NOT_ESTIMABLE",
   reason: "no attributable telemetry for this route in matrix context",
@@ -146,13 +243,43 @@ function capacityFor(row, model, ctx) {
 
 // Canonical views (#296) over the SAME rows buildMatrixRows emits: no second
 // catalog, ranking, or configuration authority. Actual = rows as configured;
-// proposal = the existing selector's pick per role for the task-class intent;
-// eligible = the selector's gate-passing candidates annotated with passthrough
-// evidence only (fields a row does not carry stay null / 'unavailable').
+// proposal = informational pick per role (RC-02, may name a candidate that is
+// not operationally eligible); eligible = the selector's gate-passing
+// candidates only, annotated with passthrough evidence (fields a row does
+// not carry stay null / 'unavailable').
+//
+// Proposal gate classification (derived from the actual selector gate ids
+// in selector.mjs GATE_ORDER plus the fit-intents gates it appends):
+//   hard (unknown OR fail blocks a proposal): identity, capabilities,
+//     context-output-floors, billing-domain (billing-type mismatch fails
+//     here), entitlement, lifecycle (verified-retired fails), and the
+//     intent gates speed, speed-evidence, effort-depth, coding-evidence,
+//     capability-evidence, context-window, billing-free,
+//     subscription-plan.
+//   unknown-tolerant (unknown does NOT block an informational proposal, but
+//     a fail DOES - e.g. quota-exhausted on exhausted/stale evidence, or a
+//     dead/not-listed runtime-health marker): runtime-listing,
+//     quota-policy (quota-evidence is the fit-intents alias name for the
+//     same verdict, included for shape parity), and runtime-health
+//     (matrix rows carry no health field by design, so gate 8 is unknown
+//     on every live row; an explicit failure marker still blocks).
+//   advisory: none. Every selector gate is hard or unknown-tolerant, so
+//     advisoryNotes is always [] until an advisory gate exists upstream.
+// quotaVerdict semantics are unchanged: estimates never authorize quota,
+// and a stale remaining>0 verdict stays unknown (missing evidence), while
+// explicit exhaustion fails closed.
+const UNKNOWN_TOLERANT_GATES = new Set(["runtime-listing", "quota-policy", "quota-evidence", "runtime-health"]);
+const isHardPassing = (candidate) => (candidate?.gates ?? []).every((g) => g.status === "pass" || (g.status === "unknown" && UNKNOWN_TOLERANT_GATES.has(g.gate)));
+const hardBlockingGate = (candidate) => (candidate?.gates ?? []).find((g) => g.status === "fail" || (g.status === "unknown" && !UNKNOWN_TOLERANT_GATES.has(g.gate))) ?? null;
+
 export function buildMatrixViews(rows = [], ctx = {}) {
   const taskClass = ctx.taskClass ?? "Standard";
-  const intent = TASK_CLASS_INTENTS[taskClass];
-  if (!intent) throw new Error(`unknown task class: ${taskClass} (expected one of: ${Object.keys(TASK_CLASS_INTENTS).join(", ")})`);
+  const mappedIntent = TASK_CLASS_INTENTS[taskClass];
+  if (!mappedIntent) throw new Error(`unknown task class: ${taskClass} (expected one of: ${Object.keys(TASK_CLASS_INTENTS).join(", ")})`);
+  if (ctx.intentOverride != null && !INTENTS[ctx.intentOverride]) throw new Error(`unknown intent: ${ctx.intentOverride} (expected one of: ${Object.keys(INTENTS).join(", ")})`);
+  const intent = ctx.intentOverride ?? mappedIntent;
+  const taskFamily = TASK_FAMILY_BY_INTENT[intent] ?? null;
+  const complexity = taskClass;
   const allowances = ctx.allowances ?? null;
   const actual = rows.map((row) => ({
     ...row,
@@ -187,30 +314,64 @@ export function buildMatrixViews(rows = [], ctx = {}) {
         now: ctx.now,
       });
     } catch (error) {
-      proposal.push({ role, taskClass, intent, selectedRoute: null, selectedEffort: null, differsFromActual: false, explanation: null, blockingReason: String(error.message).split("\n", 1)[0] });
+      proposal.push({ role, taskClass, intent, complexity, taskFamily, proposedRoute: null, proposedEffort: null, selectedRoute: null, selectedEffort: null, operationallyEligible: false, quotaStatus: "unknown", missingEvidence: [], advisoryNotes: [], hardBlockingReason: String(error.message).split("\n", 1)[0], differsFromActual: false, explanation: null, blockingReason: String(error.message).split("\n", 1)[0] });
       continue;
     }
-    const selectedRoute = result.selected?.route ?? null;
+    // Ranked order for the proposal: selector eligible order first (already
+    // ranked by the declared priority axes), then the remaining candidates
+    // in matrix order. A selector pin keeps precedence as the proposal
+    // (operator decision), even when it is not operationally eligible.
+    const eligibleRows = new Set((result.eligible ?? []).map((c) => c.row));
+    const orderedCandidates = [...(result.eligible ?? []), ...(result.candidates ?? []).filter((c) => !eligibleRows.has(c.row))];
+    let proposedCandidate = null;
+    if (result.selectedByPin && result.selected) {
+      proposedCandidate = orderedCandidates.find((c) => c.row === result.selected) ?? null;
+    }
+    proposedCandidate ??= orderedCandidates.find(isHardPassing) ?? null;
+    const proposedRoute = proposedCandidate?.route ?? null;
+    const proposedEffort = proposedCandidate ? (proposedCandidate.row?.effort ?? proposedCandidate.effort ?? null) : null;
+    const operationallyEligible = proposedCandidate != null && eligibleRows.has(proposedCandidate.row);
+    const quotaGate = proposedCandidate?.gates?.find((g) => g.gate === "quota-policy" || g.gate === "quota-evidence") ?? null;
+    const missingEvidence = proposedCandidate ? proposedCandidate.gates.filter((g) => g.status === "unknown").map((g) => g.gate) : [];
+    let hardBlockingReason = null;
+    if (!proposedCandidate) {
+      const blocker = hardBlockingGate(orderedCandidates[0] ?? null);
+      hardBlockingReason = blocker ? `${blocker.gate}: ${blocker.status} \u2014 ${blocker.evidence}`
+        : (result.candidates?.find((c) => c.primaryReason)?.primaryReason
+          ?? result.rejected?.find((c) => c.primaryReason)?.primaryReason
+          ?? `no eligible candidate for role ${role} (selector status ${result.status})`);
+    }
     const entry = {
       role,
       taskClass,
       intent,
-      selectedRoute,
-      selectedEffort: result.selected?.effort ?? null,
-      differsFromActual: selectedRoute != null && selectedRoute !== actualRoute,
-      explanation: result.pinNotice ?? (selectedRoute ? `selector status ${result.status} for intent ${intent}` : null),
+      complexity,
+      taskFamily,
+      proposedRoute,
+      proposedEffort,
+      // Compatibility aliases: selected* now mirrors the proposal (RC-02),
+      // which equals the selector selection whenever one is eligible.
+      selectedRoute: proposedRoute,
+      selectedEffort: proposedEffort,
+      operationallyEligible,
+      quotaStatus: quotaGate?.status ?? "unknown",
+      missingEvidence,
+      advisoryNotes: [],
+      hardBlockingReason,
+      differsFromActual: proposedRoute != null && proposedRoute !== actualRoute,
+      explanation: result.pinNotice ?? (proposedRoute
+        ? (operationallyEligible ? `selector status ${result.status} for intent ${intent}` : `informational proposal for intent ${intent}: not operationally eligible (missing evidence: ${missingEvidence.join(", ") || "none"})`)
+        : null),
     };
-    if (!selectedRoute) {
-      entry.blockingReason = result.candidates?.find((c) => c.primaryReason)?.primaryReason
-        ?? result.rejected?.find((c) => c.primaryReason)?.primaryReason
-        ?? `no eligible candidate for role ${role} (selector status ${result.status})`;
-    }
+    if (!proposedRoute) entry.blockingReason = hardBlockingReason;
     proposal.push(entry);
     for (const candidate of result.eligible ?? []) {
       const rowRef = candidate.row ?? rows[candidate.index] ?? {};
       const domain = rowRef.domain ?? candidate.billingDomain ?? candidate.domain ?? null;
       const boundary = allowances?.domains?.[domain]?.billingBoundary;
       eligible.push({
+        complexity,
+        taskFamily,
         role: candidate.role ?? role,
         route: candidate.route ?? rowRef.route ?? null,
         model: candidate.model ?? rowRef.model ?? null,
@@ -230,7 +391,9 @@ export function buildMatrixViews(rows = [], ctx = {}) {
       });
     }
   }
-  return { actual, proposal, eligible, taskClass, intent };
+  const views = { actual, proposal, eligible, taskClass, intent, complexity, taskFamily };
+  if (ctx.viewsContextNote) views.viewsContextNote = ctx.viewsContextNote;
+  return views;
 }
 
 const viewColumns = {
@@ -324,13 +487,16 @@ function parseArgs(argv) {
   if (roleIndex >= 0) options.role = argv[roleIndex + 1] ?? "";
   const taskClassIndex = argv.indexOf("--task-class");
   if (taskClassIndex >= 0) options.taskClass = argv[taskClassIndex + 1] ?? "";
+  const intentIndex = argv.indexOf("--intent");
+  if (intentIndex >= 0) options.intentOverride = argv[intentIndex + 1] ?? "";
   return options;
 }
 
 if (isEntrypoint(import.meta.url)) {
   try {
     const safePiDir = process.env.PI_CODING_AGENT_DIR ?? piDir;
-    const { inventory } = await getInventorySnapshot({ piDir: safePiDir });
+    const inventorySnapshot = await getInventorySnapshot({ piDir: safePiDir });
+    const { inventory } = inventorySnapshot;
     // inventory.mjs prints provider names and model metadata only; it never emits tokens, so the
     // live Pi directory stays usable and the plan/metadata facts stay real.
     const plans = Object.fromEntries(Object.keys(allowanceData.domains).map((domain) => [domain, "unknown"]));
@@ -341,7 +507,11 @@ if (isEntrypoint(import.meta.url)) {
     let views;
     if (options.views) {
       const { observedByModel, note } = loadObservedByModel();
-      views = buildMatrixViews(rows, { taskClass: options.taskClass, allowances: allowanceData, plans, observedByModel });
+      // RC-01: derive provenance/context/quota from the SAME snapshot the
+      // rows were built from (single acquisition), merged UNDER the
+      // explicit CLI ctx (allowances/plans/observed unchanged).
+      const viewsContext = await buildViewsContext({ getSnapshot: async () => inventorySnapshot });
+      views = buildMatrixViews(rows, { ...viewsContext, taskClass: options.taskClass, ...(options.intentOverride ? { intentOverride: options.intentOverride } : {}), allowances: allowanceData, plans, observedByModel });
       if (note) views.capacityNote = note;
     }
     if (options.json) process.stdout.write(`${JSON.stringify({ evidence: `Allowance evidence: ${allowanceData.capturedAt ?? "UNKNOWN"}; speed evidence: ${observationData.capturedAt ?? "UNKNOWN"}`, capturedAt: allowanceData.capturedAt, speedCapturedAt: observationData.capturedAt, rows, ...(views ? { views } : {}) }, null, 2)}\n`);
@@ -349,6 +519,6 @@ if (isEntrypoint(import.meta.url)) {
     else process.stdout.write(`${renderMatrix(rows, { width: options.width })}\n`);
   } catch (error) {
     console.error(`matrix: ${String(error.message).split("\n", 1)[0]}`);
-    process.exitCode = /unknown task class/.test(String(error.message)) ? 2 : 1;
+    process.exitCode = /unknown task class|unknown intent/.test(String(error.message)) ? 2 : 1;
   }
 }
