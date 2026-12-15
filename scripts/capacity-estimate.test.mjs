@@ -16,12 +16,22 @@ import {
   longContext,
   complexReasoning,
   codingTestGeneration,
+  findAllowanceEntry,
 } from "./capacity-estimate.mjs";
 
 const OBSERVED = { events: 943, sessions: 2, inputTokens: 2627753, cachedReadTokens: 170082176, outputTokens: 433192, costUsd: 1.164325 };
 // Off-peak deepseek-v4.1-flash prices from references/plan-allowances.json.
 const OFF_PEAK = { inputPer1M: 0.15, cachedReadPer1M: 0.003, cacheWritePer1M: 0, outputPer1M: 0.6 };
 const PEAK = { inputPer1M: 0.3, cachedReadPer1M: 0.006, cacheWritePer1M: 0, outputPer1M: 1.2 };
+
+test("findAllowanceEntry prefers the supplied billing domain", () => {
+  const allowances = { domains: {
+    first: { models: { shared: { marker: "first" } } },
+    second: { models: { shared: { marker: "second" } } },
+  } };
+  assert.equal(findAllowanceEntry(allowances, "shared", "second").entry.marker, "second");
+  assert.equal(findAllowanceEntry(allowances, "shared").entry.marker, "first");
+});
 
 test("MI-05 reproduction: exact repricing, cache ratio and requests per $100", () => {
   // Exact derivation: (2627753*0.15 + 170082176*0.003 + 433192*0.6) / 1e6 = 1.164324678,

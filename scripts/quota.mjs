@@ -43,9 +43,9 @@ const DOMAIN_BY_PROVIDER = {
 function gatewayDomain(model) {
   if (model.startsWith("go/")) return { domain: "opencode-go", basis: "gateway prefix go" };
   if (model.startsWith("goat/")) return { domain: "command-code", basis: "gateway prefix goat (Command Code GOAT)" };
-  if (model.startsWith("gemini")) return { domain: "google-antigravity", basis: "gemini model behind the gateway" };
+  if (model.startsWith("gemini")) return { domain: "google-antigravity", basis: "gemini model behind the gateway; serving account UNVERIFIED" };
   if (model.startsWith("claude")) return { domain: "anthropic", basis: "claude model behind the gateway; serving account UNVERIFIED" };
-  if (model.startsWith("gpt")) return { domain: "openai-codex", basis: "gpt model behind the gateway" };
+  if (model.startsWith("gpt")) return { domain: "openai-codex", basis: "gpt model behind the gateway; serving account UNVERIFIED" };
   return { domain: "unknown", basis: "unrecognised gateway model" };
 }
 

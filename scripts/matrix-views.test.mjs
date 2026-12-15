@@ -216,6 +216,30 @@ test("CLI default --json keys are unchanged (backward compatible)", () => {
   assert.deepEqual(Object.keys(JSON.parse(out)).sort(), ["capturedAt", "evidence", "rows", "speedCapturedAt"]);
 });
 
+test("CSI-03 binds a single billing pool to cloned rows and quota uses that pool", async () => {
+  const rows = [row({ route: "testdom/strong-model" })];
+  const ctx = await buildViewsContext({
+    rows: rows,
+    getSnapshot: async () => ({ provenance: { fresh: true }, inventory: { modelsMetadata: {} } }),
+    resolveSharedQuota: async () => ({
+      evidence: { testdom: { remaining: 10, billingPools: ["pool-a"], multiPool: false, fresh: true } },
+      byBillingPool: { "testdom\u0000pool-a": { remaining: 10, acquiredInThisOperation: true, domain: "testdom" } },
+      stale: false,
+    }),
+  });
+  assert.equal(rows[0].billingPool, undefined);
+  assert.equal(ctx.rows[0].billingPool, "pool-a");
+  const views = buildMatrixViews(ctx.rows, { ...ctx, allowances: passingCtx().allowances });
+  assert.equal(views.eligible[0].billingPool, "pool-a");
+
+  const multi = await buildViewsContext({
+    rows: rows,
+    getSnapshot: async () => ({ provenance: { fresh: true }, inventory: { modelsMetadata: {} } }),
+    resolveSharedQuota: async () => ({ evidence: { testdom: { remaining: 10, billingPools: ["pool-a", "pool-b"], multiPool: true } }, stale: false }),
+  });
+  assert.equal(multi.rows[0].billingPool, undefined);
+});
+
 test("RC-01 seam: buildViewsContext wires provenance+quota into eligible (empty ctx stays empty)", async () => {
   const rows = [row({ route: "testdom/weak-model", coding: 20 }), row()];
   const allowances = passingCtx().allowances;

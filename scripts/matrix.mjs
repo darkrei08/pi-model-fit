@@ -52,7 +52,7 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
   ];
   return assignments.map((role) => {
     const route = role.model ?? "—";
-    const { domain } = attributeDomain(route);
+    const { domain, basis } = attributeDomain(route);
     const separator = route.lastIndexOf("/");
     let model = separator < 0 ? route : route.slice(separator + 1);
     if (route.startsWith("cliproxyapi/")) model = model.split("/").at(-1);
@@ -75,6 +75,7 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
       route,
       effort: role.effort ?? "—",
       domain,
+      basis,
       plan: plan === "unknown" ? "UNKNOWN" : plan,
       window5h: allowance.kind === "dollar-metered" ? money(allowance.window5hUsd) : opaqueWindowLabel,
       week: allowance.kind === "dollar-metered" ? money(allowance.weekUsd) : plan === "unknown" ? "UNKNOWN" : "not published",
@@ -142,6 +143,7 @@ export const TASK_FAMILY_BY_INTENT = Object.freeze({
 // viewsContextNote string - never fabricated evidence.
 export async function buildViewsContext(deps = {}) {
   const notes = [];
+  const rows = Array.isArray(deps.rows) ? deps.rows.map((row) => ({ ...row })) : undefined;
   let provenance = deps.provenance ?? deps.provenanceFreshness ?? undefined;
   let contextWindows = deps.contextWindows;
   let capabilitiesByRoute = deps.capabilitiesByRoute;
@@ -194,6 +196,15 @@ export async function buildViewsContext(deps = {}) {
       quotaFreshThisOperation = false;
     }
   }
+  if (rows) {
+    for (const row of rows) {
+      const evidence = quotaEvidenceByDomain[row.domain];
+      const pools = Array.isArray(evidence?.billingPools)
+        ? evidence.billingPools
+        : typeof evidence?.billingPool === "string" && evidence.billingPool ? [evidence.billingPool] : [];
+      if (evidence && evidence.multiPool !== true && pools.length === 1) row.billingPool = pools[0];
+    }
+  }
   const ctx = {
     provenance: provenance ?? null,
     contextWindows: contextWindows ?? {},
@@ -201,6 +212,7 @@ export async function buildViewsContext(deps = {}) {
     quotaEvidenceByDomain,
     quotaFreshThisOperation,
   };
+  if (rows) ctx.rows = rows;
   if (quotaByBillingPool !== undefined) ctx.quotaByBillingPool = quotaByBillingPool;
   // #318 RC-01: forward caller-supplied reservation constraints (e.g. Keeper
   // leases #264/#265) exactly like fit select/explain; undefined = no
@@ -223,7 +235,7 @@ function capacityFor(row, model, ctx) {
   // direct model->entry map, or ctx.pricesByModel (capacity price shape).
   let prices = ctx.pricesByModel?.[model] ?? null;
   if (!prices) {
-    const found = findAllowanceEntry(ctx.allowances, model);
+    const found = findAllowanceEntry(ctx.allowances, model, row?.domain);
     const entry = found?.entry ?? ctx.allowances?.[model] ?? null;
     if (entry) prices = pricesFromAllowanceEntry(entry);
   }
@@ -583,8 +595,8 @@ if (isEntrypoint(import.meta.url)) {
       // RC-01: derive provenance/context/quota from the SAME snapshot the
       // rows were built from (single acquisition), merged UNDER the
       // explicit CLI ctx (allowances/plans/observed unchanged).
-      const viewsContext = await buildViewsContext({ getSnapshot: async () => inventorySnapshot });
-      views = buildMatrixViews(rows, { ...viewsContext, taskClass: options.taskClass, ...(options.intentOverride ? { intentOverride: options.intentOverride } : {}), allowances: allowanceData, plans, observedByModel });
+      const viewsContext = await buildViewsContext({ getSnapshot: async () => inventorySnapshot, rows });
+      views = buildMatrixViews(viewsContext.rows ?? rows, { ...viewsContext, taskClass: options.taskClass, ...(options.intentOverride ? { intentOverride: options.intentOverride } : {}), allowances: allowanceData, plans, observedByModel });
       if (note) views.capacityNote = note;
     }
     if (options.json) process.stdout.write(`${JSON.stringify({ evidence: `Allowance evidence: ${allowanceData.capturedAt ?? "UNKNOWN"}; speed evidence: ${observationData.capturedAt ?? "UNKNOWN"}`, capturedAt: allowanceData.capturedAt, speedCapturedAt: observationData.capturedAt, rows, ...(views ? { views } : {}) }, null, 2)}\n`);

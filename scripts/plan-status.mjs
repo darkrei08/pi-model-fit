@@ -40,3 +40,21 @@ export function detectOpenAIPlan(piDir = piDirFrom()) {
   const token = readAccessToken(piDir, "openai-codex");
   return token ? openaiPlanFromJwt(token) : "unknown";
 }
+
+export function planClaimFromJwt(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(token).split(".")[1], "base64url"));
+    const candidates = [
+      payload.plan,
+      payload.plan_type,
+      payload.subscription_plan,
+      payload.tier,
+      payload.subscription?.plan,
+      payload.account?.plan,
+      payload.profile?.plan,
+    ];
+    return candidates.find((value) => typeof value === "string" && value.trim()) ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}

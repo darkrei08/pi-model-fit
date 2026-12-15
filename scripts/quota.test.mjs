@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { detectPlans } from "./plan.mjs";
 import {
   allowanceFor,
   attributeDomain,
@@ -29,6 +30,7 @@ test("attributeDomain maps a route to the account that pays for it", () => {
   assert.equal(attributeDomain("cliproxyapi/gpt-6-luna").domain, "openai-codex");
   assert.equal(attributeDomain("openai-codex/gpt-5.6-luna").domain, "openai-codex");
   assert.equal(attributeDomain("cliproxyapi/gemini-3.8-flash-tiered").domain, "google-antigravity");
+  assert.match(attributeDomain("cliproxyapi/gemini-3.8-flash-tiered").basis, /UNVERIFIED/);
   assert.equal(attributeDomain("anthropic/claude-opus-4-6").domain, "anthropic");
   assert.equal(attributeDomain("some-unknown-provider/model").domain, "unknown");
 });
@@ -122,6 +124,25 @@ test("openaiPlanFromJwt reads the plan claim and never throws on junk", async ()
   assert.equal(openaiPlanFromJwt(`h.${payload}.s`), "plus");
   assert.equal(openaiPlanFromJwt("not-a-jwt"), "unknown");
   assert.equal(openaiPlanFromJwt(undefined), "unknown");
+});
+
+test("detectPlans reports explicit local plan claims for OpenCode Go and Antigravity", async () => {
+  const dir = mkdtempSync("/tmp/pi-model-fit-plan-");
+  const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
+  try {
+    writeFileSync(`${dir}/auth.json`, JSON.stringify({
+      "opencode-go": { access: jwt({ plan: "go-plus" }) },
+      "google-antigravity": { access: jwt({ tier: "pro" }) },
+    }));
+    assert.deepEqual(await detectPlans({ dir }), {
+      openai: "unknown",
+      anthropic: "unknown",
+      opencodeGo: "go-plus",
+      antigravity: "pro",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a gateway route resolves the allowance of its bare model id", () => {
