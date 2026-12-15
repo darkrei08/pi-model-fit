@@ -194,6 +194,37 @@ test("capacity is NOT_ESTIMABLE by default and empirical when ctx supplies obser
   assert.ok(Number.isFinite(cap.requestsPerAllowanceUsd100) && cap.requestsPerAllowanceUsd100 > 0);
 });
 
+test("capacity joins qualified observations and allowances without cross-domain bare borrowing", () => {
+  const rows = [
+    row({ role: "developer", route: "first/shared-model", domain: "first" }),
+    row({ role: "reviewer", route: "second/shared-model", domain: "second" }),
+  ];
+  const ctx = passingCtx({
+    quotaEvidenceByDomain: { first: { remaining: 10, fresh: true }, second: { remaining: 10, fresh: true } },
+    allowances: { domains: {
+      first: { models: { "shared-model": { price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+      second: { models: { "shared-model": { price: { input: 3, output: 4, cachedRead: 0.2 } } } },
+    } },
+    observedByModel: {
+      "first/shared-model": { events: 100, inputTokens: 100000, cachedReadTokens: 50000, outputTokens: 20000 },
+      "second/shared-model": { events: 200, inputTokens: 100000, cachedReadTokens: 50000, outputTokens: 20000 },
+    },
+  });
+  const views = buildMatrixViews(rows, ctx);
+  assert.deepEqual(views.eligible.map((entry) => entry.capacity.category), ["EMPIRICAL_ESTIMATE", "EMPIRICAL_ESTIMATE"]);
+  assert.notEqual(views.eligible[0].capacity.requestsPerAllowanceUsd100, views.eligible[1].capacity.requestsPerAllowanceUsd100);
+
+  const ambiguous = buildMatrixViews(rows, passingCtx({
+    quotaEvidenceByDomain: { first: { remaining: 10, fresh: true }, second: { remaining: 10, fresh: true } },
+    allowances: { domains: {
+      first: { models: { "shared-model": { price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+      second: { models: { "shared-model": { price: { input: 3, output: 4, cachedRead: 0.2 } } } },
+    } },
+    observedByModel: { "shared-model": { events: 100, inputTokens: 100000, cachedReadTokens: 50000, outputTokens: 20000 } },
+  }));
+  assert.deepEqual(ambiguous.eligible.map((entry) => entry.capacity.category), ["NOT_ESTIMABLE", "NOT_ESTIMABLE"]);
+});
+
 test("CLI --views --json adds views and rejects unknown task class with exit 2", () => {
   const out = execFileSync("node", ["scripts/matrix.mjs", "--views", "--json", "--task-class", "Standard"], { encoding: "utf8" });
   const parsed = JSON.parse(out);

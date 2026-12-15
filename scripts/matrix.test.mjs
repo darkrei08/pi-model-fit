@@ -115,6 +115,49 @@ test("matrix rows carry lifecycle from the observation entry (additive, null whe
   assert.equal(rows[2].lifecycle, null);
 });
 
+test("qualified observations never cross-borrow an identical model across domains", () => {
+  const rows = buildMatrixRows({
+    inventory: { roles: [
+      { role: "developer", model: "opencode-go/shared-model", effort: "high", maxOut: "128K" },
+      { role: "reviewer", model: "openai-codex/shared-model", effort: "high", maxOut: "128K" },
+    ] },
+    allowances: { domains: {
+      "opencode-go": { kind: "dollar-metered", models: { "shared-model": { monthlyUsd: 10, price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+      "openai-codex": { kind: "opaque", plans: { plus: { windows: ["5h"] } } },
+    } },
+    observations: { models: {
+      "opencode-go/shared-model": { decodeTps: { high: 11 }, lifecycle: "announced-go" },
+      "openai-codex/shared-model": { decodeTps: { high: 22 }, lifecycle: "announced-codex" },
+    } },
+    plans: { "opencode-go": "go", "openai-codex": "plus" },
+  });
+  assert.deepEqual(rows.map((row) => [row.tps, row.lifecycle]), [[11, "announced-go"], [22, "announced-codex"]]);
+});
+
+test("bare observations resolve only for an unambiguous current model domain", () => {
+  const observations = { models: { "shared-model": { decodeTps: { high: 7 }, lifecycle: "bare" } } };
+  const single = buildMatrixRows({
+    inventory: { roles: [{ role: "developer", model: "opencode-go/shared-model", effort: "high", maxOut: "128K" }] },
+    allowances, observations, plans,
+  });
+  assert.equal(single[0].tps, 7);
+  assert.equal(single[0].lifecycle, "bare");
+
+  const ambiguous = buildMatrixRows({
+    inventory: { roles: [
+      { role: "developer", model: "opencode-go/shared-model", effort: "high", maxOut: "128K" },
+      { role: "reviewer", model: "openai-codex/shared-model", effort: "high", maxOut: "128K" },
+    ] },
+    allowances: { domains: {
+      "opencode-go": allowances.domains["opencode-go"],
+      "openai-codex": allowances.domains["openai-codex"],
+    } },
+    observations,
+    plans: { "opencode-go": "go", "openai-codex": "plus" },
+  });
+  assert.deepEqual(ambiguous.map((row) => [row.tps, row.lifecycle]), [["—", null], ["—", null]]);
+});
+
 test("sub-32K output for a code role is flagged as a floor violation", () => {
   const [row] = buildMatrixRows({
     inventory: { roles: [{ role: "developer", model: "opencode-go/deepseek-v4.1-flash", effort: "high", maxOut: "16.4K" }] },
