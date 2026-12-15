@@ -424,11 +424,27 @@ function runCli(argv) {
   if (!found) return failOut(`model ${args.model}${args.domain ? ` in domain ${args.domain}` : ""} not found or is ambiguous in plan-allowances.json`, { model: args.model, domain: args.domain ?? null });
   const observedMatches = (observedData.models ?? []).filter((row) => row.model === args.model);
   const qualifiedObserved = args.domain
-    ? observedMatches.filter((row) => row.domain === args.domain || row.route === `${args.domain}/${args.model}`)
+    ? observedMatches.filter((row) =>
+        (row.domain == null || row.domain === args.domain) &&
+        (row.route == null || row.route.split("/")[0] === args.domain) &&
+        (row.domain === args.domain || row.route === `${args.domain}/${args.model}`))
     : observedMatches;
-  const observed = qualifiedObserved.length === 1
-    ? qualifiedObserved[0]
-    : qualifiedObserved.length === 0 && observedMatches.length === 1 ? observedMatches[0] : null;
+  // B1: with an explicit domain, a sole match attributed to another domain
+  // (row.domain, or route prefix before the first "/") is never borrowed.
+  // A legacy unqualified sole row (no domain, no route) is borrowed only
+  // when the model is unique to the requested domain in the allowances.
+  let soleFallback = null;
+  if (qualifiedObserved.length === 0 && observedMatches.length === 1) {
+    const sole = observedMatches[0];
+    if (!args.domain) soleFallback = sole;
+    else if (sole.domain != null && sole.domain !== args.domain) soleFallback = null;
+    else if (sole.route != null && sole.route.split("/")[0] !== args.domain) soleFallback = null;
+    else if (sole.domain == null && sole.route == null) {
+      const unique = findAllowanceEntry(allowances, args.model, null);
+      soleFallback = unique && unique.domain === args.domain ? sole : null;
+    } else soleFallback = sole;
+  }
+  const observed = qualifiedObserved.length === 1 ? qualifiedObserved[0] : soleFallback;
   if (!observed) return failOut(`model ${args.model}${args.domain ? ` in domain ${args.domain}` : ""} not present uniquely in observed file`, { model: args.model, domain: args.domain ?? null });
 
   const prices = pricesFromAllowanceEntry(found.entry, { peak: args.peak });

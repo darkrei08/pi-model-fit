@@ -258,6 +258,31 @@ test("#226: opaque admission evidence stale stays unknown even with granting res
   assert.equal(r.fit, "unknown");
 });
 
+// B5 RED: a fresh positive verdict for an asserted domain requires
+// attribution evidence on the row (row.basis); absent/blank basis demotes
+// to unknown exactly like the UNVERIFIED-basis path, while exhaustion
+// still fails closed.
+test("B5: fresh positive quota without row.basis is unknown, with basis passes, exhausted without basis still fails", () => {
+  // The domain is asserted only by the caller parameter: the row carries no
+  // basis, no explicit domain, and a heuristic gateway route that does not
+  // corroborate it.
+  const noBasisRow = row({ domain: undefined, route: "cliproxyapi/gpt-5.6-luna", basis: undefined });
+  const fresh = { remaining: 40, acquiredInThisOperation: true };
+  const demoted = quotaVerdict({ row: noBasisRow, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": fresh }, quotaFreshThisOperation: false });
+  assert.equal(demoted.status, "unknown");
+  assert.match(demoted.evidence, /basis|attribution/i);
+  const blank = quotaVerdict({ row: { ...noBasisRow, basis: "   " }, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": fresh }, quotaFreshThisOperation: false });
+  assert.equal(blank.status, "unknown");
+  const withBasis = quotaVerdict({ row: { ...noBasisRow, basis: "native provider openai-codex" }, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": fresh }, quotaFreshThisOperation: false });
+  assert.equal(withBasis.status, "pass");
+  const exhausted = quotaVerdict({ row: noBasisRow, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { ...fresh, remaining: 0, exhausted: true } }, quotaFreshThisOperation: false });
+  assert.equal(exhausted.status, "fail");
+  // Explicit legitimate provenance on the row (its own domain field naming
+  // the asserted domain) is preserved without a basis.
+  const explicitDomain = quotaVerdict({ row: { ...noBasisRow, domain: "openai-codex" }, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": fresh }, quotaFreshThisOperation: false });
+  assert.equal(explicitDomain.status, "pass");
+});
+
 test("R1: heuristic gateway attribution requires verified serving identity, while exhaustion still fails", () => {
   const heuristicRow = row({
     domain: "anthropic",
@@ -316,8 +341,9 @@ test("#252 gate: opencode-go fresh positive quota with unverified/absent pool id
   const mismatch = bothStatus({ entry: FRESH_ENTRY, rowOver: { billingPool: "pool-b" }, quotaByBillingPool: { "pool-b": { ...FRESH_ENTRY } } });
   assert.equal(mismatch.canonical, "unknown");
   assert.equal(mismatch.fit, "unknown");
-  // Other domains keep legacy fresh-positive pass without identity fields.
-  const other = quotaVerdict({ row: row({ domain: "openai-codex" }), domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { remaining: 40, acquiredInThisOperation: true } }, quotaFreshThisOperation: false });
+  // Other domains keep legacy fresh-positive pass without identity fields,
+  // but (B5) only with attribution evidence on the row.
+  const other = quotaVerdict({ row: row({ domain: "openai-codex", basis: "native provider openai-codex" }), domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { remaining: 40, acquiredInThisOperation: true } }, quotaFreshThisOperation: false });
   assert.equal(other.status, "pass");
 });
 

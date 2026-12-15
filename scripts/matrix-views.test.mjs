@@ -225,6 +225,27 @@ test("capacity joins qualified observations and allowances without cross-domain 
   assert.deepEqual(ambiguous.eligible.map((entry) => entry.capacity.category), ["NOT_ESTIMABLE", "NOT_ESTIMABLE"]);
 });
 
+// B3 RED (capacity path): a bare observed key must not be borrowed when the
+// full universe (configured rows union allowances domains) has 2 domains,
+// even when the model is configured under only one of them.
+test("B3: capacity does not borrow a bare observation when allowances list the model under a second domain", () => {
+  const rows = [row({ route: "first/shared-model", domain: "first" })];
+  const ctx = passingCtx({
+    quotaEvidenceByDomain: { first: { remaining: 10, fresh: true } },
+    allowances: { domains: {
+      first: { models: { "shared-model": { price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+      second: { models: { "shared-model": { price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+    } },
+    observedByModel: { "shared-model": { events: 100, inputTokens: 100000, cachedReadTokens: 50000, outputTokens: 20000 } },
+  });
+  assert.equal(buildMatrixViews(rows, ctx).eligible[0].capacity.category, "NOT_ESTIMABLE");
+  const qualified = buildMatrixViews(rows, passingCtx({
+    ...ctx,
+    observedByModel: { "first/shared-model": { events: 100, inputTokens: 100000, cachedReadTokens: 50000, outputTokens: 20000 } },
+  }));
+  assert.equal(qualified.eligible[0].capacity.category, "EMPIRICAL_ESTIMATE");
+});
+
 test("CLI --views --json adds views and rejects unknown task class with exit 2", () => {
   const out = execFileSync("node", ["scripts/matrix.mjs", "--views", "--json", "--task-class", "Standard"], { encoding: "utf8" });
   const parsed = JSON.parse(out);

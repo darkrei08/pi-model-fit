@@ -68,6 +68,15 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
     if (!modelDomains.has(model)) modelDomains.set(model, new Set());
     modelDomains.get(model).add(domain);
   }
+  // B3: the bare-fallback universe is the full universe, not the configured
+  // rows alone: merge every allowances domain listing the exact model id
+  // (split on "/" only; never strip ":effort" or similar suffixes).
+  for (const [domain, data] of Object.entries(allowances?.domains ?? {})) {
+    for (const model of Object.keys(data?.models ?? {})) {
+      if (!modelDomains.has(model)) modelDomains.set(model, new Set());
+      modelDomains.get(model).add(domain);
+    }
+  }
   return assignments.map((role) => {
     const route = role.model ?? "—";
     const { domain, basis } = attributeDomain(route);
@@ -251,6 +260,17 @@ function modelIdFor(row, model) {
   return model ?? String(row?.route ?? "").split("/").at(-1);
 }
 
+// B3: full-universe domains for a bare fallback - configured rows' domains
+// union every allowances domain listing the exact model id. Model identity
+// is split on "/" only (modelIdFor); suffixes such as ":effort" are kept.
+function modelUniverseDomains(model, ctx, rows) {
+  const domains = new Set(rows.filter((candidate) => modelIdFor(candidate) === model).map((candidate) => candidate.domain).filter((domain) => domain != null));
+  for (const [domain, data] of Object.entries(ctx.allowances?.domains ?? {})) {
+    if (data?.models && Object.hasOwn(data.models, model)) domains.add(domain);
+  }
+  return domains;
+}
+
 function observedEntryFor(row, model, ctx, rows) {
   const observed = ctx.observedByModel ?? {};
   const route = row?.route;
@@ -258,8 +278,7 @@ function observedEntryFor(row, model, ctx, rows) {
   for (const key of [route, domain && `${domain}/${model}`].filter(Boolean)) {
     if (observed[key]) return observed[key];
   }
-  const domains = new Set(rows.filter((candidate) => modelIdFor(candidate) === model).map((candidate) => candidate.domain));
-  return domains.size === 1 ? observed[model] : null;
+  return modelUniverseDomains(model, ctx, rows).size === 1 ? observed[model] : null;
 }
 
 function capacityFor(row, model, ctx, rows) {
@@ -269,7 +288,7 @@ function capacityFor(row, model, ctx, rows) {
   // the current rows carry this model in one domain.
   const directPrices = ctx.pricesByModel ?? {};
   const qualifiedPrices = [row?.route, row?.domain && `${row.domain}/${model}`].filter(Boolean).map((key) => directPrices[key]).find(Boolean);
-  const domains = new Set(rows.filter((candidate) => modelIdFor(candidate) === model).map((candidate) => candidate.domain));
+  const domains = modelUniverseDomains(model, ctx, rows);
   let prices = qualifiedPrices ?? (domains.size === 1 ? directPrices[model] : null);
   if (!prices) {
     const found = findAllowanceEntry(ctx.allowances, model, row?.domain);
@@ -558,25 +577,55 @@ function renderViews(views, width = terminalWidth()) {
 
 // Latest observed-usage aggregate for CLI capacity annotation: newest filename
 // only. Any shape mismatch yields {} (all candidates NOT_ESTIMABLE) plus a note.
-function loadObservedByModel() {
-  const dir = join(root, "../references/observed-usage");
+// B2 seam: loadObservedByModel() keeps the CLI default (newest file in
+// references/observed-usage); passing a models array builds the map directly
+// from that data, and passing a string reads that directory instead.
+const canonicalJson = (value) => Array.isArray(value)
+  ? `[${value.map(canonicalJson).join(",")}]`
+  : value && typeof value === "object"
+    ? `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`
+    : JSON.stringify(value) ?? "null";
+
+export function loadObservedByModel(modelsOrDir) {
+  const build = (models) => {
+    if (!Array.isArray(models)) throw new Error("models array missing");
+    const observedByModel = {};
+    // B2: ambiguity is sticky and order-independent. Once a bare model is
+    // ambiguous it is never reinserted; a qualified key repeated with a
+    // different payload is deleted and stays absent, while an identical
+    // qualified repeat is idempotent (first kept).
+    const ambiguousBare = new Set();
+    const ambiguousQualified = new Set();
+    for (const model of models) {
+      if (!model || typeof model.model !== "string" || typeof model.events !== "number") throw new Error("model aggregate shape mismatch");
+      const observed = { events: model.events, sessions: model.sessions, inputTokens: model.inputTokens, cachedReadTokens: model.cacheReadTokens ?? model.cachedReadTokens, outputTokens: model.outputTokens, costUsd: model.costUsd };
+      const qualifiedKey = model.route ?? (model.domain ? `${model.domain}/${model.model}` : null);
+      if (qualifiedKey) {
+        if (ambiguousQualified.has(qualifiedKey)) continue;
+        if (!Object.hasOwn(observedByModel, qualifiedKey)) observedByModel[qualifiedKey] = observed;
+        else if (canonicalJson(observedByModel[qualifiedKey]) !== canonicalJson(observed)) {
+          delete observedByModel[qualifiedKey];
+          ambiguousQualified.add(qualifiedKey);
+        }
+      } else if (!ambiguousBare.has(model.model)) {
+        if (!Object.hasOwn(observedByModel, model.model)) observedByModel[model.model] = observed;
+        else { delete observedByModel[model.model]; ambiguousBare.add(model.model); }
+      }
+    }
+    return { observedByModel };
+  };
+  if (Array.isArray(modelsOrDir)) {
+    try { return build(modelsOrDir); }
+    catch (error) { return { observedByModel: {}, note: `observed-usage aggregate skipped: ${String(error.message).split("\n", 1)[0]}; capacity NOT_ESTIMABLE` }; }
+  }
+  const dir = typeof modelsOrDir === "string" ? modelsOrDir : join(root, "../references/observed-usage");
   let files;
   try { files = readdirSync(dir).filter((name) => name.endsWith(".json")).sort().reverse(); }
   catch { return { observedByModel: {}, note: "observed-usage aggregate skipped: directory unreadable; capacity NOT_ESTIMABLE" }; }
   if (!files.length) return { observedByModel: {}, note: "observed-usage aggregate skipped: no aggregate file found; capacity NOT_ESTIMABLE" };
   try {
     const data = JSON.parse(readFileSync(join(dir, files[0]), "utf8"));
-    if (!Array.isArray(data.models)) throw new Error("models array missing");
-    const observedByModel = {};
-    for (const model of data.models) {
-      if (!model || typeof model.model !== "string" || typeof model.events !== "number") throw new Error("model aggregate shape mismatch");
-      const observed = { events: model.events, sessions: model.sessions, inputTokens: model.inputTokens, cachedReadTokens: model.cacheReadTokens ?? model.cachedReadTokens, outputTokens: model.outputTokens, costUsd: model.costUsd };
-      const qualifiedKey = model.route ?? (model.domain ? `${model.domain}/${model.model}` : null);
-      if (qualifiedKey) observedByModel[qualifiedKey] = observed;
-      else if (!Object.hasOwn(observedByModel, model.model)) observedByModel[model.model] = observed;
-      else delete observedByModel[model.model];
-    }
-    return { observedByModel };
+    return build(data.models);
   } catch (error) {
     return { observedByModel: {}, note: `observed-usage aggregate skipped: ${String(error.message).split("\n", 1)[0]}; capacity NOT_ESTIMABLE` };
   }
