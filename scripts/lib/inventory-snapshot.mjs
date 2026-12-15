@@ -24,6 +24,33 @@ const readJson = (path) => { try { return JSON.parse(readFileSync(path, "utf8"))
 // Bounded like doctor.mjs's command lookup (timeoutMs = 2_000): a hung `sh`
 // must never stall an inventory acquisition. Semantics unchanged.
 const defaultHasCommand = (cmd) => { try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore", timeout: 2_000 }); return true; } catch { return false; } };
+const effortSuffix = (ref) => {
+  const match = /^(.*):(off|minimal|low|medium|high|xhigh|max)$/.exec(ref);
+  return match ? { base: match[1], effort: match[2] } : null;
+};
+function globRegex(pattern) {
+  let source = "^";
+  for (let i = 0; i < pattern.length; i++) {
+    const char = pattern[i];
+    if (char === "*") source += ".*";
+    else if (char === "?") source += ".";
+    else if (char === "[") {
+      const end = pattern.indexOf("]", i + 1);
+      if (end < 0) return null;
+      else {
+        let body = pattern.slice(i + 1, end);
+        if (body.startsWith("!")) body = `^${body.slice(1)}`;
+        source += `[${body}]`;
+        i = end;
+      }
+    } else source += char.replace(/[\\^$+{}().|]/g, "\\$&");
+  }
+  try {
+    return new RegExp(`${source}$`, "i");
+  } catch {
+    return null;
+  }
+}
 
 // The inventory payload formerly built inline by scripts/inventory.mjs from
 // a freshly probed catalog. `models` are preflight rows
@@ -76,29 +103,130 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
   }
 
   const aliases = settings.modelAliases ?? {};
+  const catalogByLower = new Map([...available].map((id) => [String(id).toLowerCase(), id]));
+  const catalog = models.map((row) => ({
+    id: String(row.id),
+    model: String(row.model ?? ""),
+    name: row.name == null ? null : String(row.name),
+    rank: typeof row.rank === "number" ? row.rank : 0,
+  }));
+  const catalogMatch = (ref) => catalogByLower.get(String(ref).toLowerCase()) ?? null;
   // #320: Pi settings gate which catalog models a workflow child may use.
-  // A route can be catalog-listed yet not enabled; surfacing that gap here
-  // lets pre-dispatch callers fail with a typed code instead of UNKNOWN_MODEL.
-  const enabledModels = readJson(join(dir, "settings.json"))?.enabledModels ?? [];
-  const enabled = new Set(Array.isArray(enabledModels) ? enabledModels : []);
-  const resolve = (name) => {
-    const suffixed = /^(.*):(off|minimal|low|medium|high|xhigh|max)$/.exec(String(name ?? ""));
-    let ref = suffixed ? suffixed[1] : String(name ?? "");
-    let effort = suffixed ? suffixed[2] : undefined;
-    for (let i = 0; i < 10 && ref in aliases; i++) {
-      const [target, e] = String(aliases[ref]).split(/:(?=[^:/]*$)/);
-      ref = target; effort ??= e; // outermost effort wins
+  // Missing/null/empty arrays are unscoped in Pi. Malformed settings fail
+  // closed here rather than crashing on mixed array entries or enabling all.
+  const settingsDocument = readJson(join(dir, "settings.json"));
+  const configuredEnabledModels = settingsDocument?.enabledModels;
+  const enabledModels = Array.isArray(configuredEnabledModels) ? configuredEnabledModels : [];
+  const scope = configuredEnabledModels === undefined || configuredEnabledModels === null || (Array.isArray(configuredEnabledModels) && configuredEnabledModels.length === 0)
+    ? { state: "unscoped", patterns: [] }
+    : !Array.isArray(configuredEnabledModels)
+      ? { state: "invalid", patterns: [] }
+      : { state: "scoped", patterns: configuredEnabledModels.filter((pattern) => typeof pattern === "string" && pattern.length > 0) };
+  if (scope.state === "scoped" && scope.patterns.length === 0) scope.state = "invalid";
+  const scopedRoutes = new Set();
+  const addScoped = (entry) => scopedRoutes.add(entry.id.toLowerCase());
+  const exactRouteEntries = (pattern) => {
+    const lower = pattern.toLowerCase();
+    return catalog.filter((entry) => entry.id.toLowerCase() === lower);
+  };
+  const exactBareEntries = (pattern) => {
+    const lower = pattern.toLowerCase();
+    return catalog.filter((entry) => entry.model.toLowerCase() === lower);
+  };
+  const bestFuzzyMatch = (matches) => {
+    if (!matches.length) return null;
+    const lowestRank = Math.min(...matches.map((entry) => entry.rank));
+    const ranked = matches.filter((entry) => entry.rank === lowestRank);
+    const aliases = ranked.filter((entry) => entry.model.endsWith("-latest") || !/-\d{8}$/.test(entry.model));
+    return [...(aliases.length ? aliases : ranked)].sort((a, b) => b.model.localeCompare(a.model))[0];
+  };
+  if (scope.state === "scoped") {
+    for (const rawPattern of scope.patterns) {
+      const hasGlob = /[*?\\[]/.test(rawPattern);
+      if (hasGlob) {
+        const thinking = effortSuffix(rawPattern);
+        const pattern = thinking?.base ?? rawPattern;
+        const literal = exactRouteEntries(pattern);
+        const literalBare = literal.length ? [] : exactBareEntries(pattern);
+        if (literal.length || literalBare.length) {
+          [...literal, ...literalBare].forEach(addScoped);
+          continue;
+        }
+        const matcher = globRegex(pattern);
+        if (!matcher) continue;
+        catalog
+          .filter((entry) => matcher.test(entry.id) || matcher.test(entry.model))
+          .forEach(addScoped);
+        continue;
+      }
+      const exact = exactRouteEntries(rawPattern);
+      if (exact.length) {
+        exact.forEach(addScoped);
+        continue;
+      }
+      const exactBare = exactBareEntries(rawPattern);
+      if (exactBare.length) {
+        exactBare.forEach(addScoped);
+        continue;
+      }
+      const pattern = effortSuffix(rawPattern)?.base ?? rawPattern;
+      const baseExact = exactRouteEntries(pattern);
+      const baseBare = baseExact.length ? [] : exactBareEntries(pattern);
+      if (baseExact.length || baseBare.length) {
+        [...baseExact, ...baseBare].forEach(addScoped);
+        continue;
+      }
+      const needle = pattern.toLowerCase();
+      const fuzzy = catalog.filter((entry) => entry.model.toLowerCase().includes(needle) || entry.name?.toLowerCase().includes(needle));
+      const best = bestFuzzyMatch(fuzzy);
+      if (best) {
+        fuzzy.filter((entry) => entry.model.toLowerCase() === best.model.toLowerCase()).forEach(addScoped);
+      }
     }
-    const meta = modelsMetadata[ref];
+  }
+  const enabledFor = (route) => {
+    if (!available.has(route)) return false;
+    if (scope.state === "unscoped") return true;
+    if (scope.state === "invalid") return false;
+    return scopedRoutes.has(String(route).toLowerCase());
+  };
+  const finish = (ref, effort = null) => {
+    const model = catalogMatch(ref) ?? ref;
+    const meta = modelsMetadata[model];
+    const isAvailable = catalogMatch(ref) !== null;
     return {
-      model: ref,
-      effort: effort ?? null,
-      available: available.has(ref),
-      enabled: enabled.has(ref),
+      model,
+      effort: isAvailable ? effort : null,
+      available: isAvailable,
+      enabled: enabledFor(model),
       context: meta?.context ?? null,
       maxOut: meta?.maxOut ?? null,
       thinking: meta?.thinking ?? null,
     };
+  };
+  const resolve = (name) => {
+    let ref = String(name ?? "");
+    let effort = null;
+    for (let i = 0; i < 10; i++) {
+      const exact = catalogMatch(ref);
+      if (exact) return finish(exact, effort);
+      const suffixed = effortSuffix(ref);
+      if (suffixed && catalogMatch(suffixed.base)) {
+        effort ??= suffixed.effort;
+        return finish(suffixed.base, effort);
+      }
+      if (ref in aliases) {
+        ref = String(aliases[ref]);
+        continue;
+      }
+      if (suffixed && suffixed.base in aliases) {
+        effort ??= suffixed.effort;
+        ref = suffixed.base;
+        continue;
+      }
+      return finish(ref);
+    }
+    return finish(ref);
   };
 
   const roles = (roleDir && existsSync(roleDir)) ? readdirSync(roleDir).filter((f) => f.endsWith(".md")).map((f) => {
@@ -121,7 +249,7 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
       settings: settingsSource,
     },
     availableModels: [...available],
-    enabledModels: [...enabled],
+    enabledModels,
     modelsMetadata,
     aliases: Object.fromEntries(Object.keys(aliases).map((a) => [a, resolve(a)])),
     aliasDiagnostics: Object.keys(aliases).sort().map((alias) => {
@@ -131,7 +259,7 @@ export function buildInventory({ piDir, models = [], hasCommand = defaultHasComm
         role: alias.replace(/-model$/, ""),
         route: r.model,
         effort: r.effort,
-        code: !r.available ? "UNKNOWN_MODEL" : !r.enabled ? "MODEL_DISABLED" : "OK",
+        code: !r.available ? "UNKNOWN_MODEL" : !r.enabled ? "MODEL_DISABLED" : r.effort && r.thinking === false ? "UNSUPPORTED_EFFORT" : "OK",
         available: r.available,
         enabled: r.enabled,
       };
