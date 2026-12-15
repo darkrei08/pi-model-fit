@@ -275,6 +275,59 @@ function capacityFor(row, model, ctx) {
 const UNKNOWN_TOLERANT_GATES = new Set(["runtime-listing", "quota-policy", "quota-evidence", "runtime-health"]);
 const isHardPassing = (candidate) => (candidate?.gates ?? []).every((g) => g.status === "pass" || (g.status === "unknown" && UNKNOWN_TOLERANT_GATES.has(g.gate)));
 const hardBlockingGate = (candidate) => (candidate?.gates ?? []).find((g) => g.status === "fail" || (g.status === "unknown" && !UNKNOWN_TOLERANT_GATES.has(g.gate))) ?? null;
+const priceOf = (value) => {
+  const match = /^\$?([0-9]+(?:\.[0-9]+)?)\s*\/\s*\$?([0-9]+(?:\.[0-9]+)?)/.exec(String(value ?? ""));
+  return match ? { input: Number(match[1]), output: Number(match[2]) } : null;
+};
+const supportsEffort = (row, effort, capabilitiesByRoute) => {
+  if (effort == null) return true;
+  const thinking = row?.supportedEfforts ?? row?.thinkingLevels ?? row?.thinking ?? capabilitiesByRoute?.[row?.route]?.thinking;
+  if (thinking === false || thinking == null) return false;
+  if (thinking === true) return true;
+  return Array.isArray(thinking) && thinking.includes(effort);
+};
+const billingCompatible = (actualRow, candidateRow) => {
+  const actualPrice = priceOf(actualRow?.price);
+  const candidatePrice = priceOf(candidateRow?.price);
+  const actualIncluded = actualPrice?.input === 0 && actualPrice?.output === 0
+    || /^(free|included|subscription)$/i.test(String(actualRow?.plan ?? ""));
+  if (!actualIncluded) return true;
+  const actualPool = actualRow?.billingPool ?? actualRow?.billing_pool ?? null;
+  const candidatePool = candidateRow?.billingPool ?? candidateRow?.billing_pool ?? null;
+  if (candidatePrice == null) return false;
+  if (actualPool != null && candidatePool != null && String(actualPool) === String(candidatePool)) return true;
+  return candidatePrice.input === 0 && candidatePrice.output === 0;
+};
+const proposalCode = (candidate, operationallyEligible) => {
+  const gates = candidate?.gates ?? [];
+  const quota = gates.find((gate) => gate.gate === "quota-policy" || gate.gate === "quota-evidence");
+  // Transport/runtime-health failure is more specific than any simultaneous
+  // quota signal and must never be projected as quota exhaustion.
+  if (gates.some((gate) => gate.gate === "runtime-health" && gate.status === "fail")) return "PROVIDER_UNAVAILABLE";
+  if (quota?.status === "fail" && /quota-exhausted/.test(quota.evidence)) return "QUOTA_EXHAUSTED";
+  if (quota?.status === "fail" && /quota-reservation-ceiling/.test(quota.evidence)) return "RESERVATION_REFUSED";
+  if (gates.some((gate) => gate.gate === "entitlement" && gate.status === "unknown")) return "ENTITLEMENT_UNKNOWN";
+  return operationallyEligible ? "OK" : null;
+};
+const safeFallback = ({ actualRoute, actualRow, candidates, actualOperationallyEligible, forbiddenRoutes, scoutRoute, role, capabilitiesByRoute }) => {
+  const verifierRoles = new Set(["verifier", "reviewer", "security", "qa"]);
+  const candidate = candidates.find((entry) => {
+    const route = entry.route ?? entry.row?.route ?? null;
+    if (!route || forbiddenRoutes.has(route) || (route === actualRoute && !actualOperationallyEligible)) return false;
+    if (verifierRoles.has(role) && scoutRoute && route === scoutRoute) return false;
+    // Missing billing fields remain unknown; eligible rows are still usable,
+    // but this fallback does not invent paid/free compatibility evidence.
+    return billingCompatible(actualRow, entry.row);
+  });
+  const proposedRoute = candidate?.route ?? null;
+  const proposedEffort = candidate && supportsEffort(candidate.row, actualRow?.effort ?? null, capabilitiesByRoute) ? (actualRow?.effort ?? null) : null;
+  return {
+    actualRoute,
+    proposedRoute,
+    proposedEffort,
+    code: proposedRoute === null ? "NONE_ELIGIBLE" : proposedRoute === actualRoute ? "OK" : "SAFE_FALLBACK",
+  };
+};
 
 export function buildMatrixViews(rows = [], ctx = {}) {
   const taskClass = ctx.taskClass ?? "Standard";
@@ -318,7 +371,7 @@ export function buildMatrixViews(rows = [], ctx = {}) {
         now: ctx.now,
       });
     } catch (error) {
-      proposal.push({ role, taskClass, intent, complexity, taskFamily, proposedRoute: null, proposedEffort: null, selectedRoute: null, selectedEffort: null, operationallyEligible: false, quotaStatus: "unknown", missingEvidence: [], advisoryNotes: [], hardBlockingReason: String(error.message).split("\n", 1)[0], differsFromActual: false, explanation: null, blockingReason: String(error.message).split("\n", 1)[0] });
+      proposal.push({ role, taskClass, intent, complexity, taskFamily, proposedRoute: null, proposedEffort: null, selectedRoute: null, selectedEffort: null, operationallyEligible: false, quotaStatus: "unknown", code: null, missingEvidence: [], advisoryNotes: [], hardBlockingReason: String(error.message).split("\n", 1)[0], differsFromActual: false, explanation: null, blockingReason: String(error.message).split("\n", 1)[0], safeFallback: { actualRoute, proposedRoute: null, proposedEffort: null, code: "NONE_ELIGIBLE" } });
       continue;
     }
     // Ranked order for the proposal: selector eligible order first (already
@@ -335,6 +388,20 @@ export function buildMatrixViews(rows = [], ctx = {}) {
     const proposedRoute = proposedCandidate?.route ?? null;
     const proposedEffort = proposedCandidate ? (proposedCandidate.row?.effort ?? proposedCandidate.effort ?? null) : null;
     const operationallyEligible = proposedCandidate != null && eligibleRows.has(proposedCandidate.row);
+    const actualRow = rows.find((row) => row.role === role && row.route === actualRoute) ?? null;
+    const actualOperationallyEligible = (result.eligible ?? []).some((candidate) => (candidate.route ?? candidate.row?.route) === actualRoute);
+    const scoutRole = ctx.scoutRole ?? ctx.scout?.role;
+    const scoutRoute = ctx.scoutRoute ?? ctx.scout?.route ?? (scoutRole ? rows.find((row) => row.role === scoutRole)?.route : null);
+    const fallback = safeFallback({
+      actualRoute,
+      actualRow,
+      candidates: result.eligible ?? [],
+      actualOperationallyEligible,
+      forbiddenRoutes: new Set(Array.isArray(ctx.forbiddenRoutes) ? ctx.forbiddenRoutes : []),
+      scoutRoute,
+      role,
+      capabilitiesByRoute: ctx.capabilitiesByRoute,
+    });
     const quotaGate = proposedCandidate?.gates?.find((g) => g.gate === "quota-policy" || g.gate === "quota-evidence") ?? null;
     const missingEvidence = proposedCandidate ? proposedCandidate.gates.filter((g) => g.status === "unknown").map((g) => g.gate) : [];
     let hardBlockingReason = null;
@@ -359,6 +426,7 @@ export function buildMatrixViews(rows = [], ctx = {}) {
       selectedEffort: proposedEffort,
       operationallyEligible,
       quotaStatus: quotaGate?.status ?? "unknown",
+      code: proposalCode(proposedCandidate ?? orderedCandidates[0], operationallyEligible),
       missingEvidence,
       advisoryNotes: [],
       hardBlockingReason,
@@ -366,6 +434,7 @@ export function buildMatrixViews(rows = [], ctx = {}) {
       explanation: result.pinNotice ?? (proposedRoute
         ? (operationallyEligible ? `selector status ${result.status} for intent ${intent}` : `informational proposal for intent ${intent}: not operationally eligible (missing evidence: ${missingEvidence.join(", ") || "none"})`)
         : null),
+      safeFallback: fallback,
     };
     if (!proposedRoute) entry.blockingReason = hardBlockingReason;
     proposal.push(entry);
