@@ -1,3 +1,4 @@
+- [2026-12-15] CPA live discovery (sanitized): deployed sent1 stack inventoried — 11 OAuth files (9 Antigravity/1 disabled, 2 Codex plan_type=plus), 2 OpenAI-compat groups (opencode-go 38 models, goat 115), 1 gateway client key; Keeper PG usage_events 102,880 with reasoning_effort_sent on 18,380 (17.9%; goat 99.9%, codex 5.7%), requested≠sent 0. Artifact references/research/2026-12-15-cpa-discovery-sent1.md. Keeper HTTP env legs still ABSENT (#192) — live quota propagation NOT VERIFIED. Upstream #9103 fix 508b6c49f pushed (CI green), NOT in deployed sent1 image. PR #343 (CSI-05 residuals B1-B5) merged to dev 74ab602.
 # TODO & tech debt
 
 > Open work and known debt. `- [ ]` open, `- [x]` done.
