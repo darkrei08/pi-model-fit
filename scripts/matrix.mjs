@@ -36,8 +36,18 @@ function effortValue(map, effort) {
   return measured.length === 1 ? `${measured[0][1]} (${measured[0][0]})` : "—";
 }
 
-function observationFor(model, effort, observations) {
-  const entry = observations?.models?.[model];
+function observationEntry(model, { domain, route, observations, modelDomains }) {
+  const models = observations?.models ?? {};
+  const qualified = [route, domain && `${domain}/${model}`].filter(Boolean);
+  for (const key of qualified) {
+    if (models[key]) return models[key];
+  }
+  if (!models[model] || modelDomains.get(model)?.size !== 1) return null;
+  return models[model];
+}
+
+function observationFor(model, effort, options) {
+  const entry = observationEntry(model, options);
   if (!entry || !effort) return null;
   const measured = (map) => map != null && Object.values(map).some((value) => value != null);
   // Evidence for a different effort still counts as evidence; effortValue labels it.
@@ -50,6 +60,14 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
     ...(inventory.roles ?? []),
     ...(includeAliases ? Object.entries(inventory.aliases ?? {}).map(([alias, resolved]) => ({ ...resolved, role: `alias:${alias}`, alias: true })) : []),
   ];
+  const modelDomains = new Map();
+  for (const role of assignments) {
+    const route = role.model ?? "—";
+    const { domain } = attributeDomain(route);
+    const model = route.split("/").at(-1);
+    if (!modelDomains.has(model)) modelDomains.set(model, new Set());
+    modelDomains.get(model).add(domain);
+  }
   return assignments.map((role) => {
     const route = role.model ?? "—";
     const { domain, basis } = attributeDomain(route);
@@ -60,7 +78,8 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
     const allowance = allowanceFor(domain, model, allowances, plan);
     const windows = allowance.windows ?? [];
     const floor = checkOutputFloor(role.role, role.maxOut);
-    const observation = observationFor(model, role.effort, observations);
+    const observationOptions = { domain, route, observations, modelDomains };
+    const observation = observationFor(model, role.effort, observationOptions);
     const expired = /expired/i.test(String(allowances.domains?.[domain]?.localState ?? ""));
     const flags = [
       allowance.chokepoint === true ? "chokepoint" : null,
@@ -95,7 +114,7 @@ export function buildMatrixRows({ inventory, allowances = allowanceData, observa
       // the speed join uses, but NOT gated on measured evidence
       // (observationFor returns null without benchmarks; a retired model
       // must still carry its lifecycle into the selector gate).
-      lifecycle: observations?.models?.[model]?.lifecycle ?? null,
+      lifecycle: observationEntry(model, observationOptions)?.lifecycle ?? null,
     };
   });
 }
@@ -228,16 +247,34 @@ const NOT_ESTIMABLE_CAPACITY = Object.freeze({
 });
 const CAPACITY_UNITS_USD100 = "requests per USD 100 exclusive-model equivalent (estimate, never authorizes quota)";
 
-function capacityFor(row, model, ctx) {
-  const observedRaw = ctx.observedByModel?.[model] ?? ctx.observedByModel?.[row?.route];
+function modelIdFor(row, model) {
+  return model ?? String(row?.route ?? "").split("/").at(-1);
+}
+
+function observedEntryFor(row, model, ctx, rows) {
+  const observed = ctx.observedByModel ?? {};
+  const route = row?.route;
+  const domain = row?.domain;
+  for (const key of [route, domain && `${domain}/${model}`].filter(Boolean)) {
+    if (observed[key]) return observed[key];
+  }
+  const domains = new Set(rows.filter((candidate) => modelIdFor(candidate) === model).map((candidate) => candidate.domain));
+  return domains.size === 1 ? observed[model] : null;
+}
+
+function capacityFor(row, model, ctx, rows) {
+  const observedRaw = observedEntryFor(row, model, ctx, rows);
   if (!observedRaw || typeof observedRaw !== "object") return { ...NOT_ESTIMABLE_CAPACITY };
-  // Price entry: plan-allowances shape via the capacity owner helpers, a
-  // direct model->entry map, or ctx.pricesByModel (capacity price shape).
-  let prices = ctx.pricesByModel?.[model] ?? null;
+  // Price entry: prefer the route/domain key; a bare map is accepted only when
+  // the current rows carry this model in one domain.
+  const directPrices = ctx.pricesByModel ?? {};
+  const qualifiedPrices = [row?.route, row?.domain && `${row.domain}/${model}`].filter(Boolean).map((key) => directPrices[key]).find(Boolean);
+  const domains = new Set(rows.filter((candidate) => modelIdFor(candidate) === model).map((candidate) => candidate.domain));
+  let prices = qualifiedPrices ?? (domains.size === 1 ? directPrices[model] : null);
   if (!prices) {
     const found = findAllowanceEntry(ctx.allowances, model, row?.domain);
-    const entry = found?.entry ?? ctx.allowances?.[model] ?? null;
-    if (entry) prices = pricesFromAllowanceEntry(entry);
+    if (found?.entry) prices = pricesFromAllowanceEntry(found.entry);
+    else if (domains.size === 1 && ctx.allowances?.[model]) prices = pricesFromAllowanceEntry(ctx.allowances[model]);
   }
   if (!prices || prices.inputPer1M == null || prices.cachedReadPer1M == null || prices.outputPer1M == null) {
     return { ...NOT_ESTIMABLE_CAPACITY };
@@ -472,7 +509,7 @@ export function buildMatrixViews(rows = [], ctx = {}) {
         requestedEffort: rowRef.effort ?? null,
         sentEffort: rowRef.sentEffort ?? null,
         verifiedAppliedEffort: rowRef.verifiedAppliedEffort ?? rowRef.appliedEffort ?? null,
-        capacity: capacityFor(rowRef, candidate.model ?? rowRef.model ?? String(rowRef.route ?? "").split("/").at(-1), ctx),
+        capacity: capacityFor(rowRef, candidate.model ?? rowRef.model ?? String(rowRef.route ?? "").split("/").at(-1), ctx, rows),
       });
     }
   }
@@ -533,7 +570,11 @@ function loadObservedByModel() {
     const observedByModel = {};
     for (const model of data.models) {
       if (!model || typeof model.model !== "string" || typeof model.events !== "number") throw new Error("model aggregate shape mismatch");
-      observedByModel[model.model] = { events: model.events, sessions: model.sessions, inputTokens: model.inputTokens, cachedReadTokens: model.cacheReadTokens ?? model.cachedReadTokens, outputTokens: model.outputTokens, costUsd: model.costUsd };
+      const observed = { events: model.events, sessions: model.sessions, inputTokens: model.inputTokens, cachedReadTokens: model.cacheReadTokens ?? model.cachedReadTokens, outputTokens: model.outputTokens, costUsd: model.costUsd };
+      const qualifiedKey = model.route ?? (model.domain ? `${model.domain}/${model.model}` : null);
+      if (qualifiedKey) observedByModel[qualifiedKey] = observed;
+      else if (!Object.hasOwn(observedByModel, model.model)) observedByModel[model.model] = observed;
+      else delete observedByModel[model.model];
     }
     return { observedByModel };
   } catch (error) {

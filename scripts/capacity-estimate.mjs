@@ -363,14 +363,14 @@ export function pricesFromAllowanceEntry(entry, { peak = false } = {}) {
 
 export function findAllowanceEntry(allowances, model, requestedDomain = null) {
   if (!allowances || typeof allowances !== "object" || !model) return null;
-  const domains = requestedDomain && allowances.domains?.[requestedDomain]
-    ? [[requestedDomain, allowances.domains[requestedDomain]]]
+  const domains = requestedDomain
+    ? (allowances.domains?.[requestedDomain] ? [[requestedDomain, allowances.domains[requestedDomain]]] : [])
     : Object.entries(allowances.domains ?? {});
-  for (const [domain, data] of domains) {
+  const matches = domains.flatMap(([domain, data]) => {
     const entry = data?.models?.[model];
-    if (entry) return { domain, entry, windows: data.windows ?? null };
-  }
-  return null;
+    return entry ? [{ domain, entry, windows: data.windows ?? null }] : [];
+  });
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function parseArgs(argv) {
@@ -382,7 +382,7 @@ function parseArgs(argv) {
     if (flag === "--json") args.json = true;
     else if (flag === "--peak") args.peak = true;
     else if (flag === "--effort-unknown") args.effortUnknown = true;
-    else if (["--observed", "--model", "--allowance-usd", "--plan-allowances"].includes(flag)) {
+    else if (["--observed", "--model", "--domain", "--allowance-usd", "--plan-allowances"].includes(flag)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--")) return fail(`${flag} requires a value`);
       i += 1;
@@ -392,6 +392,7 @@ function parseArgs(argv) {
         args.allowanceUsd = Number(value);
       } else if (flag === "--observed") args.observed = value;
       else if (flag === "--model") args.model = value;
+      else if (flag === "--domain") args.domain = value;
       else args.planAllowances = value;
     } else return fail(`unknown argument ${flag}`);
   }
@@ -419,10 +420,16 @@ function runCli(argv) {
   } catch (error) {
     return failOut(`cannot read input JSON: ${error.message}`);
   }
-  const found = findAllowanceEntry(allowances, args.model);
-  if (!found) return failOut(`model ${args.model} not found in plan-allowances.json`, { model: args.model });
-  const observed = (observedData.models ?? []).find((row) => row.model === args.model);
-  if (!observed) return failOut(`model ${args.model} not present in observed file`, { model: args.model });
+  const found = findAllowanceEntry(allowances, args.model, args.domain ?? null);
+  if (!found) return failOut(`model ${args.model}${args.domain ? ` in domain ${args.domain}` : ""} not found or is ambiguous in plan-allowances.json`, { model: args.model, domain: args.domain ?? null });
+  const observedMatches = (observedData.models ?? []).filter((row) => row.model === args.model);
+  const qualifiedObserved = args.domain
+    ? observedMatches.filter((row) => row.domain === args.domain || row.route === `${args.domain}/${args.model}`)
+    : observedMatches;
+  const observed = qualifiedObserved.length === 1
+    ? qualifiedObserved[0]
+    : qualifiedObserved.length === 0 && observedMatches.length === 1 ? observedMatches[0] : null;
+  if (!observed) return failOut(`model ${args.model}${args.domain ? ` in domain ${args.domain}` : ""} not present uniquely in observed file`, { model: args.model, domain: args.domain ?? null });
 
   const prices = pricesFromAllowanceEntry(found.entry, { peak: args.peak });
   const result = empiricalFromObserved(
@@ -438,6 +445,7 @@ function runCli(argv) {
     units: result.units ?? {},
     inputs: {
       model: args.model,
+      domain: args.domain ?? null,
       observedFile: args.observed,
       planAllowancesFile: planPath,
       pricesSource: `domains.${found.domain}.models.${args.model}.${priceKey} adapted {input->inputPer1M, cachedRead->cachedReadPer1M, cachedWrite->cacheWritePer1M, output->outputPer1M}`,

@@ -24,13 +24,14 @@ const OBSERVED = { events: 943, sessions: 2, inputTokens: 2627753, cachedReadTok
 const OFF_PEAK = { inputPer1M: 0.15, cachedReadPer1M: 0.003, cacheWritePer1M: 0, outputPer1M: 0.6 };
 const PEAK = { inputPer1M: 0.3, cachedReadPer1M: 0.006, cacheWritePer1M: 0, outputPer1M: 1.2 };
 
-test("findAllowanceEntry prefers the supplied billing domain", () => {
+test("findAllowanceEntry prefers the supplied billing domain and rejects ambiguous bare joins", () => {
   const allowances = { domains: {
     first: { models: { shared: { marker: "first" } } },
     second: { models: { shared: { marker: "second" } } },
   } };
   assert.equal(findAllowanceEntry(allowances, "shared", "second").entry.marker, "second");
-  assert.equal(findAllowanceEntry(allowances, "shared").entry.marker, "first");
+  assert.equal(findAllowanceEntry(allowances, "shared"), null);
+  assert.equal(findAllowanceEntry({ domains: { first: allowances.domains.first } }, "shared").entry.marker, "first");
 });
 
 test("MI-05 reproduction: exact repricing, cache ratio and requests per $100", () => {
