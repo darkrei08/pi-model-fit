@@ -5,6 +5,10 @@
 // not a population estimate.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   pricePerRequestUsd,
   empiricalFromObserved,
@@ -206,6 +210,64 @@ test("windows are applied only when the caller supplies published windows", () =
   const invalid = capacityForWindows(1000, { monthly: 1.5 });
   assert.equal(invalid.category, "NOT_ESTIMABLE");
   assert.equal(invalid.windows, null);
+});
+
+// B1 RED: an explicit domain must never borrow a sole observation that is
+// explicitly attributed to another domain (row.domain or route prefix).
+// Only a legacy unqualified row whose model is unique to the requested
+// domain in the allowances may be borrowed.
+function runCapacityCli({ allowances, observed, domain = null }) {
+  const dir = mkdtempSync(join(tmpdir(), "capacity-b1-"));
+  try {
+    const allowancesPath = join(dir, "allowances.json");
+    const observedPath = join(dir, "observed.json");
+    writeFileSync(allowancesPath, JSON.stringify(allowances));
+    writeFileSync(observedPath, JSON.stringify(observed));
+    const argv = ["scripts/capacity-estimate.mjs", "--observed", observedPath, "--model", "shared-model", "--allowance-usd", "100", "--plan-allowances", allowancesPath];
+    if (domain) argv.push("--domain", domain);
+    const run = spawnSync(process.execPath, argv, { encoding: "utf8" });
+    return JSON.parse(run.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const priceEntry = { price: { input: 1, cachedRead: 0.1, output: 2 } };
+const observedRow = (over = {}) => ({ model: "shared-model", events: 10, sessions: 1, inputTokens: 1000, cacheReadTokens: 100, outputTokens: 100, ...over });
+
+test("B1: explicit domain A + sole observation domain B is NOT_ESTIMABLE", () => {
+  const allowances = { domains: { "domain-a": { models: { "shared-model": priceEntry } }, "domain-b": { models: { "shared-model": priceEntry } } } };
+  const out = runCapacityCli({ allowances, observed: { models: [observedRow({ domain: "domain-b" })] }, domain: "domain-a" });
+  assert.equal(out.category, "NOT_ESTIMABLE");
+});
+
+test("B1: explicit domain A + sole observation route of domain B is NOT_ESTIMABLE", () => {
+  const allowances = { domains: { "domain-a": { models: { "shared-model": priceEntry } }, "domain-b": { models: { "shared-model": priceEntry } } } };
+  const out = runCapacityCli({ allowances, observed: { models: [observedRow({ route: "domain-b/shared-model" })] }, domain: "domain-a" });
+  assert.equal(out.category, "NOT_ESTIMABLE");
+});
+
+test("B1: explicit domain A + sole unqualified legacy row + model unique to A is estimable", () => {
+  const allowances = { domains: { "domain-a": { models: { "shared-model": priceEntry } } } };
+  const out = runCapacityCli({ allowances, observed: { models: [observedRow()] }, domain: "domain-a" });
+  assert.equal(out.category, "EMPIRICAL_ESTIMATE");
+});
+
+test("B1: explicit domain A + sole unqualified row + model in 2 allowance domains is NOT_ESTIMABLE", () => {
+  const allowances = { domains: { "domain-a": { models: { "shared-model": priceEntry } }, "domain-b": { models: { "shared-model": priceEntry } } } };
+  const out = runCapacityCli({ allowances, observed: { models: [observedRow()] }, domain: "domain-a" });
+  assert.equal(out.category, "NOT_ESTIMABLE");
+});
+
+test("B1: explicit domain A + observation with conflicting domain/route fields is NOT_ESTIMABLE", () => {
+  const allowances = { domains: { "domain-a": { models: { "shared-model": priceEntry } }, "domain-b": { models: { "shared-model": priceEntry } } } };
+  const conflict1 = runCapacityCli({ allowances, observed: { models: [observedRow({ domain: "domain-b", route: "domain-a/shared-model" })] }, domain: "domain-a" });
+  assert.equal(conflict1.category, "NOT_ESTIMABLE");
+  const conflict2 = runCapacityCli({ allowances, observed: { models: [observedRow({ domain: "domain-a", route: "domain-b/shared-model" })] }, domain: "domain-a" });
+  assert.equal(conflict2.category, "NOT_ESTIMABLE");
+});
+
+test("B1: without explicit domain the unique sole match is kept", () => {
+  const allowances = { domains: { "domain-b": { models: { "shared-model": priceEntry } } } };
+  const out = runCapacityCli({ allowances, observed: { models: [observedRow({ domain: "domain-b" })] } });
+  assert.equal(out.category, "EMPIRICAL_ESTIMATE");
 });
 
 test("unknown-effort flag is echoed but does not change arithmetic", () => {

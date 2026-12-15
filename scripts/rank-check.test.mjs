@@ -50,6 +50,16 @@ test("a per-request sent row at the assigned effort satisfies the floor, labeled
   assert.deepEqual(deliveryConfidence({ needsReasoning: true, delivery: [...sent, ...perRequest], levels: ["high"], effort: "high" }), { confidence: CONFIDENCE.DECLARED, satisfiesFloor: true });
 });
 
+// B4 RED: a qualified route key must win over the bare model key; bare-only
+// data (the shipped sent-effort observations) behaves identically.
+test("B4: qualified route key wins over bare key in sent and per-request rows", () => {
+  const both = { models: { "gpt-5.6-luna": { high: 1 }, "cliproxyapi/gpt-5.6-luna": { high: 99 } } };
+  assert.equal(sentRowsFor("cliproxyapi/gpt-5.6-luna", both)[0].counts.high, 99);
+  const bothPerRequest = { perRequest: { models: { "gpt-5.6-luna": { high: 1 }, "cliproxyapi/gpt-5.6-luna": { high: 7 } } } };
+  assert.equal(perRequestSentRowsFor("cliproxyapi/gpt-5.6-luna", bothPerRequest)[0].counts.high, 7);
+  assert.equal(sentRowsFor("cliproxyapi/gpt-5.6-luna", { models: { "gpt-5.6-luna": { high: 3 } } })[0].counts.high, 3);
+});
+
 test("confidence rank orders verified above declared above sent above none", () => {
   assert.ok(CONFIDENCE_RANK.verified > CONFIDENCE_RANK.declared);
   assert.ok(CONFIDENCE_RANK.declared > CONFIDENCE_RANK.sent);

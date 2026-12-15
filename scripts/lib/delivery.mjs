@@ -30,7 +30,9 @@ function sentRow(model, counts, source) {
 export function sentRowsFor(route, observations) {
   if (!route.startsWith("cliproxyapi/")) return [];
   const model = route.slice("cliproxyapi/".length);
-  return sentRow(model, observations.models?.[model], "gateway-log");
+  // B4: a qualified route key wins over the bare model key; bare-keyed
+  // shipped data (sent-effort-observations.json) is unchanged.
+  return sentRow(model, observations.models?.[route] ?? observations.models?.[model], "gateway-log");
 }
 
 // One per-request sent row per route whose model appears in Keeper usage
@@ -40,7 +42,7 @@ export function sentRowsFor(route, observations) {
 export function perRequestSentRowsFor(route, observations) {
   if (!route.startsWith("cliproxyapi/")) return [];
   const model = route.slice("cliproxyapi/".length);
-  return sentRow(model, observations.perRequest?.models?.[model], "per-request");
+  return sentRow(model, observations.perRequest?.models?.[route] ?? observations.perRequest?.models?.[model], "per-request");
 }
 
 function perRequestExact(delivery, effort) {

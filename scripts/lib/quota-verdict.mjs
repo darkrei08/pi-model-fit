@@ -75,6 +75,32 @@ function reservationGate({ entry, where, poolId, domain, quotaReservations, cont
   return pass(`${passContext}, fresh for this operation; reservation ${policy.reason}`);
 }
 
+// B5: a fresh positive verdict for an asserted domain needs attribution
+// evidence corroborating that domain on the row. row.basis (production
+// matrix rows always carry one from attributeDomain) is the primary
+// evidence; an explicit legitimate provenance already on the row also
+// counts: row.domain naming the asserted domain, a route attributing to it
+// natively (provider/model) or via a gateway prefix (cliproxyapi/go|goat/),
+// or a resolved entry carrying a verified, attributed billing-pool identity
+// (the evidence the opencode-go gate already requires; pool-bound
+// mismatches are refused earlier in this function). A domain asserted only
+// by the caller parameter, corroborated nowhere on the row, never passes.
+// Heuristic gateway attributions (gpt/claude/gemini behind the gateway)
+// never corroborate on their own: they need a basis and verified serving
+// identity (existing UNVERIFIED path below).
+function hasAttributionEvidence({ row, domain, entry }) {
+  if (typeof row?.basis === "string" && row.basis.trim()) return true;
+  if (domain && row?.domain === domain) return true;
+  if (domain && typeof row?.route === "string" && row.route.includes("/")) {
+    const route = row.route;
+    if (route.split("/")[0] === domain) return true;
+    if (domain === "opencode-go" && route.startsWith("cliproxyapi/go/")) return true;
+    if (domain === "command-code" && route.startsWith("cliproxyapi/goat/")) return true;
+  }
+  if (entry && typeof entry === "object" && entry.identityVerified === true && typeof entry.billingPoolId === "string" && entry.billingPoolId.trim()) return true;
+  return false;
+}
+
 export function poolEntryFor(map, poolId, domain) {
   if (!map || typeof map !== "object") return undefined;
   if (domain) { const q = map[`${domain}\u0000${poolId}`]; if (q !== undefined) return q; }
@@ -131,6 +157,9 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
       if (heuristicBasis && entry.identityVerified !== true) {
         return unknown(`quota remaining=${remaining} on ${where} but gateway serving-account identity is unverified; heuristic route attribution never authorizes fresh quota`);
       }
+      if (!hasAttributionEvidence({ row, domain, entry })) {
+        return unknown(`quota remaining=${remaining} on ${where} but row carries no attribution basis for domain=${domain ?? "unknown"}; attribution evidence missing, headroom unknown`);
+      }
       // W5-05/#226: when the caller supplies held-lease reservations (read
       // from the Keeper ledger, never written here), the 80% ceiling
       // invariant is enforced before this route may be authorized: no lease
@@ -151,6 +180,9 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
       if (!fresh) return unknown(`quota on ${where} opaque with admission evidence but evidence is stale/not acquired this operation; quota unknown`);
       if (/UNVERIFIED|behind the gateway/i.test(String(row?.basis ?? "")) && entry.identityVerified !== true) {
         return unknown(`quota on ${where} opaque with admission evidence but gateway serving-account identity is unverified; heuristic route attribution never authorizes fresh quota`);
+      }
+      if (!hasAttributionEvidence({ row, domain, entry })) {
+        return unknown(`quota on ${where} opaque with admission evidence but row carries no attribution basis for domain=${domain ?? "unknown"}; attribution evidence missing, headroom unknown`);
       }
       // #226: admission evidence does not subsume supplied local reservation
       // constraints. Only when NO quotaReservations is supplied does the

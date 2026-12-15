@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMatrixRows, renderMatrix } from "./matrix.mjs";
+import { buildMatrixRows, loadObservedByModel, renderMatrix } from "./matrix.mjs";
 
 const allowances = {
   capturedAt: "2026-10-31",
@@ -156,6 +156,62 @@ test("bare observations resolve only for an unambiguous current model domain", (
     plans: { "opencode-go": "go", "openai-codex": "plus" },
   });
   assert.deepEqual(ambiguous.map((row) => [row.tps, row.lifecycle]), [["—", null], ["—", null]]);
+});
+
+// B2 RED: duplicate bare rows must stay ambiguous forever (sticky), in any
+// order; qualified repeats with a different payload must also stay absent,
+// while identical qualified repeats are idempotent.
+const permutations = (items) => items.length <= 1 ? [items] : items.flatMap((item, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]));
+const bareAgg = (events) => ({ model: "dup-model", events, sessions: 1, inputTokens: events * 100, cacheReadTokens: 0, outputTokens: 10 });
+
+test("B2: 2, 3 and 4 bare duplicate rows stay absent in every permutation", () => {
+  for (const count of [2, 3, 4]) {
+    const rows = Array.from({ length: count }, (_, i) => bareAgg(i + 1));
+    for (const perm of permutations(rows)) {
+      assert.equal(loadObservedByModel(perm).observedByModel["dup-model"], undefined, `bare x${count} permutation leaked`);
+    }
+  }
+});
+
+test("B2: repeated qualified key with a different payload stays absent in every permutation", () => {
+  const qualified = (events) => ({ ...bareAgg(events), route: "domain-a/dup-model" });
+  for (const count of [2, 3, 4]) {
+    const rows = Array.from({ length: count }, (_, i) => qualified(i + 1));
+    for (const perm of permutations(rows)) {
+      assert.equal(loadObservedByModel(perm).observedByModel["domain-a/dup-model"], undefined, `qualified x${count} permutation leaked`);
+    }
+  }
+});
+
+test("B2: identical qualified repeats are idempotent (first kept)", () => {
+  const row = { ...bareAgg(5), domain: "domain-a" };
+  const { observedByModel } = loadObservedByModel([row, { ...row }, { ...row }]);
+  assert.deepEqual(observedByModel["domain-a/dup-model"], { events: 5, sessions: 1, inputTokens: 500, cachedReadTokens: 0, outputTokens: 10, costUsd: undefined });
+});
+
+// B3 RED: the bare-fallback universe is configured domains union allowances
+// domains containing the model, not configured rows alone.
+test("B3: model configured under domain A only but listed under A and B in allowances does not borrow the bare observation", () => {
+  const allowancesAB = { domains: {
+    "opencode-go": { kind: "dollar-metered", models: { "shared-model": { monthlyUsd: 10, price: { input: 1, output: 2, cachedRead: 0.1 } } } },
+    "openai-codex": { kind: "opaque", models: { "shared-model": { price: { input: 1, output: 2 } } }, plans: { plus: { windows: ["5h"] } } },
+  } };
+  const rows = buildMatrixRows({
+    inventory: { roles: [{ role: "developer", model: "opencode-go/shared-model", effort: "high", maxOut: "128K" }] },
+    allowances: allowancesAB,
+    observations: { models: { "shared-model": { decodeTps: { high: 7 }, lifecycle: "bare" } } },
+    plans: { "opencode-go": "go", "openai-codex": "plus" },
+  });
+  assert.equal(rows[0].tps, "\u2014");
+  assert.equal(rows[0].lifecycle, null);
+  const qualified = buildMatrixRows({
+    inventory: { roles: [{ role: "developer", model: "opencode-go/shared-model", effort: "high", maxOut: "128K" }] },
+    allowances: allowancesAB,
+    observations: { models: { "opencode-go/shared-model": { decodeTps: { high: 7 }, lifecycle: "qualified" } } },
+    plans: { "opencode-go": "go", "openai-codex": "plus" },
+  });
+  assert.equal(qualified[0].tps, 7);
+  assert.equal(qualified[0].lifecycle, "qualified");
 });
 
 test("sub-32K output for a code role is flagged as a floor violation", () => {
