@@ -100,6 +100,52 @@ test("proposal can differ from actual while actual stays unchanged", () => {
   assert.equal(views.actual[0].operatorDecision, "testdom/weak-model");
 });
 
+test("#320 MR-05 proposes a safe fallback only from eligible alternatives", () => {
+  const rows = [
+    row({ route: "testdom/weak-model", coding: 20, thinking: ["high"] }),
+    row({ route: "testdom/strong-model", thinking: ["high"] }),
+  ];
+  const views = buildMatrixViews(rows, passingCtx());
+  assert.deepEqual(views.proposal[0].safeFallback, {
+    actualRoute: "testdom/weak-model",
+    proposedRoute: "testdom/strong-model",
+    proposedEffort: "high",
+    code: "SAFE_FALLBACK",
+  });
+});
+
+test("#320 MR-05 rejects an unknown-price candidate when the actual route is free", () => {
+  const rows = [
+    row({ route: "testdom/free-model", coding: 20, price: "$0.00/$0.00", plan: "free", billingPool: "shared" }),
+    row({ route: "testdom/unknown-price-model", price: "—", plan: "unknown", billingPool: "shared" }),
+  ];
+  const views = buildMatrixViews(rows, passingCtx());
+  assert.deepEqual(views.proposal[0].safeFallback, {
+    actualRoute: "testdom/free-model",
+    proposedRoute: null,
+    proposedEffort: null,
+    code: "NONE_ELIGIBLE",
+  });
+});
+
+test("#320 MR-05 safe fallback returns NONE_ELIGIBLE and honors forbidden routes", () => {
+  const none = buildMatrixViews([row({ coding: 20 })], passingCtx());
+  assert.deepEqual(none.proposal[0].safeFallback, {
+    actualRoute: "testdom/strong-model",
+    proposedRoute: null,
+    proposedEffort: null,
+    code: "NONE_ELIGIBLE",
+  });
+  const rows = [
+    row({ route: "testdom/weak-model", coding: 20 }),
+    row({ route: "testdom/strong-model" }),
+    row({ route: "testdom/backup-model" }),
+  ];
+  const forbidden = buildMatrixViews(rows, passingCtx({ forbiddenRoutes: ["testdom/strong-model"] }));
+  assert.equal(forbidden.proposal[0].safeFallback.proposedRoute, "testdom/backup-model");
+  assert.equal(forbidden.proposal[0].safeFallback.code, "SAFE_FALLBACK");
+});
+
 test("eligible excludes candidates failing gates, incl. unknown provenance", () => {
   const rows = [row({ route: "testdom/weak-model", coding: 20 }), row()];
   const views = buildMatrixViews(rows, passingCtx());
@@ -224,6 +270,32 @@ test("buildViewsContext degrades to empty maps with a note on resolution failure
   assert.deepEqual(views.eligible, []);
 });
 
+test("#320 MR-04 projects reservation, entitlement and provider gate codes", () => {
+  const reservation = buildMatrixViews([row()], passingCtx({
+    quotaEvidenceByDomain: { testdom: { remaining: 10, fresh: true, windows: [{ key: "5h", remainingPercent: 50 }] } },
+    quotaReservations: { heldPct: 95, activeAgents: 1 },
+  }));
+  assert.equal(reservation.proposal[0].code, "RESERVATION_REFUSED");
+
+  const entitlement = buildMatrixViews([row({ plan: "UNKNOWN" })], passingCtx({
+    requirements: { billing: "subscription" },
+  }));
+  assert.equal(entitlement.proposal[0].code, "ENTITLEMENT_UNKNOWN");
+
+  const provider = buildMatrixViews([row({ health: "ok" })], passingCtx({
+    quotaEvidenceByDomain: { testdom: { remaining: 0, exhausted: true, fresh: true } },
+    runtimeHealthByDomain: { testdom: { state: "dead" } },
+  }));
+  assert.equal(provider.proposal[0].code, "PROVIDER_UNAVAILABLE");
+  assert.notEqual(provider.proposal[0].code, "QUOTA_EXHAUSTED");
+});
+
+test("#320 MR-04 gives selector-error proposals the same nullable code field", () => {
+  const views = buildMatrixViews([row()], passingCtx({ requirements: { billing: "not-a-billing-type" } }));
+  assert.equal(views.proposal[0].code, null);
+  assert.ok(views.proposal.every((entry) => Object.hasOwn(entry, "code")));
+});
+
 test("RC-02 proposal with unknown quota is informational: proposed, not eligible, actual unchanged", () => {
   const rows = [row({ route: "testdom/weak-model", coding: 20 }), row()];
   const views = buildMatrixViews(rows, passingCtx({ quotaEvidenceByDomain: {} }));
@@ -237,6 +309,7 @@ test("RC-02 proposal with unknown quota is informational: proposed, not eligible
   assert.deepEqual(p.missingEvidence, ["quota-policy"]);
   assert.deepEqual(p.advisoryNotes, []);
   assert.equal(p.hardBlockingReason, null);
+  assert.equal(p.code, null);
   assert.deepEqual(views.eligible, []);
   assert.deepEqual(views.actual, rows.map((r) => ({ ...r, operatorDecision: null, view: "actual" })));
 });
@@ -259,6 +332,7 @@ test("quota fail (exhausted/stale evidence) blocks proposal and names quota", ()
   const [p] = views.proposal;
   assert.equal(p.proposedRoute, null);
   assert.match(p.hardBlockingReason, /quota/);
+  assert.equal(p.code, "QUOTA_EXHAUSTED");
   assert.deepEqual(views.eligible, []);
 });
 
