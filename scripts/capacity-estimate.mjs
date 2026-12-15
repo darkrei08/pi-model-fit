@@ -361,9 +361,12 @@ export function pricesFromAllowanceEntry(entry, { peak = false } = {}) {
   };
 }
 
-export function findAllowanceEntry(allowances, model) {
+export function findAllowanceEntry(allowances, model, requestedDomain = null) {
   if (!allowances || typeof allowances !== "object" || !model) return null;
-  for (const [domain, data] of Object.entries(allowances.domains ?? {})) {
+  const domains = requestedDomain && allowances.domains?.[requestedDomain]
+    ? [[requestedDomain, allowances.domains[requestedDomain]]]
+    : Object.entries(allowances.domains ?? {});
+  for (const [domain, data] of domains) {
     const entry = data?.models?.[model];
     if (entry) return { domain, entry, windows: data.windows ?? null };
   }

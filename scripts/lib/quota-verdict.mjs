@@ -93,6 +93,16 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     where = `billingPool=${poolId} domain=${domain ?? "unknown"}`;
     if (entry && typeof entry === "object" && entry.domain && domain && entry.domain !== domain) return unknown(`no quota evidence for ${where}; pool evidence domain=${entry.domain} does not match route domain, other-domain quota never authorizes this route`);
     if (!entry || typeof entry !== "object") return unknown(`no quota evidence for ${where}; pool quota unknown, domain evidence from other pools never authorizes this route`);
+  } else if (poolId && !(quotaByBillingPool && typeof quotaByBillingPool === "object")) {
+    where = `billingPool=${poolId} domain=${domain ?? "unknown"}`;
+    if (entry && typeof entry === "object" && (entry.exhausted === true || entry.remaining === 0)) {
+      return fail(`quota-exhausted (remaining=${entry.remaining ?? "exhausted=true"}, ${where}): explicit exhaustion closes this route for every billing type, paid routes included`);
+    }
+    // Domain entry that itself names this exact pool is pool evidence.
+    const entryPool = entry && typeof entry === "object" ? (entry.billingPool ?? entry.billingPoolId ?? null) : null;
+    if (!entry || typeof entry !== "object" || entryPool !== poolId || entry.multiPool === true) {
+      return unknown(`no quota evidence for ${where}; per-pool quota evidence was not supplied, domain evidence cannot authorize a pool-bound route`);
+    }
   } else if (entry && typeof entry === "object" && entry.multiPool === true && !poolId) {
     if (entry.exhausted === true || entry.remaining === 0) {
       return fail(`quota-exhausted (remaining=0, ${where}): at least one billing pool in this domain is exhausted; explicit exhaustion closes this route`);
@@ -117,6 +127,10 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
       if (domain === "opencode-go" && !(entry.identityVerified === true && typeof entry.billingPoolId === "string" && entry.billingPoolId && (!poolId || entry.billingPool === poolId || entry.billingPoolId === poolId))) {
         return unknown(`quota remaining=${remaining} on ${where} but opencode-go billing-pool identity is unverified or unattributed (identityVerified=${entry.identityVerified === true}, billingPoolId=${typeof entry.billingPoolId === "string" && entry.billingPoolId ? entry.billingPoolId : "unknown"}); pool quota unknown, credential quota never authorizes as a workspace pool`);
       }
+      const heuristicBasis = /UNVERIFIED|behind the gateway/i.test(String(row?.basis ?? ""));
+      if (heuristicBasis && entry.identityVerified !== true) {
+        return unknown(`quota remaining=${remaining} on ${where} but gateway serving-account identity is unverified; heuristic route attribution never authorizes fresh quota`);
+      }
       // W5-05/#226: when the caller supplies held-lease reservations (read
       // from the Keeper ledger, never written here), the 80% ceiling
       // invariant is enforced before this route may be authorized: no lease
@@ -135,6 +149,9 @@ export function quotaVerdict({ row, domain, billing, quotaEvidenceByDomain, quot
     // only an explicit authoritative-admission/entitlement marker does.
     if (entry.entitlementVerified === true || entry.admissionVerified === true) {
       if (!fresh) return unknown(`quota on ${where} opaque with admission evidence but evidence is stale/not acquired this operation; quota unknown`);
+      if (/UNVERIFIED|behind the gateway/i.test(String(row?.basis ?? "")) && entry.identityVerified !== true) {
+        return unknown(`quota on ${where} opaque with admission evidence but gateway serving-account identity is unverified; heuristic route attribution never authorizes fresh quota`);
+      }
       // #226: admission evidence does not subsume supplied local reservation
       // constraints. Only when NO quotaReservations is supplied does the
       // pre-#226 opaque pass stand; supplied reservations go through the

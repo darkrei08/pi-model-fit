@@ -26,7 +26,7 @@ const row = (over = {}) => ({
 });
 
 function bothStatus({ entry, rowOver = {}, quotaByBillingPool, quotaReservations, billing = "subscription" }) {
-  const domain = "opencode-go";
+  const domain = rowOver.domain ?? "opencode-go";
   const r = row(rowOver);
   const canonical = quotaVerdict({
     row: r,
@@ -256,6 +256,46 @@ test("#226: opaque admission evidence stale stays unknown even with granting res
   const r = bothStatus({ entry: stale, quotaReservations: { heldPct: 0, activeAgents: 1 } });
   assert.equal(r.canonical, "unknown");
   assert.equal(r.fit, "unknown");
+});
+
+test("R1: heuristic gateway attribution requires verified serving identity, while exhaustion still fails", () => {
+  const heuristicRow = row({
+    domain: "anthropic",
+    route: "cliproxyapi/claude-opus-4-6",
+    basis: "claude model behind the gateway; serving account UNVERIFIED",
+  });
+  const unverified = { remaining: 40, acquiredInThisOperation: true, billingPool: "credential-id", identityVerified: false };
+  const unknown = quotaVerdict({ row: heuristicRow, domain: "anthropic", billing: "subscription", quotaEvidenceByDomain: { anthropic: unverified }, quotaFreshThisOperation: false });
+  assert.equal(unknown.status, "unknown");
+  const verified = quotaVerdict({ row: heuristicRow, domain: "anthropic", billing: "subscription", quotaEvidenceByDomain: { anthropic: { ...unverified, identityVerified: true } }, quotaFreshThisOperation: false });
+  assert.equal(verified.status, "pass");
+  const exhausted = quotaVerdict({ row: heuristicRow, domain: "anthropic", billing: "subscription", quotaEvidenceByDomain: { anthropic: { ...unverified, remaining: 0, exhausted: true } }, quotaFreshThisOperation: false });
+  assert.equal(exhausted.status, "fail");
+});
+
+test("D2: a pool-bound row without per-pool evidence is unknown, but domain exhaustion still fails", () => {
+  const rowWithPool = row({ domain: "openai-codex", billingPool: "pool-a" });
+  const fresh = { remaining: 40, acquiredInThisOperation: true };
+  const unknown = quotaVerdict({ row: rowWithPool, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": fresh }, quotaFreshThisOperation: false });
+  assert.equal(unknown.status, "unknown");
+  const exhausted = quotaVerdict({ row: rowWithPool, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { ...fresh, remaining: 0, exhausted: true } }, quotaFreshThisOperation: false });
+  assert.equal(exhausted.status, "fail");
+});
+
+test("H1/H2: opaque heuristic admission and malformed per-pool map fail closed", () => {
+  const heuristicRow = row({
+    domain: "anthropic",
+    route: "cliproxyapi/claude-opus-4-6",
+    basis: "claude model behind the gateway; serving account UNVERIFIED",
+  });
+  const opaque = quotaVerdict({ row: heuristicRow, domain: "anthropic", billing: "subscription", quotaEvidenceByDomain: { anthropic: { entitlementVerified: true, identityVerified: false, acquiredInThisOperation: true } }, quotaFreshThisOperation: false });
+  assert.equal(opaque.status, "unknown");
+  const rowWithPool = row({ domain: "openai-codex", billingPool: "pool-a" });
+  const freshPooled = { remaining: 40, acquiredInThisOperation: true, billingPool: "pool-a" };
+  const malformedMap = quotaVerdict({ row: rowWithPool, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { remaining: 40, acquiredInThisOperation: true } }, quotaByBillingPool: false, quotaFreshThisOperation: false });
+  assert.equal(malformedMap.status, "unknown");
+  const multiPool = quotaVerdict({ row: rowWithPool, domain: "openai-codex", billing: "subscription", quotaEvidenceByDomain: { "openai-codex": { ...freshPooled, multiPool: true } }, quotaFreshThisOperation: false });
+  assert.equal(multiPool.status, "unknown");
 });
 
 test("#252 gate: opencode-go fresh positive quota with unverified/absent pool identity is unknown in both, exhausted still fails", () => {

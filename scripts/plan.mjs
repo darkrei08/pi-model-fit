@@ -1,11 +1,21 @@
 #!/usr/bin/env node
 // Detect the OpenAI and Anthropic subscription plans from Pi's local OAuth login.
 // Prints plan names only, never tokens or personal data.
-import { detectOpenAIPlan, piDirFrom, readAccessToken } from "./plan-status.mjs";
+import { detectOpenAIPlan, piDirFrom, planClaimFromJwt, readAccessToken } from "./plan-status.mjs";
 import { isEntrypoint } from "./lib/entrypoint.mjs";
 
 export async function detectPlans({ dir = piDirFrom() } = {}) {
-  const out = { openai: detectOpenAIPlan(dir), anthropic: "unknown" };
+  const out = {
+    openai: detectOpenAIPlan(dir),
+    anthropic: "unknown",
+    opencodeGo: "unknown",
+    antigravity: "unknown",
+  };
+
+  for (const [provider, key] of [["opencode-go", "opencodeGo"], ["google-antigravity", "antigravity"]]) {
+    const token = readAccessToken(dir, provider);
+    if (token) out[key] = planClaimFromJwt(token);
+  }
 
   try {
     // NOTE: undocumented endpoint, may change; "unknown" means ask the user.

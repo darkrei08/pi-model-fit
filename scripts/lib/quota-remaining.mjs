@@ -310,7 +310,7 @@ function keeperSessionCookie(response) {
 }
 
 // Aggregate normalized entries ({domain, entry}) into the three views
-// (wave-3 A fix): byCredential (authIndex -> entry, last wins per
+// (wave-3 A fix): byCredential (domain+authIndex -> entry, last wins per
 // credential only), byBillingPool (pool -> entries deduped by credential,
 // so credentials sharing one subscription are never double-counted),
 // and evidence (domain compatibility view). The domain view is
@@ -324,9 +324,10 @@ export function aggregateQuotaEntries(normalizedList) {
   const pools = new Map(); // domain\0pool -> {domain, pool, byCred: Map}
   for (const n of normalizedList ?? []) {
     if (!n?.domain || !n?.entry) continue;
-    const credKey = n.entry.authIndex ?? `${n.domain}:${n.entry.billingPool ?? "pool"}`;
+    const authIndex = n.entry.authIndex;
+    const credKey = authIndex ? `${n.domain}\u0000${authIndex}` : `${n.domain}:${n.entry.billingPool ?? "pool"}`;
     byCredential[credKey] = n.entry;
-    const poolKey = n.entry.billingPool ?? credKey;
+    const poolKey = n.entry.billingPool ?? authIndex ?? "pool";
     const k = `${n.domain}\u0000${poolKey}`;
     if (!pools.has(k)) pools.set(k, { domain: n.domain, pool: poolKey, byCred: new Map() });
     pools.get(k).byCred.set(credKey, n.entry);

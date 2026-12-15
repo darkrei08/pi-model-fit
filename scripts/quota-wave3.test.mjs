@@ -28,9 +28,25 @@ test("A: domain view is order-independent; per-credential and per-pool preserved
   assert.equal(fwd.remaining, 0); assert.equal(rev.remaining, 0);
   assert.deepEqual([...fwd.selectablePools].sort(), ["a", "b"]);
   const agg = aggregateQuotaEntries(entries);
-  assert.equal(agg.byCredential.a.remaining, 15);
-  assert.equal(agg.byCredential.b.remaining, 80);
+  assert.equal(agg.byCredential[`openai-codex\u0000a`].remaining, 15);
+  assert.equal(agg.byCredential[`openai-codex\u0000b`].remaining, 80);
   assert.equal(agg.byBillingPool["openai-codex\u0000c"].exhausted, true);
+});
+
+test("A: byCredential namespaces auth indexes by domain", () => {
+  const codex = normalizeKeeperQuotaTask(taskFor("idx", 15));
+  const claude = normalizeKeeperQuotaTask({ ...taskFor("idx", 80), observation: { ...taskFor("idx", 80).observation, provider: "anthropic" } });
+  const byCredential = aggregateQuotaEntries([codex, claude]).byCredential;
+  assert.equal(byCredential[`openai-codex\u0000idx`].remaining, 15);
+  assert.equal(byCredential[`anthropic\u0000idx`].remaining, 80);
+});
+
+test("A: billing pool fallback uses plain auth index and never nests the domain key", () => {
+  const agg = aggregateQuotaEntries([{ domain: "openai-codex", entry: { authIndex: "idx", remaining: 40, windows: [], acquiredInThisOperation: true } }]);
+  assert.deepEqual(Object.keys(agg.byBillingPool), ["openai-codex\u0000idx"]);
+  assert.equal(agg.byBillingPool["openai-codex\u0000idx"].billingPool, "idx");
+  assert.equal(Object.keys(agg.byBillingPool).some((key) => key.includes("\u0000idx\u0000")), false);
+  assert.equal(agg.evidence["openai-codex"].billingPools[0], "idx");
 });
 
 test("A: credentials sharing one billing pool are not double-counted", () => {
@@ -58,7 +74,7 @@ test("A: fetch preserves all credentials regardless of poll order", async () => 
   const r2 = await fetchKeeperQuotaEvidence({ env, fetchImpl: mk(["c", "b", "a"]), pollMs: 0, maxPolls: 2 });
   assert.equal(r1.evidence["openai-codex"].exhausted, true);
   assert.equal(r2.evidence["openai-codex"].exhausted, true);
-  assert.deepEqual(Object.keys(r1.byCredential).sort(), ["a", "b", "c"]);
+  assert.deepEqual(Object.keys(r1.byCredential).sort(), ["openai-codex\u0000a", "openai-codex\u0000b", "openai-codex\u0000c"]);
   assert.deepEqual(Object.keys(r2.byBillingPool).sort(), ["openai-codex\u0000a", "openai-codex\u0000b", "openai-codex\u0000c"]);
 });
 
