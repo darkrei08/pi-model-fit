@@ -1,0 +1,647 @@
+{
+  "$comment": "Recovery manifest for migrating this project to a new server. Generated from actual Git state; contains no secrets.",
+  "generatedAt": "2026-12-16T14:46:02.375Z",
+  "repository": {
+    "name": "darkrei08/pi-model-fit",
+    "remote": "https://github.com/darkrei08/pi-model-fit.git",
+    "defaultIntegrationBranch": "dev",
+    "releaseBranch": "main"
+  },
+  "integrationBaseline": {
+    "ref": "origin/dev",
+    "sha": "2fbd7ee9817b4eaae9c9a05a63fc2a35c46b68dd"
+  },
+  "releaseBaseline": {
+    "ref": "origin/main",
+    "sha": "ff5c1639fd033855020d94db81fb0f5d871428ab"
+  },
+  "consolidation": {
+    "branch": "main",
+    "sha": "ff5c1639fd033855020d94db81fb0f5d871428ab",
+    "localOnly": true
+  },
+  "publishedRecoveryRefs": [
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/archive-pre-split-main",
+      "sha": "8349b8d8e725ef14cd12d095176c43ce715eb5c6"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/audit-model-fit-skillopt",
+      "sha": "1df6b9026e55af6d402b9545290b2d6e7ee196f6"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/checkpoint-weekly-recovery-20261214",
+      "sha": "73f35aad472ebb31fd2757523882789fdb6a6950"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-comparison-rubric",
+      "sha": "8c955517a50f4f7753b8fc0cb930348a0d3c457d"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-free-go-model-fit",
+      "sha": "872c3400fe211f753f8411db3471b9a8cf2ed80a"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-live-gateway-model-fit-2026-10-22",
+      "sha": "7103165033f9201d532072863a1fa6bf1143dbbc"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-market-assignment",
+      "sha": "3b2a22636d850e0610932cb54214056b01cdea31"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-memory-docs",
+      "sha": "0e732164f5700d97faf05f9aa0b37c32294b52da"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-rubric-sources",
+      "sha": "55a4f41db08760352c4b7c0050c2eabb4e828cd3"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/docs-weekly-refresh-2026-12-15",
+      "sha": "c4f42fda7a33951d40ee6d70316363680ba1d9bb"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-free-failover-models",
+      "sha": "d2d927b40911f5e8e69bfef40cb39a4d509334e1"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-memory-arbitration-check",
+      "sha": "eca791a882c5192007d5607169c5ffb6c54ac5ed"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-model-routing-wayfinder",
+      "sha": "88fbc234b1c1b1f3e482ad0001bb0ca4643ac62e"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-prompt-cache-optimization",
+      "sha": "39cd3c8fcce1069c30170c92a2b46b25a41cfe1c"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-researched-role-pack",
+      "sha": "f2c41c87cb4929c48f2aeb50cc7119c338de251d"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/feat-runtime-model-refresh-extension",
+      "sha": "cae30829ef24a7dc0d62fd8f4ccdc4ba3ac88df4"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/perf-fast-anything-integration",
+      "sha": "dbdb30aab9a63760b29a9326f389da6a26bdedf9"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-29ceafe2-0076-4cef-b2e7-3bb36fb52734-354afd7b3d80c091",
+      "sha": "b21489f50b1b00e9cef69909f8757ca1cea7f425"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-29ceafe2-0076-4cef-b2e7-3bb36fb52734-37440b5a024eb1d7",
+      "sha": "1de2c1b521968f111fefa9c03cba3a491448ca70"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-57bec9b87ea4899f",
+      "sha": "3c1baa640837523264458a8b333b46173aa8d484"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-6dad922684590aec",
+      "sha": "a35329b94aef2eed5e7f463e2df0d04d18bafb41"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-8daeb93b0e4196bb",
+      "sha": "abd77d649b4bc1351cae169af03a7abceab52a54"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-e11f3f8ea9234273",
+      "sha": "d81c4986d3aabc9968f191623d4a6a8891df9f7d"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-406610bb-2419-4938-8950-4376907f3eb9-5fb8e466576c5a82",
+      "sha": "d74a6d81e8a02c1f49a8f5a79a303b3ce5df604a"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-406610bb-2419-4938-8950-4376907f3eb9-e4725388d1d4d5af",
+      "sha": "ed8af7f55087780ef1e5e85fa28af3d42f5981f8"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-06849268de23afaf",
+      "sha": "85398bd3a333f50739d8ebedba7e1c0cf92d0d98"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-4e136d41e1c63dc8",
+      "sha": "688dfab8c60529eb4e14b68ef5b93951c8de0421"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-97a4466f6b9817af",
+      "sha": "adb99ce46c948944621dd2dfeef858370b9616ae"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-75dee395-08ad-4a60-abe6-65b7fa9a8fad-0e915ac8bc378c4e",
+      "sha": "291d7991f576dcb02f8f302aa3c96dc8a4dd03c4"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-75dee395-08ad-4a60-abe6-65b7fa9a8fad-821465ff82c29bf3",
+      "sha": "3c9683b4cdfdbd2974fe1a6a85ea1a389ed28687"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/release-v0.4.16",
+      "sha": "867e55becffc033973cb53fc6608f018f333018a"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/research-cpa-v812-deltas",
+      "sha": "74dd3bc4389214186fd10bbd7e3922e4dec06064"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/research-data-stack-mcp",
+      "sha": "c71eb5cdc934c4de37b01da4a7c020955dd7d30b"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/research-evidence-inventory",
+      "sha": "74b674c7ca58f78e58f04497488b6f03a8997216"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/research-skillopt-improver",
+      "sha": "1a9d7f36b0876f3c1febf64068f110230aaf9748"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/review-rdd-slices-20261123",
+      "sha": "8e4bfe2a65118be80f1320f309188d0e81ff65f0"
+    },
+    {
+      "ref": "refs/heads/prestaged/recovery/20261216-153755/review-rdd-slices-raw-split",
+      "sha": "99805a406d114ebba8d7b1d44fa3b89f03744bbb"
+    }
+  ],
+  "preservedLocalBranches": [
+    {
+      "branch": "archive/pre-split-main",
+      "sha": "8349b8d8e725ef14cd12d095176c43ce715eb5c6",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/archive-pre-split-main"
+    },
+    {
+      "branch": "audit/model-fit-skillopt",
+      "sha": "1df6b9026e55af6d402b9545290b2d6e7ee196f6",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/audit-model-fit-skillopt"
+    },
+    {
+      "branch": "checkpoint/weekly-recovery-20261214",
+      "sha": "73f35aad472ebb31fd2757523882789fdb6a6950",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/checkpoint-weekly-recovery-20261214"
+    },
+    {
+      "branch": "docs/comparison-rubric",
+      "sha": "8c955517a50f4f7753b8fc0cb930348a0d3c457d",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-comparison-rubric"
+    },
+    {
+      "branch": "docs/free-go-model-fit",
+      "sha": "872c3400fe211f753f8411db3471b9a8cf2ed80a",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-free-go-model-fit"
+    },
+    {
+      "branch": "docs/live-gateway-model-fit-2026-10-22",
+      "sha": "7103165033f9201d532072863a1fa6bf1143dbbc",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-live-gateway-model-fit-2026-10-22"
+    },
+    {
+      "branch": "docs/market-assignment",
+      "sha": "3b2a22636d850e0610932cb54214056b01cdea31",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-market-assignment"
+    },
+    {
+      "branch": "docs/memory-docs",
+      "sha": "0e732164f5700d97faf05f9aa0b37c32294b52da",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-memory-docs"
+    },
+    {
+      "branch": "docs/rubric-sources",
+      "sha": "55a4f41db08760352c4b7c0050c2eabb4e828cd3",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-rubric-sources"
+    },
+    {
+      "branch": "docs/weekly-refresh-2026-12-15",
+      "sha": "c4f42fda7a33951d40ee6d70316363680ba1d9bb",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/docs-weekly-refresh-2026-12-15"
+    },
+    {
+      "branch": "feat/free-failover-models",
+      "sha": "d2d927b40911f5e8e69bfef40cb39a4d509334e1",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-free-failover-models"
+    },
+    {
+      "branch": "feat/memory-arbitration-check",
+      "sha": "eca791a882c5192007d5607169c5ffb6c54ac5ed",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-memory-arbitration-check"
+    },
+    {
+      "branch": "feat/model-routing-wayfinder",
+      "sha": "88fbc234b1c1b1f3e482ad0001bb0ca4643ac62e",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-model-routing-wayfinder"
+    },
+    {
+      "branch": "feat/prompt-cache-optimization",
+      "sha": "39cd3c8fcce1069c30170c92a2b46b25a41cfe1c",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-prompt-cache-optimization"
+    },
+    {
+      "branch": "feat/researched-role-pack",
+      "sha": "f2c41c87cb4929c48f2aeb50cc7119c338de251d",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-researched-role-pack"
+    },
+    {
+      "branch": "feat/runtime-model-refresh-extension",
+      "sha": "cae30829ef24a7dc0d62fd8f4ccdc4ba3ac88df4",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/feat-runtime-model-refresh-extension"
+    },
+    {
+      "branch": "perf/fast-anything-integration",
+      "sha": "dbdb30aab9a63760b29a9326f389da6a26bdedf9",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/perf-fast-anything-integration"
+    },
+    {
+      "branch": "pi-extensible-workflows/29ceafe2-0076-4cef-b2e7-3bb36fb52734/354afd7b3d80c091",
+      "sha": "b21489f50b1b00e9cef69909f8757ca1cea7f425",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-29ceafe2-0076-4cef-b2e7-3bb36fb52734-354afd7b3d80c091"
+    },
+    {
+      "branch": "pi-extensible-workflows/29ceafe2-0076-4cef-b2e7-3bb36fb52734/37440b5a024eb1d7",
+      "sha": "1de2c1b521968f111fefa9c03cba3a491448ca70",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-29ceafe2-0076-4cef-b2e7-3bb36fb52734-37440b5a024eb1d7"
+    },
+    {
+      "branch": "pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/57bec9b87ea4899f",
+      "sha": "3c1baa640837523264458a8b333b46173aa8d484",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-57bec9b87ea4899f"
+    },
+    {
+      "branch": "pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/6dad922684590aec",
+      "sha": "a35329b94aef2eed5e7f463e2df0d04d18bafb41",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-6dad922684590aec"
+    },
+    {
+      "branch": "pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/8daeb93b0e4196bb",
+      "sha": "abd77d649b4bc1351cae169af03a7abceab52a54",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-8daeb93b0e4196bb"
+    },
+    {
+      "branch": "pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/e11f3f8ea9234273",
+      "sha": "d81c4986d3aabc9968f191623d4a6a8891df9f7d",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-2f532b09-e270-4dd2-ae8b-3bbfc7349385-e11f3f8ea9234273"
+    },
+    {
+      "branch": "pi-extensible-workflows/406610bb-2419-4938-8950-4376907f3eb9/5fb8e466576c5a82",
+      "sha": "d74a6d81e8a02c1f49a8f5a79a303b3ce5df604a",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-406610bb-2419-4938-8950-4376907f3eb9-5fb8e466576c5a82"
+    },
+    {
+      "branch": "pi-extensible-workflows/406610bb-2419-4938-8950-4376907f3eb9/e4725388d1d4d5af",
+      "sha": "ed8af7f55087780ef1e5e85fa28af3d42f5981f8",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-406610bb-2419-4938-8950-4376907f3eb9-e4725388d1d4d5af"
+    },
+    {
+      "branch": "pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/06849268de23afaf",
+      "sha": "85398bd3a333f50739d8ebedba7e1c0cf92d0d98",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-06849268de23afaf"
+    },
+    {
+      "branch": "pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/4e136d41e1c63dc8",
+      "sha": "688dfab8c60529eb4e14b68ef5b93951c8de0421",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-4e136d41e1c63dc8"
+    },
+    {
+      "branch": "pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/97a4466f6b9817af",
+      "sha": "adb99ce46c948944621dd2dfeef858370b9616ae",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-541f582e-7481-4a41-843f-f817630e9467-97a4466f6b9817af"
+    },
+    {
+      "branch": "pi-extensible-workflows/75dee395-08ad-4a60-abe6-65b7fa9a8fad/0e915ac8bc378c4e",
+      "sha": "291d7991f576dcb02f8f302aa3c96dc8a4dd03c4",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-75dee395-08ad-4a60-abe6-65b7fa9a8fad-0e915ac8bc378c4e"
+    },
+    {
+      "branch": "pi-extensible-workflows/75dee395-08ad-4a60-abe6-65b7fa9a8fad/821465ff82c29bf3",
+      "sha": "3c9683b4cdfdbd2974fe1a6a85ea1a389ed28687",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/pi-extensible-workflows-75dee395-08ad-4a60-abe6-65b7fa9a8fad-821465ff82c29bf3"
+    },
+    {
+      "branch": "release/v0.4.16",
+      "sha": "867e55becffc033973cb53fc6608f018f333018a",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/release-v0.4.16"
+    },
+    {
+      "branch": "research/cpa-v812-deltas",
+      "sha": "74dd3bc4389214186fd10bbd7e3922e4dec06064",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/research-cpa-v812-deltas"
+    },
+    {
+      "branch": "research/data-stack-mcp",
+      "sha": "c71eb5cdc934c4de37b01da4a7c020955dd7d30b",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/research-data-stack-mcp"
+    },
+    {
+      "branch": "research/evidence-inventory",
+      "sha": "74b674c7ca58f78e58f04497488b6f03a8997216",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/research-evidence-inventory"
+    },
+    {
+      "branch": "research/skillopt-improver",
+      "sha": "1a9d7f36b0876f3c1febf64068f110230aaf9748",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/research-skillopt-improver"
+    },
+    {
+      "branch": "review/rdd-slices-20261123",
+      "sha": "8e4bfe2a65118be80f1320f309188d0e81ff65f0",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/review-rdd-slices-20261123"
+    },
+    {
+      "branch": "review/rdd-slices-raw-split",
+      "sha": "99805a406d114ebba8d7b1d44fa3b89f03744bbb",
+      "commitsNotOnAnyRemote": 0,
+      "recoveryRef": "refs/heads/prestaged/recovery/20261216-153755/review-rdd-slices-raw-split"
+    }
+  ],
+  "stashes": [],
+  "worktrees": [
+    {
+      "path": "/root/git/personale/pi.dev/pi-model-fit",
+      "head": "ff5c1639fd033855020d94db81fb0f5d871428ab",
+      "branch": "refs/heads/main",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.herdr/worktrees/pi-model-fit/dev",
+      "head": "2fbd7ee9817b4eaae9c9a05a63fc2a35c46b68dd",
+      "branch": "refs/heads/prestaged/dev-20261216-154437",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.herdr/worktrees/pi-model-fit/release-v0.8.0",
+      "head": "75c12e03763c2ad7e63c131b69a97fd0c76837d1",
+      "branch": "refs/heads/release/v0.8.0",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.herdr/worktrees/pi-model-fit/roles-snapshot",
+      "head": "843e6f72bf4524ae35a279faa3c5677240c093ba",
+      "branch": "refs/heads/feat/roles-snapshot-publisher",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.herdr/worktrees/pi-model-fit/silver-cloud-2b4f",
+      "head": "ff5c1639fd033855020d94db81fb0f5d871428ab",
+      "branch": "refs/heads/silver-cloud-2b4f",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a26ab8-31b3-740c-9917-901e7ae798d1/runs/eb8e585d-06e9-4a82-a6b5-82c3e91b9f92/worktrees/fabbc831c24a78ca",
+      "head": "0e880f6b15b20aa236197af9dce5fe1d0908158c",
+      "branch": "refs/heads/pi-extensible-workflows/eb8e585d-06e9-4a82-a6b5-82c3e91b9f92/fabbc831c24a78ca",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/0552d97b-6a0d-4005-aa7d-af197b9d4b24/worktrees/1ad0dcf2370f2621",
+      "head": "5fa870388a5a03ed1ce1073a2767b530c13d89d3",
+      "branch": "refs/heads/pi-extensible-workflows/0552d97b-6a0d-4005-aa7d-af197b9d4b24/1ad0dcf2370f2621",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/0552d97b-6a0d-4005-aa7d-af197b9d4b24/worktrees/9fc4b85f97f9f21a",
+      "head": "b56d11c649e88ae105bc923cc94b67b1ec7a999c",
+      "branch": "refs/heads/pi-extensible-workflows/0552d97b-6a0d-4005-aa7d-af197b9d4b24/9fc4b85f97f9f21a",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/4cc4f380-f3ed-4979-a863-d1588d3319e8/worktrees/aacd036c51816176",
+      "head": "75d9cfb5c58eb140b6bcd9ca21ca25e13956ff33",
+      "branch": "refs/heads/pi-extensible-workflows/4cc4f380-f3ed-4979-a863-d1588d3319e8/aacd036c51816176",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/69c115e9-3712-4f68-9cc9-0683c57ee441/worktrees/824698c49d955767",
+      "head": "072adc0f43736d0fb411b29928f3c499dca09de0",
+      "branch": "refs/heads/pi-extensible-workflows/69c115e9-3712-4f68-9cc9-0683c57ee441/824698c49d955767",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/69c115e9-3712-4f68-9cc9-0683c57ee441/worktrees/ab285a21196ec38e",
+      "head": "e9bdace819f71629cc26c6d42993fb183f76d420",
+      "branch": "refs/heads/pi-extensible-workflows/69c115e9-3712-4f68-9cc9-0683c57ee441/ab285a21196ec38e",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/69c115e9-3712-4f68-9cc9-0683c57ee441/worktrees/daedeca422bbd8bd",
+      "head": "a6882807c792b8a4a1b1a89a9746cff7ba00d04e",
+      "branch": "refs/heads/pi-extensible-workflows/69c115e9-3712-4f68-9cc9-0683c57ee441/daedeca422bbd8bd",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/6c6c700f-b10e-49f5-bbc8-250a6cbdd1a6/worktrees/6b86f8158a5c25fd",
+      "head": "8da3022aa78a39251e8e6f3d58a82bf8fbf7836a",
+      "branch": "refs/heads/pi-extensible-workflows/6c6c700f-b10e-49f5-bbc8-250a6cbdd1a6/6b86f8158a5c25fd",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/6c6c700f-b10e-49f5-bbc8-250a6cbdd1a6/worktrees/e1d1cee1112ecd32",
+      "head": "6082c0b9e210ae0c45af004ea400f41f1fe66dbf",
+      "branch": "refs/heads/pi-extensible-workflows/6c6c700f-b10e-49f5-bbc8-250a6cbdd1a6/e1d1cee1112ecd32",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a27153-efbe-7362-9333-63f525d847be/runs/e0d92e20-1321-4eab-8949-db2bae1e13ef/worktrees/ad14603edb83a9c5",
+      "head": "226d7d6496fbaca4f2c669e1aeba94f4915e2a37",
+      "branch": "refs/heads/pi-extensible-workflows/e0d92e20-1321-4eab-8949-db2bae1e13ef/ad14603edb83a9c5",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/16eacb31-164d-49c1-a126-1ebb7382e2b4/worktrees/83ce7b47f060e038",
+      "head": "65ae1b5e53b4b1f651aef2a043164c825c25bfb9",
+      "branch": "refs/heads/pi-extensible-workflows/16eacb31-164d-49c1-a126-1ebb7382e2b4/83ce7b47f060e038",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/16eacb31-164d-49c1-a126-1ebb7382e2b4/worktrees/e42eb36f300c3847",
+      "head": "65ae1b5e53b4b1f651aef2a043164c825c25bfb9",
+      "branch": "refs/heads/pi-extensible-workflows/16eacb31-164d-49c1-a126-1ebb7382e2b4/e42eb36f300c3847",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/29ceafe2-0076-4cef-b2e7-3bb36fb52734/worktrees/354afd7b3d80c091",
+      "head": "b21489f50b1b00e9cef69909f8757ca1cea7f425",
+      "branch": "refs/heads/pi-extensible-workflows/29ceafe2-0076-4cef-b2e7-3bb36fb52734/354afd7b3d80c091",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/29ceafe2-0076-4cef-b2e7-3bb36fb52734/worktrees/37440b5a024eb1d7",
+      "head": "1de2c1b521968f111fefa9c03cba3a491448ca70",
+      "branch": "refs/heads/pi-extensible-workflows/29ceafe2-0076-4cef-b2e7-3bb36fb52734/37440b5a024eb1d7",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/2f532b09-e270-4dd2-ae8b-3bbfc7349385/worktrees/57bec9b87ea4899f",
+      "head": "3c1baa640837523264458a8b333b46173aa8d484",
+      "branch": "refs/heads/pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/57bec9b87ea4899f",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/2f532b09-e270-4dd2-ae8b-3bbfc7349385/worktrees/6dad922684590aec",
+      "head": "a35329b94aef2eed5e7f463e2df0d04d18bafb41",
+      "branch": "refs/heads/pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/6dad922684590aec",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/2f532b09-e270-4dd2-ae8b-3bbfc7349385/worktrees/8daeb93b0e4196bb",
+      "head": "abd77d649b4bc1351cae169af03a7abceab52a54",
+      "branch": "refs/heads/pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/8daeb93b0e4196bb",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/2f532b09-e270-4dd2-ae8b-3bbfc7349385/worktrees/e11f3f8ea9234273",
+      "head": "d81c4986d3aabc9968f191623d4a6a8891df9f7d",
+      "branch": "refs/heads/pi-extensible-workflows/2f532b09-e270-4dd2-ae8b-3bbfc7349385/e11f3f8ea9234273",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/406610bb-2419-4938-8950-4376907f3eb9/worktrees/5fb8e466576c5a82",
+      "head": "d74a6d81e8a02c1f49a8f5a79a303b3ce5df604a",
+      "branch": "refs/heads/pi-extensible-workflows/406610bb-2419-4938-8950-4376907f3eb9/5fb8e466576c5a82",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/406610bb-2419-4938-8950-4376907f3eb9/worktrees/e4725388d1d4d5af",
+      "head": "ed8af7f55087780ef1e5e85fa28af3d42f5981f8",
+      "branch": "refs/heads/pi-extensible-workflows/406610bb-2419-4938-8950-4376907f3eb9/e4725388d1d4d5af",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/541f582e-7481-4a41-843f-f817630e9467/worktrees/06849268de23afaf",
+      "head": "85398bd3a333f50739d8ebedba7e1c0cf92d0d98",
+      "branch": "refs/heads/pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/06849268de23afaf",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/541f582e-7481-4a41-843f-f817630e9467/worktrees/4e136d41e1c63dc8",
+      "head": "688dfab8c60529eb4e14b68ef5b93951c8de0421",
+      "branch": "refs/heads/pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/4e136d41e1c63dc8",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/541f582e-7481-4a41-843f-f817630e9467/worktrees/97a4466f6b9817af",
+      "head": "adb99ce46c948944621dd2dfeef858370b9616ae",
+      "branch": "refs/heads/pi-extensible-workflows/541f582e-7481-4a41-843f-f817630e9467/97a4466f6b9817af",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/75dee395-08ad-4a60-abe6-65b7fa9a8fad/worktrees/0e915ac8bc378c4e",
+      "head": "291d7991f576dcb02f8f302aa3c96dc8a4dd03c4",
+      "branch": "refs/heads/pi-extensible-workflows/75dee395-08ad-4a60-abe6-65b7fa9a8fad/0e915ac8bc378c4e",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/75dee395-08ad-4a60-abe6-65b7fa9a8fad/worktrees/821465ff82c29bf3",
+      "head": "3c9683b4cdfdbd2974fe1a6a85ea1a389ed28687",
+      "branch": "refs/heads/pi-extensible-workflows/75dee395-08ad-4a60-abe6-65b7fa9a8fad/821465ff82c29bf3",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/973b2e9b-7e92-4e43-9039-991897bc9298/worktrees/93d3b07c7e8b3692",
+      "head": "65ae1b5e53b4b1f651aef2a043164c825c25bfb9",
+      "branch": "refs/heads/pi-extensible-workflows/973b2e9b-7e92-4e43-9039-991897bc9298/93d3b07c7e8b3692",
+      "dirty": 0
+    },
+    {
+      "path": "/root/.pi/workflows/projects/dev-adbf399faa0a/sessions/01a273aa-3d6e-72f7-8a15-93a8bb223250/runs/973b2e9b-7e92-4e43-9039-991897bc9298/worktrees/dc4ee90349799499",
+      "head": "65ae1b5e53b4b1f651aef2a043164c825c25bfb9",
+      "branch": "refs/heads/pi-extensible-workflows/973b2e9b-7e92-4e43-9039-991897bc9298/dc4ee90349799499",
+      "dirty": 0
+    },
+    {
+      "path": "/root/git/personale/pi.dev/pi-model-fit-weekly",
+      "head": "29bdb037589417ff061c8c4dd2bc3137b33c239a",
+      "branch": "refs/heads/weekly/evidence-refresh",
+      "dirty": 0
+    }
+  ],
+  "siblingRepositories": [
+    {
+      "path": "/root/git/personale/pi.dev/pi-dotenv",
+      "remote": "https://github.com/darkrei08/pi-dotenv.git",
+      "role": "Pi harness configuration: settings, skills manifest, GGA bridge",
+      "remoteOnly": true
+    },
+    {
+      "path": "/root/git/personale/cliproxy/cliproxy-stack",
+      "remote": "https://github.com/darkrei08/cliproxy-stack.git",
+      "role": "CLIProxyAPI + Keeper + Postgres compose stack",
+      "remoteOnly": false,
+      "localOnlyState": "docker-compose .env (secrets), data/ volumes"
+    },
+    {
+      "path": "/root/git/personale/cliproxy/cliproxy-store",
+      "remote": "https://github.com/darkrei08/cliproxy-store.git",
+      "role": "Gateway accounts and model configuration (gitstore source)",
+      "remoteOnly": false,
+      "localOnlyState": "auth JSON files (credentials)"
+    },
+    {
+      "path": "/root/git/fork/Willxup/cpa-usage-keeper",
+      "remote": "https://github.com/darkrei08/cpa-usage-keeper.git",
+      "role": "CPA Usage Keeper fork (pinned 65449637)",
+      "remoteOnly": true
+    },
+    {
+      "path": "/root/git/cpa-usage-keeper",
+      "remote": null,
+      "role": "Keeper deployment data: SQLite app.db, logs, backups",
+      "remoteOnly": false,
+      "localOnlyState": "production telemetry data"
+    },
+    {
+      "path": "/root/git/ref/router-for-me/CLIProxyAPI",
+      "remote": "https://github.com/router-for-me/CLIProxyAPI.git",
+      "role": "Read-only upstream reference clone",
+      "remoteOnly": true
+    }
+  ],
+  "notPreservedInGit": [
+    "Gateway credentials: /root/.pi/agent/auth.json, /root/.pi/agent/cliproxyapi.json (api key), cliproxy-store auth files",
+    "Stack secrets: cliproxy-stack .env, cliproxyapi/keeper.env",
+    "Keeper production database and logs: /root/git/cpa-usage-keeper/data",
+    "Machine-local Pi runtime: /root/.pi/agent/{settings.json,models.json,ha.json,pi-ext-roles,.gga}",
+    "Engram local database (~/.engram): regenerated from the committed .engram/chunks cache via aimem bootstrap"
+  ],
+  "nextActionableIssue": 336
+}
