@@ -4,14 +4,15 @@
 // not deduplicate request_id/event_key (internal/repository/db.go, InsertUsageEvents).
 // Several rows can therefore share one request_id: stream chunks, and attempts that
 // may run on a different credential or provider. Summing them double counts, and
-// merging them by maximum fabricates consumption, so a request is represented by
-// its terminal row only and retries are reported as ambiguous samples.
+// merging them by maximum fabricates consumption, so each (request_id, model) is
+// represented by its terminal row only and retries are reported as ambiguous samples.
 // The exact cumulative-counter semantics of the CPA sent1 producer are NOT verified
 // from its source in this repository; the aggregation therefore claims no more than
-// what the persisted rows support.
+// what the persisted rows support. Token counters behave cumulatively within one
+// attempt in the observed data (checked against the deployed Keeper database).
 
 // Describes how one request is reduced from its rows.
-export const TOKEN_RULE = "terminal-row (no cross-attempt merge)";
+export const TOKEN_RULE = "terminal-row per (request_id, model), no cross-attempt merge";
 
 // Columns the aggregate reads. Anything else in the table is ignored.
 export const USAGE_COLUMNS = [
@@ -48,24 +49,32 @@ const token = (value) => {
 const sum = (rows, field) => rows.reduce((total, row) => total + (num(row[field]) ?? 0), 0);
 const str = (value) => (typeof value === "string" && value ? value : null);
 
-// One row per request: the terminal attempt. Keeper writes one row per stream
-// chunk and a request may be retried on another credential or provider, so the
-// rows of one request_id are not interchangeable attempts:
-// - the last row is the terminal attempt; its tokens already include the
-//   prompt, so earlier attempts must never be added or maximized into it;
+// One entry per (request_id, model): the terminal attempt for that model. Keeper
+// writes one row per stream chunk and a request may involve several attempts on
+// different credentials or providers, so the rows of one request_id are not
+// interchangeable:
+// - within one model the last row is the terminal attempt; its tokens already
+//   include the prompt, so earlier chunks must never be added or maximized into it;
 // - a retry can make counters dip (the new attempt starts lower), which is why
 //   non-monotonic rows are NOT proof of retry and are not merged here;
-// - when the terminal attempt failed, no successful consumption is claimed.
+// - a request_id can also carry a second model (a side model such as an image
+//   tool, or a different model after a retry). Collapsing by request_id alone
+//   silently drops that model's consumption, so each model keeps its own terminal
+//   row and the request is flagged as split.
+// Failed attempts are returned too (failed: true) so aggregateRequests can
+// account them separately instead of discarding them as zero consumption.
 export function collapseRequests(rows = []) {
-  const byRequest = new Map();
+  const byRequestModel = new Map();
   for (const row of rows) {
-    const key = str(row.request_id) ?? `row-${String(row.id)}`;
-    const group = byRequest.get(key) ?? [];
+    const requestId = str(row.request_id) ?? `row-${String(row.id)}`;
+    const key = `${requestId}\u0000${str(row.model) ?? "unknown"}`;
+    const group = byRequestModel.get(key) ?? [];
     group.push(row);
-    byRequest.set(key, group);
+    byRequestModel.set(key, group);
   }
+  const requestIds = new Map();
   const requests = [];
-  for (const group of byRequest.values()) {
+  for (const group of byRequestModel.values()) {
     group.sort((a, b) => Number(a.id) - Number(b.id));
     const last = group[group.length - 1];
     const nonMonotonic = group.some((row, index) => index > 0 && TOKEN_FIELDS.some((field) => {
@@ -75,11 +84,26 @@ export function collapseRequests(rows = []) {
     }));
     const merged = { ...last };
     for (const field of TOKEN_FIELDS) merged[field] = token(last[field]);
+    const requestId = str(last.request_id);
+    const credentials = new Set(group.map((row) => str(row.auth_index)).filter(Boolean));
     merged.nonMonotonic = nonMonotonic;
     merged.chunks = group.length;
-    merged.attempts = new Set(group.map((row) => str(row.auth_index)).filter(Boolean)).size || 1;
-    merged.ambiguous = merged.attempts > 1 || nonMonotonic;
+    merged.attempts = credentials.size || 1;
+    // A request whose terminal row is a failure still consumed upstream resource:
+    // it is kept, flagged, and never counted as successful work.
+    merged.failed = last.failed === true;
+    merged.requestId = requestId;
+    const seen = requestIds.get(requestId) ?? { models: 0, credentials: new Set() };
+    seen.models += 1;
+    for (const credential of credentials) seen.credentials.add(credential);
+    requestIds.set(requestId, seen);
     requests.push(merged);
+  }
+  for (const request of requests) {
+    const seen = requestIds.get(request.requestId);
+    request.splitRequest = seen ? seen.models > 1 : false;
+    request.requestCredentials = seen ? seen.credentials.size : request.attempts;
+    request.ambiguous = request.splitRequest || request.nonMonotonic || (seen ? seen.credentials.size > 1 : request.attempts > 1);
   }
   return requests;
 }
@@ -110,6 +134,8 @@ export function aggregateRequests(requests = []) {
     const inputTokens = sum(successful, "input_tokens");
     const cacheReadTokens = sum(successful, "cache_read_tokens");
     const costRows = successful.filter((request) => request.cost_available === true || num(request.cost_usd) !== null);
+    const failedGroup = group.filter((request) => request.failed === true);
+    const failedCostRows = failedGroup.filter((request) => request.cost_available === true || num(request.cost_usd) !== null);
     const inputTotal = inputTokens + cacheReadTokens;
     models.push({
       model,
@@ -131,11 +157,19 @@ export function aggregateRequests(requests = []) {
       totalTokens: sum(successful, "total_tokens"),
       costUsd: costRows.length ? Math.round(sum(costRows, "cost_usd") * 1e6) / 1e6 : null,
       costAvailable: costRows.length > 0,
+      // Failed attempts are not part of the successful workload, but their tokens
+      // and recorded cost were really consumed upstream. They are reported apart
+      // so retry overhead is never silently treated as zero.
+      failedInputTokens: sum(failedGroup, "input_tokens"),
+      failedOutputTokens: sum(failedGroup, "output_tokens"),
+      failedCostUsd: failedCostRows.length ? Math.round(sum(failedCostRows, "cost_usd") * 1e6) / 1e6 : null,
+      failedCostAvailable: failedCostRows.length > 0,
       ttftMsAvg: average(successful.map((request) => num(request.ttft_ms))),
       latencyMsAvg: average(successful.map((request) => num(request.latency_ms))),
       cacheRatio: inputTotal > 0 ? Math.round((cacheReadTokens / inputTotal) * 1e4) / 1e4 : null,
       nonMonotonicRequests: group.filter((request) => request.nonMonotonic === true).length,
       ambiguousRequests: group.filter((request) => request.ambiguous === true).length,
+      splitRequests: group.filter((request) => request.splitRequest === true).length,
       attempts: group.reduce((total, request) => total + (request.attempts ?? 1), 0),
     });
   }
@@ -158,7 +192,7 @@ export function buildAggregate({ rows = [], maxId = null, takenAt = null, genera
     generatedAt,
     windowDays,
     source,
-    note: "Sanitized aggregate from Keeper PostgreSQL usage_events. One sample per request_id (stream chunks collapsed); no per-event rows, prompts, responses or credential identifiers.",
+    note: "Sanitized aggregate from Keeper PostgreSQL usage_events. One sample per (request_id, model) terminal attempt (stream chunks collapsed, failed attempts reported apart); no per-event rows, prompts, responses or credential identifiers.",
     tokenRule: TOKEN_RULE,
     snapshot: { maxId, takenAt },
     observation,
@@ -170,6 +204,9 @@ export function buildAggregate({ rows = [], maxId = null, takenAt = null, genera
       models: models.length,
       nonMonotonicRequests: models.reduce((total, row) => total + row.nonMonotonicRequests, 0),
       ambiguousRequests: models.reduce((total, row) => total + row.ambiguousRequests, 0),
+      splitRequests: models.reduce((total, row) => total + row.splitRequests, 0),
+      failedInputTokens: models.reduce((total, row) => total + row.failedInputTokens, 0),
+      failedCostUsd: models.every((row) => row.failedCostUsd === null) ? null : Math.round(models.reduce((total, row) => total + (row.failedCostUsd ?? 0), 0) * 1e6) / 1e6,
       attempts: models.reduce((total, row) => total + row.attempts, 0),
       truncated: maxId === null ? false : rows.length > pinned.length,
     },

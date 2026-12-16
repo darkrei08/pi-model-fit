@@ -71,9 +71,52 @@ test("ambiguous samples are counted separately from clean ones", () => {
     ...chunks("retried", [200], { baseId: 20, auth_index: "cred-b" }),
   ];
   const agg = buildAggregate({ rows, maxId: 99 });
+  // One entry per (request_id, model): the retried request keeps both credential
+  // attempts as its own row history, not as two entries.
   assert.equal(agg.coverage.requests, 2);
   assert.equal(agg.coverage.ambiguousRequests, 1);
   assert.equal(agg.coverage.attempts, 3);
+});
+
+// A4: one request_id can carry a second model (a side model such as an image tool,
+// or a different model after a retry). Collapsing by request_id alone would drop
+// that model's consumption silently.
+test("a second model under one request_id keeps its own terminal row", () => {
+  const rows = [
+    ...chunks("req-m", [1000], { model: "gpt-6-luna", output_tokens: "50" }),
+    ...chunks("req-m", [20], { model: "gpt-image-2", baseId: 10, output_tokens: "900" }),
+  ];
+  const requests = collapseRequests(rows);
+  assert.equal(requests.length, 2);
+  assert.equal(requests.every((request) => request.splitRequest === true), true);
+  const models = aggregateRequests(requests);
+  assert.deepEqual(models.map((row) => row.model).sort(), ["gpt-6-luna", "gpt-image-2"]);
+  assert.equal(models.find((row) => row.model === "gpt-6-luna").inputTokens, 1000);
+  assert.equal(models.find((row) => row.model === "gpt-image-2").outputTokens, 900);
+  const agg = buildAggregate({ rows, maxId: 99 });
+  assert.equal(agg.coverage.splitRequests, 2);
+});
+
+// A4: failed attempts consumed real upstream resource. They must stay out of the
+// successful workload but never vanish from the resource accounting.
+test("failed attempts are reported apart instead of being consumed as zero", () => {
+  const rows = [
+    ...chunks("req-f", [400], { auth_index: "cred-a", failed: true, cost_usd: "0.02" }),
+    ...chunks("req-g", [700], { auth_index: "cred-b", baseId: 10, cost_usd: "0.03" }),
+    ...chunks("req-h", [900], { auth_index: "cred-b", baseId: 20, failed: true, cost_usd: "0.05", cost_available: false }),
+  ];
+  const agg = buildAggregate({ rows, maxId: 99 });
+  const [row] = agg.models;
+  // Successful workload counts only the clean terminal attempt.
+  assert.equal(row.successful, 1);
+  assert.equal(row.failed, 2);
+  assert.equal(row.inputTokens, 700);
+  // Failed consumption stays visible and separate, including cost recorded on
+  // rows the producer marked cost_available=false.
+  assert.equal(row.failedInputTokens, 400 + 900);
+  assert.equal(row.failedCostUsd, 0.02 + 0.05);
+  assert.equal(agg.coverage.failedInputTokens, 1300);
+  assert.equal(agg.coverage.failedCostUsd, 0.07);
 });
 
 test("the same model name from two providers stays two rows", () => {
