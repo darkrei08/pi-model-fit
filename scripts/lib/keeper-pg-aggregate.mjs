@@ -1,0 +1,166 @@
+// Sanitized historical aggregates from a deployed Keeper PostgreSQL.
+//
+// Keeper stores one usage_events row per stream chunk of a request: event_key
+// equals request_id and the token columns are cumulative within that request.
+// Summing rows therefore inflates tokens; a request is one logical sample.
+// This module is deployment-agnostic: acquisition lives in the CLI, never here.
+//
+// No credential-bearing field (auth_index, api key, base_url, request id) is
+// ever copied into the output.
+
+export const TOKEN_RULE = "last-row, max-on-nonmonotonic";
+
+// Columns the aggregate reads. Anything else in the table is ignored.
+export const USAGE_COLUMNS = [
+  "id",
+  "request_id",
+  "provider",
+  "model",
+  "session_id",
+  "reasoning_effort",
+  "reasoning_effort_sent",
+  "failed",
+  "latency_ms",
+  "ttft_ms",
+  "input_tokens",
+  "output_tokens",
+  "reasoning_tokens",
+  "cache_read_tokens",
+  "cache_creation_tokens",
+  "total_tokens",
+  "cost_usd",
+  "cost_available",
+  "timestamp",
+];
+
+const TOKEN_FIELDS = ["input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens", "cache_creation_tokens"];
+
+const num = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
+// Token columns are always numbers in the output, whatever shape they arrived in.
+const token = (value) => {
+  const parsed = num(value);
+  return parsed === null || !Number.isFinite(parsed) ? null : parsed;
+};
+const sum = (rows, field) => rows.reduce((total, row) => total + (num(row[field]) ?? 0), 0);
+const str = (value) => (typeof value === "string" && value ? value : null);
+
+// One row per request: the last chunk, except that a request whose token
+// counters went backwards (retry or provider fallback) keeps the maximum of
+// each token column so a retry cannot hide the work it already consumed.
+export function collapseRequests(rows = []) {
+  const byRequest = new Map();
+  for (const row of rows) {
+    const key = str(row.request_id) ?? `row-${String(row.id)}`;
+    const group = byRequest.get(key) ?? [];
+    group.push(row);
+    byRequest.set(key, group);
+  }
+  const requests = [];
+  for (const group of byRequest.values()) {
+    group.sort((a, b) => Number(a.id) - Number(b.id));
+    const last = group[group.length - 1];
+    const nonMonotonic = group.some((row, index) => index > 0 && TOKEN_FIELDS.some((field) => {
+      const current = num(row[field]);
+      const previous = num(group[index - 1][field]);
+      return current !== null && previous !== null && current < previous;
+    }));
+    const merged = { ...last };
+    for (const field of TOKEN_FIELDS) {
+      const values = group.map((row) => token(row[field])).filter((value) => value !== null);
+      merged[field] = nonMonotonic && values.length ? Math.max(...values) : token(last[field]);
+    }
+    merged.nonMonotonic = nonMonotonic;
+    merged.chunks = group.length;
+    requests.push(merged);
+  }
+  return requests;
+}
+
+const average = (values) => {
+  const finite = values.filter((value) => Number.isFinite(value));
+  return finite.length ? Math.round((finite.reduce((a, b) => a + b, 0) / finite.length) * 100) / 100 : null;
+};
+
+// Aggregate the collapsed requests by the canonical attribution key.
+// provider and model are the only verified dimensions available in the table;
+// route, domain, subscription and billingPool stay explicit null (unknown).
+export function aggregateRequests(requests = []) {
+  const groups = new Map();
+  for (const request of requests) {
+    const provider = str(request.provider);
+    const model = str(request.model);
+    const key = `${provider ?? "unknown"}\u0000${model ?? "unknown"}`;
+    const group = groups.get(key) ?? { provider, model, requests: [] };
+    group.requests.push(request);
+    groups.set(key, group);
+  }
+  const models = [];
+  for (const { provider, model, requests: group } of groups.values()) {
+    const successful = group.filter((request) => request.failed !== true);
+    const failed = group.length - successful.length;
+    const sessions = new Set(group.map((request) => str(request.session_id)).filter(Boolean));
+    const inputTokens = sum(successful, "input_tokens");
+    const cacheReadTokens = sum(successful, "cache_read_tokens");
+    const costRows = successful.filter((request) => request.cost_available === true || num(request.cost_usd) !== null);
+    const inputTotal = inputTokens + cacheReadTokens;
+    models.push({
+      model,
+      provider,
+      domain: null,
+      route: null,
+      subscription: null,
+      billingPool: null,
+      sessions: sessions.size,
+      requests: group.length,
+      events: group.length,
+      successful: successful.length,
+      failed,
+      inputTokens,
+      outputTokens: sum(successful, "output_tokens"),
+      reasoningTokens: sum(successful, "reasoning_tokens"),
+      cacheReadTokens,
+      cacheWriteTokens: sum(successful, "cache_creation_tokens"),
+      totalTokens: sum(successful, "total_tokens"),
+      costUsd: costRows.length ? Math.round(sum(costRows, "cost_usd") * 1e6) / 1e6 : null,
+      costAvailable: costRows.length > 0,
+      ttftMsAvg: average(successful.map((request) => num(request.ttft_ms))),
+      latencyMsAvg: average(successful.map((request) => num(request.latency_ms))),
+      cacheRatio: inputTotal > 0 ? Math.round((cacheReadTokens / inputTotal) * 1e4) / 1e4 : null,
+      nonMonotonicRequests: group.filter((request) => request.nonMonotonic === true).length,
+    });
+  }
+  return models.sort((a, b) => (b.requests - a.requests) || String(a.provider).localeCompare(String(b.provider)) || String(a.model).localeCompare(String(b.model)));
+}
+
+export function buildAggregate({ rows = [], maxId = null, takenAt = null, generatedAt = new Date().toISOString(), since = null, until = null, source = [] } = {}) {
+  const pinned = maxId === null ? rows : rows.filter((row) => Number(row.id) <= Number(maxId));
+  const requests = collapseRequests(pinned);
+  const models = aggregateRequests(requests);
+  const first = pinned.map((row) => Date.parse(row.timestamp ?? "")).filter(Number.isFinite);
+  const observation = {
+    since: since ?? (first.length ? new Date(Math.min(...first)).toISOString() : null),
+    until: until ?? (first.length ? new Date(Math.max(...first)).toISOString() : null),
+  };
+  const windowDays = observation.since && observation.until
+    ? Math.max(1, Math.round((Date.parse(observation.until) - Date.parse(observation.since)) / 86400000))
+    : null;
+  return {
+    generatedAt,
+    windowDays,
+    source,
+    note: "Sanitized aggregate from Keeper PostgreSQL usage_events. One sample per request_id (stream chunks collapsed); no per-event rows, prompts, responses or credential identifiers.",
+    tokenRule: TOKEN_RULE,
+    snapshot: { maxId, takenAt },
+    observation,
+    coverage: {
+      rawRows: rows.length,
+      pinnedRows: pinned.length,
+      requests: requests.length,
+      providers: new Set(models.map((row) => row.provider)).size,
+      models: models.length,
+      nonMonotonicRequests: models.reduce((total, row) => total + row.nonMonotonicRequests, 0),
+      truncated: maxId === null ? false : rows.length > pinned.length,
+    },
+    models,
+  };
+}
