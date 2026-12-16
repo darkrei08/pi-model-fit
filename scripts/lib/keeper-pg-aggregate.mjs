@@ -44,9 +44,14 @@ const token = (value) => {
 const sum = (rows, field) => rows.reduce((total, row) => total + (num(row[field]) ?? 0), 0);
 const str = (value) => (typeof value === "string" && value ? value : null);
 
-// One row per request: the last chunk, except that a request whose token
-// counters went backwards (retry or provider fallback) keeps the maximum of
-// each token column so a retry cannot hide the work it already consumed.
+// One row per request: the terminal attempt. Keeper writes one row per stream
+// chunk and a request may be retried on another credential or provider, so the
+// rows of one request_id are not interchangeable attempts:
+// - the last row is the terminal attempt; its tokens already include the
+//   prompt, so earlier attempts must never be added or maximized into it;
+// - a retry can make counters dip (the new attempt starts lower), which is why
+//   non-monotonic rows are NOT proof of retry and are not merged here;
+// - when the terminal attempt failed, no successful consumption is claimed.
 export function collapseRequests(rows = []) {
   const byRequest = new Map();
   for (const row of rows) {
@@ -60,17 +65,16 @@ export function collapseRequests(rows = []) {
     group.sort((a, b) => Number(a.id) - Number(b.id));
     const last = group[group.length - 1];
     const nonMonotonic = group.some((row, index) => index > 0 && TOKEN_FIELDS.some((field) => {
-      const current = num(row[field]);
-      const previous = num(group[index - 1][field]);
+      const current = token(row[field]);
+      const previous = token(group[index - 1][field]);
       return current !== null && previous !== null && current < previous;
     }));
     const merged = { ...last };
-    for (const field of TOKEN_FIELDS) {
-      const values = group.map((row) => token(row[field])).filter((value) => value !== null);
-      merged[field] = nonMonotonic && values.length ? Math.max(...values) : token(last[field]);
-    }
+    for (const field of TOKEN_FIELDS) merged[field] = token(last[field]);
     merged.nonMonotonic = nonMonotonic;
     merged.chunks = group.length;
+    merged.attempts = new Set(group.map((row) => str(row.auth_index)).filter(Boolean)).size || 1;
+    merged.ambiguous = merged.attempts > 1 || nonMonotonic;
     requests.push(merged);
   }
   return requests;
@@ -127,6 +131,8 @@ export function aggregateRequests(requests = []) {
       latencyMsAvg: average(successful.map((request) => num(request.latency_ms))),
       cacheRatio: inputTotal > 0 ? Math.round((cacheReadTokens / inputTotal) * 1e4) / 1e4 : null,
       nonMonotonicRequests: group.filter((request) => request.nonMonotonic === true).length,
+      ambiguousRequests: group.filter((request) => request.ambiguous === true).length,
+      attempts: group.reduce((total, request) => total + (request.attempts ?? 1), 0),
     });
   }
   return models.sort((a, b) => (b.requests - a.requests) || String(a.provider).localeCompare(String(b.provider)) || String(a.model).localeCompare(String(b.model)));
@@ -159,6 +165,8 @@ export function buildAggregate({ rows = [], maxId = null, takenAt = null, genera
       providers: new Set(models.map((row) => row.provider)).size,
       models: models.length,
       nonMonotonicRequests: models.reduce((total, row) => total + row.nonMonotonicRequests, 0),
+      ambiguousRequests: models.reduce((total, row) => total + row.ambiguousRequests, 0),
+      attempts: models.reduce((total, row) => total + row.attempts, 0),
       truncated: maxId === null ? false : rows.length > pinned.length,
     },
     models,

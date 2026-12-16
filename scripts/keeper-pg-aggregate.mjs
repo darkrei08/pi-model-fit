@@ -75,7 +75,9 @@ export function buildSql({ since = null, until = null, providers = [] } = {}) {
   if (providers.length) filters.push(`provider in (${providers.map((name) => `'${name}'`).join(", ")})`);
   const where = filters.length ? ` where ${filters.join(" and ")}` : "";
   return [
-    "begin read only;",
+    // REPEATABLE READ pins one MVCC snapshot, so the max(id) bound and the rows
+    // it bounds cannot disagree when Keeper commits between the two statements.
+    "begin transaction isolation level repeatable read read only;",
     `set local statement_timeout = ${STATEMENT_TIMEOUT_MS};`,
     `select coalesce(max(id), 0) from usage_events${where};`,
     `select ${USAGE_COLUMNS.join(", ")} from usage_events${where} order by id;`,

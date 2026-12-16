@@ -36,11 +36,44 @@ test("cumulative chunk rows collapse to one request and do not inflate tokens", 
   assert.equal(row.inputTokens, 300);
 });
 
-test("a non-monotonic request keeps the maximum per token column", () => {
+test("a non-monotonic request keeps only the terminal attempt", () => {
   const requests = collapseRequests(chunks("req-2", [500, 200, 300]));
-  assert.equal(requests[0].input_tokens, 500);
+  assert.equal(requests[0].input_tokens, 300);
   assert.equal(requests[0].nonMonotonic, true);
+  assert.equal(requests[0].ambiguous, true);
   assert.equal(requests[0].output_tokens, 30);
+});
+
+test("a retry across credentials is flagged and never summed", () => {
+  const rows = [
+    ...chunks("req-7", [400], { auth_index: "cred-a" }),
+    ...chunks("req-7", [700], { auth_index: "cred-b", baseId: 10 }),
+  ];
+  const [request] = collapseRequests(rows);
+  assert.equal(request.input_tokens, 700);
+  assert.equal(request.attempts, 2);
+  assert.equal(request.ambiguous, true);
+});
+
+test("a failed terminal attempt claims no successful consumption", () => {
+  const rows = [...chunks("req-8", [100, 900], { failed: true })];
+  const [row] = aggregateRequests(collapseRequests(rows));
+  assert.equal(row.requests, 1);
+  assert.equal(row.successful, 0);
+  assert.equal(row.failed, 1);
+  assert.equal(row.inputTokens, 0);
+});
+
+test("ambiguous samples are counted separately from clean ones", () => {
+  const rows = [
+    ...chunks("clean", [100]),
+    ...chunks("retried", [300], { baseId: 10, auth_index: "cred-a" }),
+    ...chunks("retried", [200], { baseId: 20, auth_index: "cred-b" }),
+  ];
+  const agg = buildAggregate({ rows, maxId: 99 });
+  assert.equal(agg.coverage.requests, 2);
+  assert.equal(agg.coverage.ambiguousRequests, 1);
+  assert.equal(agg.coverage.attempts, 3);
 });
 
 test("the same model name from two providers stays two rows", () => {
@@ -113,7 +146,7 @@ test("cache ratio is null when there is no input at all", () => {
 
 test("the SQL is read-only, bounded and parameterised from validated values", () => {
   const sql = buildSql({ since: "2026-12-01", providers: ["codex"] });
-  assert.match(sql, /^begin read only;/);
+  assert.match(sql, /^begin transaction isolation level repeatable read read only;/);
   assert.match(sql, /set local statement_timeout = 30000;/);
   assert.match(sql, /timestamp >= '2026-12-01'::timestamptz/);
   assert.match(sql, /provider in \('codex'\)/);
