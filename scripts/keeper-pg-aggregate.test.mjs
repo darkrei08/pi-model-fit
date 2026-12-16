@@ -162,16 +162,31 @@ test("--exec is required and must carry the sql placeholder", () => {
 });
 
 test("acquireRows parses the pinned id and pipe-separated rows", () => {
-  // Column order is USAGE_COLUMNS: id, request_id, provider, model, session_id,
-  // reasoning_effort, reasoning_effort_sent, failed, latency_ms, ttft_ms,
+  // Column order is USAGE_COLUMNS: id, request_id, provider, model, auth_index,
+  // session_id, reasoning_effort, reasoning_effort_sent, failed, latency_ms, ttft_ms,
   // input_tokens, output_tokens, reasoning_tokens, cache_read_tokens,
   // cache_creation_tokens, total_tokens, cost_usd, cost_available, timestamp.
-  const stdout = ["BEGIN", "SET", "4242", "7|req|codex|gpt-5.6-luna|s1|high||t|120|80|10|5|0|135|0|145|0.5|t|2026-12-01", "COMMIT"].join("\n");
+  const stdout = ["BEGIN", "SET", "4242", "7|req|codex|gpt-5.6-luna|cred-a|s1|high||t|120|80|10|5|0|135|0|145|0.5|t|2026-12-01", "COMMIT"].join("\n");
   const acquired = acquireRows({ exec: "psql {sql}", sql: "select 1", run: () => stdout });
   assert.equal(acquired.maxId, 4242);
   assert.equal(acquired.rows.length, 1);
   assert.equal(acquired.rows[0].failed, true);
   assert.equal(acquired.rows[0].cost_available, true);
+  assert.equal(acquired.rows[0].auth_index, "cred-a");
+});
+
+// A1: the production acquisition schema must carry auth_index, otherwise a
+// cross-credential retry is invisible and every attempt looks like one request.
+test("credential transitions are detectable through the real acquisition path", () => {
+  const stdout = [
+    "4243",
+    "1|req-r|codex|gpt-5.6-luna|cred-a|s1|high||f|100|50|400|10|0|0|0|410|0.01|t|2026-12-01",
+    "2|req-r|codex|gpt-5.6-luna|cred-b|s1|high||f|120|60|700|20|0|0|0|720|0.02|t|2026-12-01",
+  ].join("\n");
+  const acquired = acquireRows({ exec: "psql {sql}", sql: "select 1", run: () => stdout });
+  const [request] = collapseRequests(acquired.rows);
+  assert.equal(request.attempts, 2);
+  assert.equal(request.ambiguous, true);
 });
 
 test("a failed acquisition writes nothing", () => {

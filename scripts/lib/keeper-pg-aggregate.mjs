@@ -1,14 +1,17 @@
 // Sanitized historical aggregates from a deployed Keeper PostgreSQL.
 //
-// Keeper stores one usage_events row per stream chunk of a request: event_key
-// equals request_id and the token columns are cumulative within that request.
-// Summing rows therefore inflates tokens; a request is one logical sample.
-// This module is deployment-agnostic: acquisition lives in the CLI, never here.
-//
-// No credential-bearing field (auth_index, api key, base_url, request id) is
-// ever copied into the output.
+// Keeper persists every Redis inbox message as its own usage_events row and does
+// not deduplicate request_id/event_key (internal/repository/db.go, InsertUsageEvents).
+// Several rows can therefore share one request_id: stream chunks, and attempts that
+// may run on a different credential or provider. Summing them double counts, and
+// merging them by maximum fabricates consumption, so a request is represented by
+// its terminal row only and retries are reported as ambiguous samples.
+// The exact cumulative-counter semantics of the CPA sent1 producer are NOT verified
+// from its source in this repository; the aggregation therefore claims no more than
+// what the persisted rows support.
 
-export const TOKEN_RULE = "last-row, max-on-nonmonotonic";
+// Describes how one request is reduced from its rows.
+export const TOKEN_RULE = "terminal-row (no cross-attempt merge)";
 
 // Columns the aggregate reads. Anything else in the table is ignored.
 export const USAGE_COLUMNS = [
@@ -16,6 +19,7 @@ export const USAGE_COLUMNS = [
   "request_id",
   "provider",
   "model",
+  "auth_index",
   "session_id",
   "reasoning_effort",
   "reasoning_effort_sent",
